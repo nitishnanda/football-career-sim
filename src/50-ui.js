@@ -5,7 +5,6 @@ const PPOS={GK:[6,50],CB:[21,50],LB:[27,12],RB:[27,88],DM:[38,50],CM:[52,34],AM:
 const cfSel=p=>p==='LW'||p==='RW'?CF.pos==='W'&&(CF.side==='R')===(p==='RW'):p==='LB'||p==='RB'?CF.pos==='FB'&&(CF.side==='R')===(p==='RB'):CF.pos===p;
 const cfName=()=>pname({pos:CF.pos,sd:CF.side});
 const FRAMES=['Lean Wire','Athletic','Power Solid'],WMUL={'Lean Wire':.78,Athletic:.88,'Power Solid':.98};
-const DIR={pac:'Sprint mechanics & acceleration',sho:'Finishing patterns & shot technique',pas:'Ball progression & key passes',dri:'Close control & 1v1 take-ons',def:'Positioning & tackling timing',phy:'Strength & endurance block',div:'Diving range & recovery',han:'Handling & claiming crosses',kic:'Distribution & kicking',ref:'Reflex & reaction work',pos:'Positioning & sweeping'};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const rc=r=>r>=9?'r6':r>=8?'r5':r>=7?'r4':r>=6.5?'r3':r>=6?'r2':'r1';
 const rb=(r,big)=>r==null?'':`<span class="rb ${big?'big ':''}${rc(r)}">${r.toFixed(1)}</span>`;
@@ -26,16 +25,6 @@ const pct=(v,t)=>t?Math.round(v/t*100):0;
 const phi=z=>.5*(1+Math.tanh(.8*z));
 const shirt=me=>{const o={GK:[1],CB:[4,5,15,23],FB:[2,3,12,16],DM:[6,14,18],CM:[8,16,20],AM:[10,21],W:[7,11,17],ST:[9,19]}[me.pos];return o[hashStr(me.name)%o.length]};
 const bgm=p=>(ST.me.nr&&p?1:0);
-
-// Saves are upgraded, never rejected: missing fields get defaults here, and upgradeSave() rebuilds anything whose shape
-// changed once the save is loaded (see 55-saves.js).
-function migrate(s){
-  if(!s||!s.me||!s.W)return null;
-  s._from=s.v||1;s.v=VER;s.inbox=s.inbox||[];s.archive=s.archive||[];s.mid=s.mid||1;s.bud=s.bud==null?2:s.bud;s.yr0=s.yr0==null?(s.season||2026)-8:s.yr0;
-  const m=s.me;m.tx=m.tx||{};m.trust=m.trust||60;m.caps=m.caps||0;m.ig=m.ig||0;m.tn=m.tn||0;m.wf=m.wf||3;m.frame=m.frame||'Athletic';
-  if(m.ss&&!m.ss.nat)m.ss.nat=z0();
-  return s;
-}
 
 /* ---------- create ---------- */
 function archBlurb(a){return Object.entries(a).map(([k,v])=>(v>0?'+':'')+v+' '+KL[k]).join(' · ')}
@@ -255,11 +244,6 @@ function tieRow(t,hl){
   return`<div class="lrow ${t.h===hl||t.a===hl?'me':''}"><span class="g1 ${done&&t.w===t.h?'b':done?'m':''}">${clink(club(t.h))}</span><span style="text-align:center"><b class="mono">${sc}</b>${done&&t.l1?legs:''}${!done&&t.l1?'<div class="m sm">1st leg</div>':''}</span><span class="g1 ${done&&t.w===t.a?'b':done?'m':''}" style="text-align:right">${clink(club(t.a))}</span></div>`;
 }
 let EUV='lp';
-function euStage(k){
-  const e=ST.eu[k];if(e.win!=null)return'Finished';
-  if(!e.rounds.length)return'League phase';
-  return EUR[e.rounds.length-1]+(e.rounds.length-1<4&&e.rounds[e.rounds.length-1].every(t=>t.w!=null)?' (complete)':'');
-}
 function vEuro(k,title){
   const me=ST.me,e=ST.eu[k],rk=e.rank||euRank(k),T=e.lp.tab,ko=e.rounds.length>0;
   const bar=seg([['lp','League phase'],['ko','Knockouts']],EUV,'euv');
@@ -269,16 +253,6 @@ function vEuro(k,title){
   else body=ko?e.rounds.map((rs,i)=>`<h3 class="mt">${EUR[i]}${i<4?' · two legs':' · one match'}</h3>${rs.map(t=>tieRow(t,me.cl)).join('')}`).join(''):'<div class="m sm">The knockouts start after the eighth league-phase game.</div>';
   return G('pad s12',`<h2>${title} ${kk(e.win!=null?'winners: '+esc(club(e.win).name):euStage(k))}</h2><div style="margin-bottom:14px">${bar}</div>${body}`);
 }
-function cupStatus(lg){
-  const me=ST.me,tl=topLg(lg),cp=ST.cup[tl];let last=-1;
-  cp.rounds.forEach((r,i)=>{if(r&&(r.some(t=>t.h===me.cl||t.a===me.cl)||(cp.byes[i]||[]).includes(me.cl)))last=i});
-  if(cp.win===me.cl)return'Winners';
-  const alive=cp.cur.includes(me.cl);
-  if(last>=0&&!alive)return'Out in the '+cp.names[last].toLowerCase();
-  if(alive)return cp.rounds.length>=cp.nr?'Season over':'Through to the '+cp.names[Math.min(cp.nr-1,cp.rounds.length)].toLowerCase();
-  return cp.rounds.length?'Not involved':'Enters in '+(cp.names[cp.ent.findIndex(x=>x.includes(me.cl))]||'a later round').toLowerCase();
-}
-
 /* ---------- inbox ---------- */
 function inboxItems(){
   const out=[],p=ST.pend&&ST.pend.t==='season'?ST.pend:null;

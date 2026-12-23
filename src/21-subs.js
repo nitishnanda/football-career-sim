@@ -54,6 +54,7 @@ const softCap=(v,cap)=>{const k=cap-10;return v<=k?v:k+10*(1-Math.exp(-(v-k)/10)
 const FRAMEG={'Lean Wire':{pac:4,dri:2,def:-2,phy:-5},'Power Solid':{pac:-4,dri:-2,def:3,phy:5}};
 const FRAMESUB={'Lean Wire':{acc:5,spr:4,agi:6,bal:-3,str:-8,jum:1,agg:-3,sta:3,hea:-3,stk:-2,slk:-1},'Power Solid':{acc:-5,spr:-4,agi:-6,bal:5,str:8,jum:3,agg:4,sta:-2,hea:3,stk:3,slk:2}};
 const gval=(me,k)=>me.gd?me.gd[k]:me.attr[k];   // a group attribute as shown
+const DIR={pac:'Sprint mechanics & acceleration',sho:'Finishing patterns & shot technique',pas:'Ball progression & key passes',dri:'Close control & 1v1 take-ons',def:'Positioning & tackling timing',phy:'Strength & endurance block',div:'Diving range & recovery',han:'Handling & claiming crosses',kic:'Distribution & kicking',ref:'Reflex & reaction work',pos:'Positioning & sweeping'};
 const fLabel=f=>SL[f]||KL[f]||f,fDir=f=>SDIR[f]||DIR[f]||'';
 // ageing of every sub-attribute relative to the player's overall curve, in rating points (0 up to the early teens, where all curves are the same)
 function subAging(me){

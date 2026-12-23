@@ -37,6 +37,9 @@ jobs:
       - name: UI smoke test (every screen renders, no undefined or NaN)
         run: node test/ui-smoke.js
 
+      - name: Engine bridge test (three seasons through GAME, no browser code)
+        run: node test/bridge.js
+
       - name: Build
         run: |
           python3 scripts/build.py

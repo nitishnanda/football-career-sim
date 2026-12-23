@@ -152,3 +152,20 @@ function u18Table(country){
   }
   return clubs.map(c=>({id:c.id,t:tab[c.id]})).sort((a,b)=>b.t.p-a.t.p||(b.t.gf-b.t.ga)-(a.t.gf-a.t.ga)||b.t.gf-a.t.gf);
 }
+
+/* ---------- where a competition stands, in words ---------- */
+function euStage(k){
+  const e=ST.eu[k];if(e.win!=null)return'Finished';
+  if(!e.rounds.length)return'League phase';
+  return EUR[e.rounds.length-1]+(e.rounds.length-1<4&&e.rounds[e.rounds.length-1].every(t=>t.w!=null)?' (complete)':'');
+}
+// how far my club has got in the domestic cup
+function cupStatus(lg){
+  const me=ST.me,tl=topLg(lg),cp=ST.cup[tl];let last=-1;
+  cp.rounds.forEach((r,i)=>{if(r&&(r.some(t=>t.h===me.cl||t.a===me.cl)||(cp.byes[i]||[]).includes(me.cl)))last=i});
+  if(cp.win===me.cl)return'Winners';
+  const alive=cp.cur.includes(me.cl);
+  if(last>=0&&!alive)return'Out in the '+cp.names[last].toLowerCase();
+  if(alive)return cp.rounds.length>=cp.nr?'Season over':'Through to the '+cp.names[Math.min(cp.nr-1,cp.rounds.length)].toLowerCase();
+  return cp.rounds.length?'Not involved':'Enters in '+(cp.names[cp.ent.findIndex(x=>x.includes(me.cl))]||'a later round').toLowerCase();
+}
