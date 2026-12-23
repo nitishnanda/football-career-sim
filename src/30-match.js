@@ -15,7 +15,7 @@ function pickXI(c,g){
   for(const pos of SLOTS){
     const s=used[pos]=used[pos]||0,k=NSL[pos],L=bp[pos];used[pos]++;
     let p=L[s];if(g.r()<.1&&L[k+s])p=L[k+s];
-    xi.push({p,pos,min:90,from:1});
+    xi.push({p,pos,min:90,from:1,g:0,a:0,sub:false,me:false,iv:null,act:0});
   }
   return xi;
 }
@@ -86,7 +86,7 @@ function addSubs(xi,c,g){
   for(const{x,F}of outs){
     let rep=(bp[x.pos]||[]).find(p=>!used.has(p.id));
     if(!rep)rep=c.sq.map(id=>ST.W.pl[id]).find(p=>p&&!used.has(p.id)&&p.pos!=='GK');
-    if(!rep)continue;used.add(rep.id);xi.push({p:rep,pos:x.pos,min:90-F,from:F+1,sub:true});
+    if(!rep)continue;used.add(rep.id);xi.push({p:rep,pos:x.pos,min:90-F,from:F+1,g:0,a:0,sub:true,me:false,iv:null,act:0});
   }
 }
 // Sofascore-style 0-10 rating: baseline + result + goals/assists + defensive record + quality + performance

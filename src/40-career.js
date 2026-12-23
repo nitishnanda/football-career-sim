@@ -99,7 +99,7 @@ function setupSeason(){
   const W=ST.W;
   for(const c of W.clubs)c.t={p:0,w:0,d:0,l:0,gf:0,ga:0};
   ST.res={};ST.news=ST.news||[];
-  for(const p of W.pl){p.g=p.a=p.ap=p.rs=p.eg=p.cs=p.mn=p.st=0;p.x=[];p.zp=0;p.o0=p.ovr;delete p.ovf}
+  for(const p of W.pl){p.g=p.a=p.ap=p.rs=p.eg=p.cs=p.mn=p.st=0;p.x=[];p.zp=0;p.o0=p.ovr;p.ovf=null}
   ST.me.zp=0;ST.me.o0=ST.me.ovr;
   const cand=[];
   for(let lg=0;lg<NTOP;lg++){
