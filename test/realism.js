@@ -35,6 +35,7 @@ for(let i=0;i<N;i++){
       if(a.lg<5&&c.lg<5){top++;if(E.LGN[a.lg].country===E.LGN[c.lg].country)home++}
       const l=last.get(p);if(l&&l[1]===p.n&&ST.season-l[0]<2)again++;last.set(p,[ST.season,p.n])}
     add('moves',mv);add('vet',100*vet/mv);add('home',100*home/Math.max(1,top));add('rival',riv);add('again',again);
+    if(late){const a=ST.W.pl.filter(p=>p&&p.cl>=0&&E.club(p.cl).lg<5);add('young',100*a.filter(p=>p.age<25).length/a.length)}
     let same=0;for(const c of ST.W.clubs)if(c.lg<5)for(const k of['FB','W']){const L=E.byPos(c)[k],z=E.pair?E.pair(L):L;if(z[0]&&z[1]&&z[0].sd===z[1].sd)same++}add('sameSide',100*same/192);
   }
 }
@@ -44,7 +45,7 @@ const C=[['champ PL','PL champions, points',80,90],['champ late PL','PL champion
 ['goals PL','PL goals a game',2.65,3],['goals LL','La Liga goals a game',2.5,2.9],['goals BL','Bundesliga goals a game',3,3.35],['goals SA','Serie A goals a game',2.4,2.8],['goals F1','Ligue 1 goals a game',2.65,3],
 ['scorer PL','PL top scorer',21,30],['assists PL','PL top assists',10,16],
 ['earlyGK','Goalkeepers in the early Ballon d\'Or top five',0,.3],['earlyShare','Early leader, % chance',0,30],['earlyInTop10','Early leader still in the final top ten, %',45,100],['bdoAttack','Winners who are forwards or attacking midfielders, %',80,100],
-['vet','Moves by players 30 and over, %',0,42],['home','Moves between top-five clubs inside one country, %',38,65],['rival','Moves between direct rivals, per summer',0,1],['again','Players moving twice inside two summers, per summer',0,1],['sameSide','Line-ups with two left or two right wingers/full-backs, %',0,10]];
+['vet','Moves by players 30 and over, %',0,42],['home','Moves between top-five clubs inside one country, %',38,65],['young','Top-five players under 25, from season 5 on, %',40,62],['rival','Moves between direct rivals, per summer',0,1],['again','Players moving twice inside two summers, per summer',0,1],['sameSide','Line-ups with two left or two right wingers/full-backs, %',0,10]];
 let bad=0;console.log(`${N} careers x ${Y} seasons, ${((Date.now()-t0)/N/Y/1000).toFixed(1)} s a season`);
 for(const[k,l,lo,hi]of C){const v=S[k]?mean(S[k]):null,ok=v!=null&&v>=lo&&v<=hi;if(!ok)bad++;console.log((ok?'PASS ':'FAIL ')+l.padEnd(62)+(v==null?'n/a':v.toFixed(2)).padStart(7)+`   want ${lo} to ${hi}`)}
 console.log(bad?bad+' checks failed':'All checks passed');process.exit(bad?1:0);

@@ -93,13 +93,23 @@ function addPlayer(g,c,pos,ovr,age,pa,real){
 // summer top-up: only when a position falls below its minimum, with a youth regen or a signing
 const SQT={1:26,2:25,3:24,4:23};   // first-team squad sizes clubs keep (real top-flight squads carry 25-28)
 function newArrival(g,c,pos){
-  if(g.chance(.45)){   // academy graduate or young signing: potential spread around the club's level, rarely world class
+  if(g.chance(TURN.youth)){   // academy graduate or young signing: potential spread around the club's level, rarely world class
     const pa=clamp(c.base-2+g.norm(0,6),45,94),age=g.int(17,19);   // academy graduates: mostly squad-level, the odd gem
     addPlayer(g,c,pos,Math.round(pa*fAge(age,pos)),age,pa);
   }else{
     const ovr=c.base-4+g.norm(0,4)+(g.chance(.08)?g.int(3,6):0);       // squad signings come in below the starters
     addPlayer(g,c,pos,Math.round(clamp(ovr,38,93)),g.int(22,29));
   }
+}
+// Players also leave the game's world (lower leagues, abroad, retirement): each summer a club lets go of up to TURN.n fringe players
+// past TURN.age, which opens places for academy graduates. Without this nobody leaves before 34 and squads get older every season.
+const TURN={n:3,p:.75,age:25,youth:.72};
+function trimSquad(g,c){
+  const W=ST.W,bp=byPos(c),out=[];
+  for(const pos in bp)bp[pos].forEach((p,i)=>{if(i>NSL[pos]&&p.age>=TURN.age&&p.ovr<c.base-2)out.push(p)});
+  out.sort((a,b)=>(a.ovr-a.age*.3)-(b.ovr-b.age*.3));
+  for(const p of out.slice(0,TURN.n))if(g.chance(TURN.p)){p.cl=-1;W.free.push(p.id);c.sq=c.sq.filter(x=>x!==p.id)}
+  c._bp=null;
 }
 function fillSquad(g,c){
   const have={};for(const id of c.sq){const p=ST.W.pl[id];have[p.pos]=(have[p.pos]||0)+1}
@@ -264,7 +274,7 @@ function holdEliteTail(){
    It drifts each summer toward a level set by the club's own history (EF.keep of its starting effect) and its standing in the
    division (EF.st per rating point above or below the division average), with fresh noise. Noise replaces what the drift removes,
    so the spread between clubs stays as wide in season 20 as in season 1. */
-const EF={rho:.75,keep:.6,st:.018,sd:.035,both:.03};
+const EF={rho:.75,keep:.6,st:.026,sd:.035,both:.03};
 function rollEffects(g){
   const by={};for(const c of ST.W.clubs)(by[c.lg]=by[c.lg]||[]).push(c);
   for(const k in by){
@@ -293,7 +303,7 @@ function rollWorld(){
   rollEffects(R(ST.seed+'|L|effect|'+ST.season));
   // summer: contracts run out, veterans are released, clubs trade; only then are remaining gaps filled with new players
   ensureContracts(g);releaseVeterans(g);summerWindow(g);
-  for(const c of W.clubs)fillSquad(g,c);
+  for(const c of W.clubs){trimSquad(g,c);fillSquad(g,c)}
   if(!W.q0)W.q0=topDist();   // older saves: anchor on the current world
   holdEliteTail();
   applyHistoricSeason(g);
