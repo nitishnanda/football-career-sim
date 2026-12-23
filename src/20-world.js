@@ -228,7 +228,7 @@ function genWorld(){
   for(const k in bySrc){
     const cs=bySrc[k];if(cs.length<4)continue;
     const m=f=>cs.reduce((s,c)=>s+f(c),0)/cs.length,ma=m(c=>RC[c.id].fit[0]),md=m(c=>RC[c.id].fit[1]),mo=m(c=>c._o),mdd=m(c=>c._d);
-    cs.forEach(c=>{const f=RC[c.id].fit,sc=DVS[c.lg].short===k?1:.35;c.ea=clamp(((f[0]-ma)*FSA-SLOPE*(c._o-mo))*sc,-EFC,EFC);c.ed=clamp(((f[1]-md)*FSD-SLOPE*(c._d-mdd))*sc,-EFC,EFC)});
+    cs.forEach(c=>{const f=RC[c.id].fit,sc=DVS[c.lg].short===k?1:.35;c.ea=clamp(((f[0]-ma)*FSA-SLOPE*(c._o-mo))*sc,-EFC,EFC);c.ed=clamp(((f[1]-md)*FSD-SLOPE*(c._d-mdd))*sc,-EFC,EFC);c.ea0=c.ea;c.ed0=c.ed});
   }
   ST.W.q0=topDist();   // the real world's elite: how good the 300 best players are at the start
   seedWages();
@@ -260,6 +260,24 @@ function holdEliteTail(){
   const P=W.pl.filter(p=>p&&p.cl>=0).sort((a,b)=>b.ovr-a.ovr);
   for(let i=0;i<Math.min(QN,P.length);i++){const c=Math.round(q[i]);if(P[i].ovr>c){P[i].ovr=c;P[i].o0=c}}
 }
+/* System effect: what a club gets beyond its players (coaching, cohesion, style), as a shift in its goal rates (ea attack, ed defence).
+   It drifts each summer toward a level set by the club's own history (EF.keep of its starting effect) and its standing in the
+   division (EF.st per rating point above or below the division average), with fresh noise. Noise replaces what the drift removes,
+   so the spread between clubs stays as wide in season 20 as in season 1. */
+const EF={rho:.75,keep:.6,st:.018,sd:.035,both:.03};
+function rollEffects(g){
+  const by={};for(const c of ST.W.clubs)(by[c.lg]=by[c.lg]||[]).push(c);
+  for(const k in by){
+    const L=by[k],m=L.reduce((s,c)=>s+c.b0,0)/L.length;
+    for(const c of L){
+      if(c.ea0==null){c.ea0=c.ea||0;c.ed0=c.ed||0}
+      const z=EF.st*clamp(c.b0-m,-7,7),n=g.norm(0,EF.both),t=(e0)=>EF.keep*e0+z;
+      c.ea=clamp(t(c.ea0)+EF.rho*((c.ea||0)-t(c.ea0))+n+g.norm(0,EF.sd),-EFC,EFC);
+      c.ed=clamp(t(c.ed0)+EF.rho*((c.ed||0)-t(c.ed0))+n+g.norm(0,EF.sd),-EFC,EFC);
+    }
+    const ma=L.reduce((s,c)=>s+c.ea,0)/L.length,md=L.reduce((s,c)=>s+c.ed,0)/L.length;for(const c of L){c.ea-=ma;c.ed-=md}   // centred, so goals per game do not drift
+  }
+}
 function rollWorld(){
   const W=ST.W,g=R(ST.seed+'|L|roll|'+ST.season);
   for(const c of W.clubs){
@@ -271,8 +289,8 @@ function rollWorld(){
       if(p.age>=43||(p.age>=34&&g.chance((p.age-33)*.17))){p.cl=-1;W.free.push(id);c.sq=c.sq.filter(x=>x!==id)}
     }
     c.base=clamp(c.b0+.8*(c.base-c.b0)+g.norm(0,1.2),c.b0-7,c.b0+7);
-    c.ea=(c.ea||0)*.7;c.ed=(c.ed||0)*.7;   // a club's system effect fades unless results keep confirming it
   }
+  rollEffects(R(ST.seed+'|L|effect|'+ST.season));
   // summer: contracts run out, veterans are released, clubs trade; only then are remaining gaps filled with new players
   ensureContracts(g);releaseVeterans(g);summerWindow(g);
   for(const c of W.clubs)fillSquad(g,c);
