@@ -9,6 +9,7 @@ const window={scrollTo(){},addEventListener(){}};
 const REAL=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/world.json'),'utf8'));
 if(fs.existsSync(path.join(__dirname,'../data/rating.json')))REAL.rating=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/rating.json'),'utf8'));
 if(fs.existsSync(path.join(__dirname,'../data/wages.json')))REAL.wages=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/wages.json'),'utf8'));
+if(process.env.LOGOS_TEST)REAL.logos=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/logos.json'),'utf8'));
 const api=new Function('REAL','document','localStorage','window','confirm',code+'\nreturn{save:()=>save(),setTab:t=>{TAB=t},setLg:i=>{LGV=i},getST:()=>ST}')(REAL,document,localStorage,window,()=>true);
 const click=(a,v)=>handlers.click({target:{closest:()=>({dataset:{a,v}})}});
 const bad=[];

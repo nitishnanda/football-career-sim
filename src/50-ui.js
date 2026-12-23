@@ -16,7 +16,11 @@ const keysOf=me=>me.pos==='GK'?GKK:OUTK;
 const kk=t=>`<span class="k">${t}</span>`;
 const G=(cls,h)=>`<section class="glass ${cls||''}">${h}</section>`;
 const ab=n=>{const w=String(n).replace(/[^A-Za-zÀ-ÿ ]/g,'').split(' ').filter(Boolean);return(w.length>1?w.map(x=>x[0]).join(''):(w[0]||'?').slice(0,3)).slice(0,3).toUpperCase()};
-const crestN=(n,sz)=>`<span class="crest${sz?' '+sz:''}">${ab(n)}</span>`;
+// Club badge: initials, with the club's logo on top when the build includes logo ids. If the image cannot load (offline, blocked, no id) the
+// initials underneath show, so nothing ever looks broken. Youth sides and national teams have no id and keep initials.
+const LOGOS=REAL.logos||{},logoUrl=n=>LOGOS[n]?'https://media.api-sports.io/football/teams/'+LOGOS[n]+'.png':'';
+const logoS=n=>LOGOS[n]?`<img class="lgs" src="${logoUrl(n)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">`:'';   // small logo in front of a club name in tables and lists
+const crestN=(n,sz)=>`<span class="crest${sz?' '+sz:''}${LOGOS[n]?' has':''}">${ab(n)}${LOGOS[n]?`<img src="${logoUrl(n)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onload="this.parentNode.classList.add('ok')" onerror="this.remove()">`:''}</span>`;
 const dots=f=>`<span class="dots">${(f||'').split('').map(x=>`<i class="d ${x}"></i>`).join('')}</span>`;
 const pct=(v,t)=>t?Math.round(v/t*100):0;
 const phi=z=>.5*(1+Math.tanh(.8*z));
