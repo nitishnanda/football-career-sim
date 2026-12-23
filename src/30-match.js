@@ -10,11 +10,25 @@ const ATK={sh:'sho',kp:'pas',pa:'pas',tk:'def',ic:'def',dr:'dri'};
 const WZ={sh:.12,kp:.4,pa:.1,tk:.35,ic:.3,dr:.35,sv:.9};
 const PACC={CB:.1,DM:.08,CM:.05,FB:0,AM:-.02,W:-.04,ST:-.05,GK:-.15};
 
+// Best two for a sided position, one per flank. A player covers the other flank only when he is more than SWAPM points better
+// than the man whose side it is, or when nobody is.
+const SWAPM=4;
+function flankPair(L){
+  const l=L.find(p=>p.sd==='L'),r=L.find(p=>p.sd==='R');
+  if(!l||!r)return[L[0],L[1]];
+  const top=l.ovr>=r.ovr?l:r,own=top===l?r:l,alt=L.find(p=>p!==top&&p!==own);
+  const o=alt&&alt.ovr>own.ovr+SWAPM?alt:own;
+  return top===l?[l,o]:[o,r];
+}
 function pickXI(c,g){
-  const bp=byPos(c),used={},xi=[];
+  const bp=byPos(c),used={},xi=[],FL={FB:flankPair(bp.FB),W:flankPair(bp.W)};
   for(const pos of SLOTS){
     const s=used[pos]=used[pos]||0,k=NSL[pos],L=bp[pos];used[pos]++;
-    let p=L[s];if(g.r()<.1&&L[k+s])p=L[k+s];
+    let p=FL[pos]?FL[pos][s]:L[s];
+    if(g.r()<.1){   // rotation: the next man in line, on the same flank where the position has one
+      const q=FL[pos]?L.find(x=>x!==FL[pos][0]&&x!==FL[pos][1]&&x.sd===p.sd)||L.find(x=>x!==FL[pos][0]&&x!==FL[pos][1]):L[k+s];
+      if(q&&!xi.some(x=>x.p===q))p=q;
+    }
     xi.push({p,pos,min:90,from:1,g:0,a:0,sub:false,me:false,iv:null,act:0});
   }
   return xi;
@@ -22,6 +36,7 @@ function pickXI(c,g){
 function injectMe(xi,me,pl){
   if(pl.mode==='start'){
     let bi=-1;xi.forEach((x,i)=>{if(x.pos===me.pos&&(bi<0||x.p.ovr<xi[bi].p.ovr))bi=i});
+    if(SIDED[me.pos]){const i=xi.findIndex(x=>x.pos===me.pos&&x.p.sd===me.sd);if(i>=0)bi=i}   // he takes the shirt on his own flank
     xi[bi]={p:me.p,pos:me.pos,min:pl.min,from:1,me:true};
   }else xi.push({p:me.p,pos:me.pos,min:pl.min,from:91-pl.min,me:true,sub:true});
 }
