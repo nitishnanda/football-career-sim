@@ -1,0 +1,231 @@
+# Football Career Sim: build plan
+
+> **For Claude:** work through this top to bottom. The decisions are made, so don't re-investigate or redesign. Part 1 and Part 2 are finished code in `docs/plan/patches/`: apply, check, push. Part 3 (the iPhone app) is a spec to build from. If something here clashes with what Nitish says in chat, he wins.
+
+**Goal:** a realistic football career sim that runs on the website now and becomes a native iPhone app with Liquid Glass.
+
+**Base commit:** `b433d18` (main, 10 Nov 2026). **Written:** 23 Dec 2026.
+
+| Part | What | State |
+|---|---|---|
+| 1 | Realism and speed (patches 0001-0008, 0011) | Code written, tested on a copy |
+| 2 | Club logos and repo tidy-up (0009, 0010) | Code written, tested on a copy |
+| 3 | iPhone app | Spec only. No Swift has been written or compiled |
+
+## Rules for every part
+
+- Work on a branch and open a PR. Never push to `main` directly: a push to main publishes the website.
+- Vanilla JS, no new dependencies. All randomness goes through `R(key)`; league draws use a key containing `|L|`, the player's own use `|P|`. Never `Math.random()`.
+- Save data must stay readable: new fields need a safe default when missing. Never `delete` a field from a player or club, set it to `null` (deleting makes the engine slow).
+- After any engine change run all three:
+
+```bash
+node test/ui-smoke.js        # ends "UI smoke OK"         (1-3 min)
+node test/realism.js 4 12    # ends "All checks passed"   (about 1.5 min)
+node test/offers.js          # ends "OFFERS OK"
+```
+
+---
+
+# Part 1 and 2: apply the patches
+
+- [ ] **Step 1.** Put this folder at `docs/plan/` in the repo, then:
+
+```bash
+git checkout -b realism-and-logos
+git am docs/plan/patches/*.patch
+```
+
+One "trailing whitespace" warning is harmless. If main has moved and a patch conflicts, run `git am --3way`; if that fails, make that one change by hand from the matching section below.
+
+- [ ] **Step 2.** Run the three checks above, and once with logos on: `LOGOS_TEST=1 node test/ui-smoke.js`.
+- [ ] **Step 3.** `python3 scripts/build.py`, commit the rebuilt `dist/index.html`, push, open the PR.
+- [ ] **Step 4.** After it is merged, open the site on a phone. Check the Premier League table shows logos and fits the screen without scrolling to reach Pts.
+
+**Measured before and after** (4 careers of 12 seasons each, same seeds):
+
+| Check | Before | After | Real football |
+|---|---|---|---|
+| Premier League champions, points | 80.5 | 89.1 (other seeds 85-88) | 85 in 2025/26, 80-100 over 2010-20 |
+| Goalkeepers in the early Ballon d'Or top five | 3.0 | 0 | about 0 |
+| Early Ballon d'Or leader ends in the top ten | 35% | 52% | no data, target 45%+ |
+| Moves by players 30+ | 51% | 24% | average age when signed is about 25 |
+| Moves inside one country (top five leagues) | 20% | 50% | no exact figure, target 38-65% |
+| Players moving twice inside two summers | 51 a summer | 0 | rare |
+| Line-ups with two left or two right wide players | 44% | 3% | rare |
+| Speed | 1x | about 2x | |
+
+## What each patch does, and why
+
+Read a section only if its patch will not apply or a number needs changing.
+
+### 0001 Realism test
+`test/realism.js [careers] [seasons] [seed]`. Simulates careers with a passive keeper and compares 26 numbers with target ranges in the `C` table. Exits 1 on a failure. On the old code it fails 9 checks. Do not widen a range to make it pass; fix the engine.
+
+### 0002 Speed
+- **Cause:** `delete p.ovf` turned every player into a slow object, and `ratingFast` rebuilt the same weights for each of 30+ players a match.
+- **Fix:** `p.ovf=null`; `addPlayer` lists every field up front; `fastModel(pos)` works out the rating weights once per position (`src/31-lines.js`).
+- **Proof:** three seasons gave identical results, goals, ratings and stats to the old code.
+
+### 0003 Weird teams doing well
+- **Cause:** each club has a system effect (`c.ea` attack, `c.ed` defence). `rollWorld` multiplied it by 0.7 every summer and nothing put it back, so after five years every club was the same apart from its players. PL champions fell from 85 points in season 1 to about 78.
+- **Fix:** `rollEffects(g)` in `src/20-world.js`. The effect drifts toward `keep x its starting value + st x club strength against the division average`, plus noise, then is centred per division. Relegation or promotion keeps 35% of it.
+- **Dials (`EF`):** `rho .75` how slowly it changes, `keep .6`, `st .026` big-club advantage, `sd .035` and `both .03` noise.
+- **If champions are too weak:** raise `st` by .004. **Too many surprise teams:** lower `sd` and `both`.
+
+### 0004 Weird transfers
+- **Causes:** (1) contracts ended a year early, so players left free with a year to go; (2) released players over 30 went to a random weaker club in any country; (3) nothing stopped a player moving every summer; (4) no rivalries or borders; (5) benched stars never left.
+- **Fix:** rewritten `summerWindow` and `releaseVeterans` in `src/48-world-life.js`:
+  - Nobody moves within two summers of joining (`p.jn` = season joined).
+  - 27 rival pairs in `RIVALS` almost never trade.
+  - Clubs in the third tier and below only shop in their own country.
+  - A regular only leaves for a clear step up. A club's star goes to a near-equal 20% of the time, a player rated 88+ 5%.
+  - Good players aged 21-30 stuck third in line can step down a level.
+  - Released veterans join a club near their level where they would play, usually in the same country.
+  - 12% of expiring deals under 31 are run down, so they can leave free.
+- **Dials (`TW`):** `home` same-country pull, `age` penalty per year over 26, `key` chance a star is sold sideways, `out` chance a benched player goes, `rival`.
+
+### 0005 Left and right
+- **Cause:** `pickXI` took the two highest-rated wingers or full-backs and ignored their side.
+- **Fix:** `flankPair(list)` in `src/30-match.js` picks one per side. Someone plays on the wrong side only if he is more than `SWAPM` (4) points better. Clubs also buy for the missing side. Nitish's player now competes for the shirt on his own flank only (`selData`).
+
+### 0006 Ballon d'Or
+- **Causes:** (1) flat position bonuses (keeper +11, centre-back +5) counted in full after four games; (2) the percentages used a scale tied to the leader's score, so they were most certain in October and vague in May; (3) three screens used three different formulas.
+- **Fix:** position bonuses build up over 30 games. `race()` blends reputation (`repScore`) with form, and form takes over as the season goes on. Players need half the games so far. `bdoOdds(rows,n)` is the only formula for percentages: always use it. Scores above 55 are squeezed so one freak season doesn't run away. Repeat winners lose 8% for each win in a row and 2% for each win overall.
+- **Still possible:** one player winning five or six across a career. That is a Messi, not a bug.
+
+### 0007 Midfielders and wingers who never scored
+- **Cause:** creative styles were marked down twice, once for low shooting and again by the style's goal multiplier `gm`. A Classic No.10 got about 30% of a normal attacking midfielder's goals.
+- **Fix:** `gm` in `src/11-arch.js`: Traditional Winger 2.3, Flashy Winger 1.3, Classic No.10 1.25, Dribbling Ten 1, Deep-Lying Playmaker .6, Box-to-Box .95, Advanced Creator .85.
+- **Note:** these are judgement calls, not fitted to data. Classic No.10 still looked low in a small sample (4 seasons). If Nitish says it feels low, raise it to 1.6.
+
+### 0008 The world got old
+- **Cause:** no one left the game before 34, so there was no room for kids. Under-25s in the top five leagues went from about 1,350 to 590 by year eight.
+- **Fix:** `trimSquad` lets each club release up to three fringe players aged 25+ each summer, and 72% of replacements are academy kids. Under-25s settle at about 48%.
+
+### 0009 Club logos
+- `scripts/logo_ids.py` writes `data/logos.json` (club name to API-Football id, all 324 found). Rerun it if the club list changes.
+- Images load straight from `https://media.api-sports.io/football/teams/{id}.png`. No image files go in the repo.
+- `crestN(name,size)` for badges, `logoS(name)` for tables. If an image fails, the initials show.
+- **Off switch:** `LOGOS=0 python3 scripts/build.py`. For the live site, add `LOGOS: '0'` as `env` on the Build step in `.github/workflows/pages.yml`.
+- **Logos on the public site is Nitish's decision.** The badges belong to the clubs. If anyone asks for them to come down, use the switch. They must be off in any App Store build.
+
+### 0010 Tidy-up
+Stops tracking `data/*.log` and compiled Python. Keep `world_wiki.json`, `world_before_profiles.json` and `apif_extra.json.tried`: scripts read them.
+
+### 0011 Offers to your own player
+- **Cause:** two of the four offers came from clubs picked at random, so a Liverpool regular could hear from a German second-division side.
+- **Fix:** in `makeOffers`, the two biggest interested clubs plus two near his level, 2.5 times likelier from the same country. No foreign second-tier clubs for a top-flight player. Rivals rarely call.
+
+---
+
+# Part 3: the iPhone app
+
+Not started. Build in this order, one PR per task. Each task ends with simulator screenshots for Nitish to look at.
+
+**Look:** match `docs/plan/mockup/` (Main = Season tab). Copy layout, spacing and wording from those files. They already use initials for badges and hand-drawn icons: use SF Symbols instead.
+
+**Decisions**
+
+| Topic | Decision |
+|---|---|
+| Language | SwiftUI for every screen. The JS engine is reused, not rewritten |
+| Minimum iOS | 26.0 (first version with Liquid Glass). Build with Xcode 27 |
+| Project file | XcodeGen: `ios/project.yml`. Never commit the `.xcodeproj` |
+| Running the engine | A hidden `WKWebView`, **not** `JSContext`. Apps get no JIT in `JSContext`; with JIT off, a season took about 4 times longer in testing |
+| Web view address | `loadHTMLString(html, baseURL: URL(string: "https://game.invalid"))`. There is an open WebKit report that iOS 27 drops JIT on `http://` pages, so it must be `https` |
+| Saves | Files in Application Support, written by Swift. Not web storage |
+| Glass | Only on the tab bar, the bar above it and toolbar buttons, all system-drawn. Never on cards |
+| Theme | One theme. No club colours, no light mode |
+
+**Theme (`ios/App/Theme.swift`)**
+
+| Use | Value |
+|---|---|
+| Background | black |
+| Card | `#1C1C1E`, corner radius 26, padding 16 |
+| Badge and fill | `#3A3A3C` |
+| Divider | `#48484A`, 0.5 pt |
+| Secondary text | `#A1A1A8` |
+| Accent, only on things you can tap or that are active | `#FF9F2E` |
+| Win / draw or loss | white filled circle / dark circle |
+
+Use system fonts and Dynamic Type. Numbers use `.monospacedDigit()`. Every tap target is at least 44 pt.
+
+### Task 1: engine bridge (plain JS, can be fully tested here)
+
+**Files:** create `src/56-bridge.js`, `scripts/build_engine.py`, `test/bridge.js`.
+
+- [ ] `src/56-bridge.js` defines `const GAME={start(o),act(name,data),view(name,params),save(),load(text)}`. All return plain JSON values and never HTML.
+  - `start(o)` calls `newCareer(o)`; `o` = `{name,nat,pos,side,arch,foot,ht,frame,tier}`.
+  - `act` allows only these names, mapped to the existing functions in `src/60-main.js`: `yr, next, blk, ssn, cont, acad, sign, focus, acc, rej, ctr, push, ask, cons, rein, reinx`. Anything else throws `Unknown action`.
+  - `save()` returns `packSave(JSON.stringify(ST,trimNum))`. `load(text)` returns true or false and runs `migrate` then `upgradeSave`.
+- [ ] `view(name)` returns:
+  - `season`: `{phase, pending, player:{name,club,clubId,pos,age,ovr,role}, last:{home,away,hg,ag,rating,goals,assists,minutes}|null, stats:{apps,goals,assists,avg}, focus, recent:[{opp,home,gf,ga,result,rating}], table:[{pos,club,clubId,p,gd,pts,me}], next:{opp,oppId,home,comp,date}|null}`
+  - `team`: `{club, manager, rival:{name,ovr,avg}|null, xi:[{name,pos,side,ovr,me}], squad:[…], stats:[…], fixtures:[…]}`
+  - `league` with `{lg,tab,round}`: `{leagues:[{id,name,country,tier}], table, matches, leaders:{goals,assists,rating}, cup, race:[{name,club,pct}]}`. `race` uses `bdoOdds`.
+  - `career`: `{ovr, peak, attributes:[{key,label,value,parts:[…]}], curve:[{age,ability}], contract:{until,wage}, trophies:[…], country:{caps,goals}, seasons:[…]}`
+  - `search` with `{q}`: `{players:[…], clubs:[…]}`, at most 20 of each.
+  - `pending`: whatever is waiting for a choice (academy, training, review, offers), with ready-to-show text.
+  - `clubId` is the API-Football id from `REAL.logos`, or null.
+- [ ] `test/bridge.js` plays three seasons through `GAME` only. It asserts every view survives `JSON.parse(JSON.stringify(v))`, contains no `undefined`, `NaN` or `<`, and that save, load and one more match works. Add it to `pages.yml` next to the smoke test.
+- [ ] `scripts/build_engine.py` writes `ios/App/engine.html`: the data plus `src/00` to `src/49`, `54-pack.js`, `55-migrate.js` and the bridge. First move `migrate` (now in `src/50-ui.js`) and `upgradeSave` (now in `src/55-saves.js`) into that new file, so no browser code comes with them. Add `ios/App/engine.html` to `.gitignore`.
+
+### Task 2: app shell
+
+**Files:** create `ios/project.yml`, `ios/App/FootballCareerApp.swift`, `Engine.swift`, `Theme.swift`, `RootView.swift`, `SaveStore.swift`, `.github/workflows/ios.yml`.
+
+- [ ] `Engine` is a `@MainActor @Observable` class that owns the web view. `func call<T: Decodable>(_ fn: String, _ args: [String: Any]) async throws -> T` uses `callAsyncJavaScript` with arguments (never build JS from strings), and returns JSON text decoded in Swift.
+- [ ] Keep the web view in the window at 1x1 behind the content, or iOS may pause it. If it crashes (`webViewWebContentProcessDidTerminate`), reload the engine and the last save.
+- [ ] While `ssn` runs, disable the buttons and show progress. Sim one block at a time with `blk` so it can update.
+- [ ] `RootView`:
+
+```swift
+TabView(selection: $tab) {
+  Tab("Season", systemImage: "soccerball", value: .season) { SeasonView() }
+  Tab("Team", systemImage: "tshirt", value: .team) { TeamView() }
+  Tab("League", systemImage: "trophy", value: .league) { LeagueView() }
+  Tab("Career", systemImage: "chart.line.uptrend.xyaxis", value: .career) { CareerView() }
+  Tab(value: .search, role: .search) { SearchView() }
+}
+.tint(Theme.accent)
+.tabBarMinimizeBehavior(.onScrollDown)
+.tabViewBottomAccessory { NextMatchBar() }
+.preferredColorScheme(.dark)
+```
+
+- [ ] `NextMatchBar` shows the opponent, home or away, and matchday, with play (`next`) and skip (`blk`). Read `tabViewBottomAccessoryPlacement` and show just the opponent and play when it is `.inline`. The search tab gets its separate spot from the system, so don't add the `.prominent` role.
+- [ ] `SaveStore` writes to a temporary file then swaps it in, after every action that changes the game and when the app goes to the background. Keep the last three saves. Also offer import and export, so a website career can be moved over.
+- [ ] `ios.yml`: `runs-on: xcode-27`. Run `build_engine.py`, `xcodegen generate`, then `xcodebuild` for the simulator. Launch with `-demo -tab <name>`, take a screenshot of each tab with `xcrun simctl io booted screenshot`, and upload the pictures only, not the app.
+- [ ] **Done when:** CI is green, there are five screenshots, and a demo career plays ten matches in a UI test.
+
+### Tasks 3 to 8: screens
+
+One PR each, in this order. Each view reads one `view(...)` and sends `act(...)`. No game logic in Swift.
+
+| Task | Screen | Mockup | Must include |
+|---|---|---|---|
+| 3 | Season | `Main`, `Scrolled` | Last match, your season, training focus menu, recent matches, table |
+| 4 | Decisions | none, use sheets in the same style | Create player, academy choice, block review, offers with accept, reject, counter |
+| 5 | Team | `Team` | You against the man in your spot, pitch, squad, stats, fixtures |
+| 6 | League | `League` | Title menu to switch league; Table, Matches, Leaders, Cups |
+| 7 | Career | `Career` | Rating ring, attributes that open, peak chart (Swift Charts), contract, trophies, seasons |
+| 8 | Search | `Search` | `.searchable`, browse by country, player and club pages |
+
+- [ ] `ClubBadge(name:clubId:)` shows initials, with the logo from the same address as the website on top. A `ShowLogos` Info.plist flag controls it: on for personal builds, off for the App Store.
+- [ ] For each screen, take screenshots at the default text size and at the largest accessibility size. Check nothing is cut off, and that VoiceOver reads each row as one item.
+
+### Task 9: onto the phone
+
+- [ ] Needs a Mac with Xcode 27. Free Apple ID: works, but the app stops after 7 days until it is installed again. TestFlight or the App Store: 99 USD a year.
+- [ ] Before any App Store build: `ShowLogos` off, and get proper advice on using real player and club names.
+
+---
+
+## Known gaps
+
+- Real contract lengths and transfer habits are approximations, not fitted to data.
+- The realism test covers the top five leagues. Lower divisions are not checked.
+- La Liga champions can still go past 100 points in a rare season (highest seen: 106).
+- The iPhone spec's Swift is unbuilt, so expect small API fixes in Task 2.
+- Season time on a real iPhone is unknown. Measure it in Task 2; if a season takes over 5 seconds, sim the lower divisions with scores only.

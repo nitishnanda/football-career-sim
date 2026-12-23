@@ -1,0 +1,72 @@
+From 95f625291a1b54e6316894310fb9c8d4bcdc4e5f Mon Sep 17 00:00:00 2001
+From: plan <plan@local>
+Date: Wed, 23 Dec 2026 21:06:47 +0100
+Subject: [PATCH 03/11] fix: club system effects no longer fade to nothing
+
+---
+ src/20-world.js | 22 ++++++++++++++++++++--
+ src/45-extra.js |  3 ++-
+ 2 files changed, 22 insertions(+), 3 deletions(-)
+
+diff --git a/src/20-world.js b/src/20-world.js
+index 59f8f36..c7be826 100644
+--- a/src/20-world.js
++++ b/src/20-world.js
+@@ -228,7 +228,7 @@ function genWorld(){
+   for(const k in bySrc){
+     const cs=bySrc[k];if(cs.length<4)continue;
+     const m=f=>cs.reduce((s,c)=>s+f(c),0)/cs.length,ma=m(c=>RC[c.id].fit[0]),md=m(c=>RC[c.id].fit[1]),mo=m(c=>c._o),mdd=m(c=>c._d);
+-    cs.forEach(c=>{const f=RC[c.id].fit,sc=DVS[c.lg].short===k?1:.35;c.ea=clamp(((f[0]-ma)*FSA-SLOPE*(c._o-mo))*sc,-EFC,EFC);c.ed=clamp(((f[1]-md)*FSD-SLOPE*(c._d-mdd))*sc,-EFC,EFC)});
++    cs.forEach(c=>{const f=RC[c.id].fit,sc=DVS[c.lg].short===k?1:.35;c.ea=clamp(((f[0]-ma)*FSA-SLOPE*(c._o-mo))*sc,-EFC,EFC);c.ed=clamp(((f[1]-md)*FSD-SLOPE*(c._d-mdd))*sc,-EFC,EFC);c.ea0=c.ea;c.ed0=c.ed});
+   }
+   ST.W.q0=topDist();   // the real world's elite: how good the 300 best players are at the start
+   seedWages();
+@@ -260,6 +260,24 @@ function holdEliteTail(){
+   const P=W.pl.filter(p=>p&&p.cl>=0).sort((a,b)=>b.ovr-a.ovr);
+   for(let i=0;i<Math.min(QN,P.length);i++){const c=Math.round(q[i]);if(P[i].ovr>c){P[i].ovr=c;P[i].o0=c}}
+ }
++/* System effect: what a club gets beyond its players (coaching, cohesion, style), as a shift in its goal rates (ea attack, ed defence).
++   It drifts each summer toward a level set by the club's own history (EF.keep of its starting effect) and its standing in the
++   division (EF.st per rating point above or below the division average), with fresh noise. Noise replaces what the drift removes,
++   so the spread between clubs stays as wide in season 20 as in season 1. */
++const EF={rho:.75,keep:.6,st:.018,sd:.035,both:.03};
++function rollEffects(g){
++  const by={};for(const c of ST.W.clubs)(by[c.lg]=by[c.lg]||[]).push(c);
++  for(const k in by){
++    const L=by[k],m=L.reduce((s,c)=>s+c.b0,0)/L.length;
++    for(const c of L){
++      if(c.ea0==null){c.ea0=c.ea||0;c.ed0=c.ed||0}
++      const z=EF.st*clamp(c.b0-m,-7,7),n=g.norm(0,EF.both),t=(e0)=>EF.keep*e0+z;
++      c.ea=clamp(t(c.ea0)+EF.rho*((c.ea||0)-t(c.ea0))+n+g.norm(0,EF.sd),-EFC,EFC);
++      c.ed=clamp(t(c.ed0)+EF.rho*((c.ed||0)-t(c.ed0))+n+g.norm(0,EF.sd),-EFC,EFC);
++    }
++    const ma=L.reduce((s,c)=>s+c.ea,0)/L.length,md=L.reduce((s,c)=>s+c.ed,0)/L.length;for(const c of L){c.ea-=ma;c.ed-=md}   // centred, so goals per game do not drift
++  }
++}
+ function rollWorld(){
+   const W=ST.W,g=R(ST.seed+'|L|roll|'+ST.season);
+   for(const c of W.clubs){
+@@ -271,8 +289,8 @@ function rollWorld(){
+       if(p.age>=43||(p.age>=34&&g.chance((p.age-33)*.17))){p.cl=-1;W.free.push(id);c.sq=c.sq.filter(x=>x!==id)}
+     }
+     c.base=clamp(c.b0+.8*(c.base-c.b0)+g.norm(0,1.2),c.b0-7,c.b0+7);
+-    c.ea=(c.ea||0)*.7;c.ed=(c.ed||0)*.7;   // a club's system effect fades unless results keep confirming it
+   }
++  rollEffects(R(ST.seed+'|L|effect|'+ST.season));
+   // summer: contracts run out, veterans are released, clubs trade; only then are remaining gaps filled with new players
+   ensureContracts(g);releaseVeterans(g);summerWindow(g);
+   for(const c of W.clubs)fillSquad(g,c);
+diff --git a/src/45-extra.js b/src/45-extra.js
+index a631ec4..8572517 100644
+--- a/src/45-extra.js
++++ b/src/45-extra.js
+@@ -130,7 +130,8 @@ function promoRel(){
+   for(const c of W.clubs)if(c.nl!=null){
+     const was=c.lg;
+     if(c.nl!==was){
+-      c.lg=c.nl;c.b0=c.b0*.75+TMEAN[LGN[c.nl].tier]*.25;
++      c.lg=c.nl;c.b0=c.b0*.75+TMEAN[LGN[c.nl].tier]*.25;c.ea0=(c.ea0||0)*.35;c.ed0=(c.ed0||0)*.35;c.ea=(c.ea||0)*.35;c.ed=(c.ed||0)*.35;   // form in one division says little about the next
++     
+       if(c.id===ST.me.cl||c.id===ST.me.parent)addMsg('club',LGN[c.nl].tier<LGN[was].tier?'Promoted: '+c.name:'Relegated: '+c.name,c.name+' will play in the '+LGN[c.nl].n+' next season.');
+     }
+     c.nl=null;

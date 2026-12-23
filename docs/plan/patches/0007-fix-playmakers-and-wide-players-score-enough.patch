@@ -1,0 +1,76 @@
+From 456d11d6723f6cc1fa2a4f797aab23e97ad32454 Mon Sep 17 00:00:00 2001
+From: plan <plan@local>
+Date: Wed, 23 Dec 2026 21:06:47 +0100
+Subject: [PATCH 07/11] fix: playmakers and wide players score enough
+
+---
+ src/11-arch.js | 14 +++++++-------
+ 1 file changed, 7 insertions(+), 7 deletions(-)
+
+diff --git a/src/11-arch.js b/src/11-arch.js
+index 304fb47..9233201 100644
+--- a/src/11-arch.js
++++ b/src/11-arch.js
+@@ -252,7 +252,7 @@ const ARX={
+ ],
+ "gr": []
+ },
+-"gm": 1.83,
++"gm": 2.3,
+ "am": 1.1,
+ "ro": -0.12,
+ "ex": {
+@@ -296,7 +296,7 @@ const ARX={
+ ],
+ "gr": []
+ },
+-"gm": 0.83,
++"gm": 1.3,
+ "am": 1.25,
+ "ro": 0.06,
+ "ex": {
+@@ -381,7 +381,7 @@ const ARX={
+ ],
+ "gr": []
+ },
+-"gm": 0.67,
++"gm": 1.25,
+ "am": 1.18,
+ "ro": -0.0,
+ "ex": {
+@@ -459,7 +459,7 @@ const ARX={
+ ],
+ "gr": []
+ },
+-"gm": 0.65,
++"gm": 1,
+ "am": 1.21,
+ "ro": -0.02,
+ "ex": {
+@@ -503,7 +503,7 @@ const ARX={
+ ],
+ "gr": []
+ },
+-"gm": 0.35,
++"gm": 0.6,
+ "am": 0.94,
+ "ro": 0.08,
+ "ex": {
+@@ -543,7 +543,7 @@ const ARX={
+ ],
+ "gr": []
+ },
+-"gm": 0.67,
++"gm": 0.95,
+ "am": 1.12,
+ "ro": 0.16,
+ "ex": {
+@@ -581,7 +581,7 @@ const ARX={
+ ],
+ "gr": []
+ },
+-"gm": 0.7,
++"gm": 0.85,
+ "am": 0.94,
+ "ro": -0.18,
+ "ex": {
