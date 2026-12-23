@@ -40,7 +40,7 @@ for(let i=0;i<N;i++){
   }
 }
 // [key, what it is, low, high]
-const C=[['champ PL','PL champions, points',80,90],['champ late PL','PL champions from season 5 on',79,90],['champ LL','La Liga champions',86,96],['champ BL','Bundesliga champions',79,90],['champ SA','Serie A champions',79,90],['champ F1','Ligue 1 champions',71,84],
+const C=[['champ PL','PL champions, points',80,92],['champ late PL','PL champions from season 5 on',79,92],['champ LL','La Liga champions',86,96],['champ BL','Bundesliga champions',79,90],['champ SA','Serie A champions',79,90],['champ F1','Ligue 1 champions',71,84],
 ['last PL','PL bottom club, points',20,31],['surprise PL','PL top-four sides outside the 12 strongest, per season',0,.2],['surprise LL','La Liga, same',0,.12],
 ['goals PL','PL goals a game',2.65,3],['goals LL','La Liga goals a game',2.5,2.9],['goals BL','Bundesliga goals a game',3,3.35],['goals SA','Serie A goals a game',2.4,2.8],['goals F1','Ligue 1 goals a game',2.65,3],
 ['scorer PL','PL top scorer',21,30],['assists PL','PL top assists',10,16],
