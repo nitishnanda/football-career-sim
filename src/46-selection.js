@@ -44,4 +44,5 @@ const calcRole=()=>{
 
 /* Ballon d'Or voters tire of the same winner: each consecutive win costs a slice of the score. */
 function bdoStreak(name,isMe){let n=0;for(let i=ST.hof.length-1;i>=0;i--){const b=ST.hof[i].bdo;if(b&&(isMe?b.me:(b.n===name&&!b.me)))n++;else break}return n}
-const bdoAdj=(sc,isMe,name)=>sc*(1-.075*Math.min(bdoStreak(name,isMe),5));
+const bdoWins=(name,isMe)=>ST.hof.reduce((n,h)=>n+(h.bdo&&(isMe?h.bdo.me:(h.bdo.n===name&&!h.bdo.me))?1:0),0);
+const bdoAdj=(sc,isMe,name)=>{const w=bdoWins(name,isMe);return w?sc*(1-.08*Math.min(bdoStreak(name,isMe),4)-.02*Math.min(w,6)):sc};

@@ -149,8 +149,8 @@ function vLog(){
   <div class="tile mt"><div class="row sp">${kk('Contract status')}<span class="mono sm">${me.ct?'Expires June '+me.ct.exp+' · €'+me.ct.w+'k/wk':'Academy terms'}</span></div></div>`);
 }
 function vRadar(){
-  const rows=race(),mi=rows.findIndex(r=>r.me),top=rows.slice(0,4),all=rows.slice(0,10),den=all.reduce((a,r)=>a+Math.exp(r.sc/6),0)||1;
-  const sh=r=>Math.round(Math.exp(r.sc/6)/den*100);
+  const rows=race(),mi=rows.findIndex(r=>r.me),top=rows.slice(0,4),od=bdoOdds(rows,10);
+  const sh=r=>Math.round(od[rows.indexOf(r)]*100);
   const row=(r,i)=>`<div class="lrow ${r.me?'me':''}"><span class="no">${i+1}</span><div class="g1"><b>${esc(r.n)}${r.me?' · YOU':''}</b><br>${kk(esc(club(r.c).name)+' · '+plab(r))}</div><div style="text-align:right"><span class="mono sm">${r.g} G · ${r.a} A</span><br>${kk(i<10?sh(r)+'% vote share':'outside top 10')}</div></div>`;
   return G('pad s4',`<h2>Ballon d'Or radar ${kk('live polling')}</h2>${top.map(row).join('')||'<div class="empty">Builds as the season goes on.</div>'}
   ${mi>=4?`<div class="m c">···</div>${row(rows[mi],mi)}`:''}

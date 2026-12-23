@@ -77,9 +77,9 @@ function vSeasonBdo(){
   if(!rows.length)return'';
   const mi=rows.findIndex(r=>r.me),show=rows.slice(0,8);
   if(mi>=8)show.push(rows[mi]);
-  const top=rows[0]?rows[0].sc:1,w=r=>Math.exp((r.sc-top)/Math.max(2,Math.abs(top)*.18)),tot=show.reduce((s,r)=>s+w(r),0)||1;
+  const od=bdoOdds(show,show.length);
   const row=r=>{
-    const rank=rows.indexOf(r)+1,pct=Math.round(w(r)/tot*100),open=BDOX===rank;
+    const rank=rows.indexOf(r)+1,pct=Math.round(od[show.indexOf(r)]*100),open=BDOX===rank;
     const st=open?clubCompStatus(r.c):null;
     return`<div class="tile ${r.me?'me':''}" style="margin-bottom:8px">
     <button class="row sp" data-a="bdox" data-v="${rank}" style="width:100%;background:none;border:none;cursor:pointer;color:inherit;text-align:left;padding:0">
