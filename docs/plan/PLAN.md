@@ -194,7 +194,7 @@ TabView(selection: $tab) {
 .preferredColorScheme(.dark)
 ```
 
-- [ ] `NextMatchBar` shows the opponent, home or away, and matchday, with play (`next`) and skip (`blk`). Read `tabViewBottomAccessoryPlacement` and show just the opponent and play when it is `.inline`. The search tab gets its separate spot from the system, so don't add the `.prominent` role.
+- [ ] `NextMatchBar` shows the opponent, home or away, and matchday, with play (`next`) and skip (`blk`). Read `tabViewBottomAccessoryPlacement` and show just the opponent and play when it is `.inline`. On iOS 27 the Search tab sits in the bar with the others. That is what we want, so don't add the `.prominent` role.
 - [ ] `SaveStore` writes to a temporary file then swaps it in: 1.5 seconds after the last action or after 10 seconds of non-stop playing, and straight away at the end of a season and when the app goes to the background. Keep the last three saves. Also offer import and export, so a website career can be moved over.
 - [ ] `ios.yml`: `runs-on: xcode-27`. Run `build_engine.py`, `xcodegen generate`, then `xcodebuild` for the simulator. Launch with `-demo -tab <name>`, take a screenshot of each tab with `xcrun simctl io booted screenshot`, and upload the pictures only, not the app.
 - [ ] **Done when:** CI is green, there are five screenshots, and a demo career plays ten matches in a UI test.
