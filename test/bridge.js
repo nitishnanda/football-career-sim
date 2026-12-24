@@ -1,0 +1,159 @@
+// Plays careers through GAME only (src/56-bridge.js), the way the iPhone app does, and checks every view on the way.
+// Loads just the engine files, with no DOM, so any browser code that slips in fails here.
+// Usage: node test/bridge.js [engine.html]    With a path it tests the file scripts/build_engine.py wrote instead of src/.
+const fs=require('fs'),path=require('path'),assert=require('assert/strict'),root=path.join(__dirname,'..'),rd=f=>fs.readFileSync(path.join(root,f),'utf8');
+let js;
+if(process.argv[2]){const h=fs.readFileSync(process.argv[2],'utf8');js=h.slice(h.indexOf('<script>')+8,h.lastIndexOf('</script>'))}
+else{
+  const REAL=JSON.parse(rd('data/world.json'));for(const k of['rating','wages','logos'])REAL[k]=JSON.parse(rd('data/'+k+'.json'));
+  js='const REAL='+JSON.stringify(REAL)+';\n'+fs.readdirSync(path.join(root,'src')).filter(f=>/^([0-4]\d-.*|54-pack|55-migrate|56-bridge)\.js$/.test(f)).sort().map(f=>rd('src/'+f)).join('\n');
+}
+const engine=()=>new Function(js+'\nreturn GAME')(),unpack=t=>new Function(js+'\nreturn unpackSave')()(t);
+
+/* ---------- what every view must look like ---------- */
+// field types: n number, s string, b boolean, ? may be null, [] list of
+const FIX={opp:'s',oppId:'n?',home:'b',comp:'s',date:'s'};
+const SHAPE={
+  season:{phase:'s',pending:'s?',player:{name:'s',club:'s',clubId:'n?',pos:'s',age:'n',ovr:'n',role:'s'},
+    last:['?',{home:'s',away:'s',hg:'n',ag:'n',rating:'n?',goals:'n',assists:'n',minutes:'n'}],stats:{apps:'n',goals:'n',assists:'n',avg:'n?'},focus:['?',{key:'s',label:'s'}],
+    recent:[{opp:'s',home:'b',gf:'n',ga:'n',result:'s',rating:'n?'}],table:[{pos:'n',club:'s',clubId:'n?',p:'n',gd:'n',pts:'n',me:'b'}],next:['?',FIX]},
+  team:{club:'s',manager:'s?',rival:['?',{name:'s',ovr:'n',avg:'n?'}],xi:[{name:'s',pos:'s',side:'s?',ovr:'n',me:'b'}],
+    squad:[{id:'n?',name:'s',pos:'s',age:'n',ovr:'n',apps:'n',goals:'n',assists:'n',avg:'n?',me:'b'}],stats:[{label:'s',value:'s'}],
+    fixtures:[Object.assign({gf:'n?',ga:'n?',result:'s?',rating:'n?'},FIX)]},
+  league:{leagues:[{id:'n',name:'s',country:'s',tier:'n'}],table:[{pos:'n',club:'s',clubId:'n?',p:'n',w:'n',d:'n',l:'n',gd:'n',pts:'n',me:'b'}],
+    matches:[{round:'n',name:'s',date:'s',home:'s',homeId:'n?',away:'s',awayId:'n?',hg:'n?',ag:'n?',pens:'b',me:'b'}],
+    leaders:{goals:'L',assists:'L',rating:'L'},
+    cup:['?',{name:'s',status:'s',round:'s?',winner:'s?',ties:[{home:'s',homeId:'n?',away:'s',awayId:'n?',hg:'n?',ag:'n?',pens:'b',winner:'s?',me:'b'}]}],race:[{name:'s',club:'s',pct:'n'}]},
+  career:{ovr:'n',peak:'n',attributes:[{key:'s',label:'s',value:'n',parts:[{key:'s',label:'s',value:'n'}]}],curve:[{age:'n',ability:'n'}],contract:{until:'n?',wage:'n?'},
+    trophies:[{name:'s',kind:'s',count:'n',seasons:['s']}],country:{caps:'n',goals:'n'},seasons:[{season:'s',age:'n',club:'s',clubId:'n?',apps:'n',goals:'n',assists:'n',avg:'n?',ovr:'n?',youth:'b',loan:'b'}]},
+  search:{players:[{id:'n?',name:'s',pos:'s',age:'n',club:'s',clubId:'n?',ovr:'n',me:'b'}],clubs:[{id:'n',name:'s',clubId:'n?',league:'s',pts:'n'}]}
+};
+const LEAD=[{name:'s',club:'s',clubId:'n?',value:'n',me:'b'}],TY={n:'number',s:'string',b:'boolean'};
+function shape(v,t,at){
+  if(t==='L')t=LEAD;
+  if(typeof t==='string'){if(v===null&&t[1]==='?')return;assert.equal(typeof v,TY[t[0]],at+' is '+v);return}
+  if(Array.isArray(t)){if(t[0]==='?'){if(v!==null)shape(v,t[1],at);return}assert.ok(Array.isArray(v),at+' is not a list');v.forEach((x,i)=>shape(x,t[0],at+'['+i+']'));return}
+  assert.ok(v&&typeof v==='object',at+' is '+v);assert.deepEqual(Object.keys(v).sort(),Object.keys(t).sort(),at+' fields');for(const k in t)shape(v[k],t[k],at+'.'+k);
+}
+let views=0;
+function plain(v,at){
+  assert.deepEqual(JSON.parse(JSON.stringify(v)),v,at+' does not survive JSON');   // strict: also catches undefined and NaN values
+  const s=JSON.stringify(v),m=s.match(/.{0,40}(undefined|NaN|<|\[object).{0,20}/);assert.ok(!m,at+': '+(m&&m[0]));views++;return v;
+}
+const PEND=['academy','training','review','offers'];
+function checkPending(G,at){
+  const p=plain(G.view('pending'),at+' pending'),s=G.view('season');
+  assert.equal(p?p.type:null,s.pending,at+' pending type');if(!p)return null;
+  assert.ok(PEND.includes(p.type),p.type);assert.ok(p.title&&p.text&&p.options.length,at+' pending is empty');
+  for(const o of p.options)assert.ok(o.title&&typeof o.text==='string',at+' option without text');
+  const place=/finished (\d+)/.exec(p.text);assert.ok(!place||+place[1]<=30,p.text);   // the published Ballon d'Or list has 30 names
+  return p;
+}
+const all={};
+function check(G,at,deep){
+  const s=plain(G.view('season'),at+' season');shape(s,SHAPE.season,'season');
+  for(const n of['team','career'])shape(plain(G.view(n),at+' '+n),SHAPE[n],n);
+  const l=plain(G.view('league'),at+' league');shape(l,SHAPE.league,'league');
+  if(deep){
+    for(const{id}of l.leagues)for(const tab of['table','matches','leaders','cups'])shape(plain(G.view('league',{lg:id,tab}),at+' league '+id+' '+tab),SHAPE.league,'league '+id+' '+tab);
+    for(const lg of[0,3,100,101])for(const round of[1,7,13,999])shape(plain(G.view('league',{lg,tab:'matches',round}),at+' round '+round),SHAPE.league,'league round');
+    for(const q of['','a','ars','müll','zzzzz',s.player.name]){const r=plain(G.view('search',{q}),at+' search '+q);shape(r,SHAPE.search,'search');assert.ok(r.players.length<=20&&r.clubs.length<=20)}
+  }
+  if(s.table.length&&s.table.some(x=>x.me)){const me=s.table.find(x=>x.me);assert.equal(me.club,s.player.club)}
+  all[s.phase]=(all[s.phase]||0)+1;
+  return checkPending(G,at);
+}
+// answers whatever is waiting
+function answer(G,p,pick){
+  if(p.type==='academy'){G.act('acad',{v:1});assert.equal(G.view('pending').selected,1);G.act('sign')}
+  else if(p.type==='offers')G.act('acc',{v:pick(p)});
+  else{const f=p.options[2].key;G.act('focus',{v:f});assert.equal(G.view('season').focus.key,f);G.act('cont')}
+}
+const stay=p=>(p.options.find(o=>['keep','stay','return'].includes(o.kind))||p.options.find(o=>o.canAccept)).index;
+function toPro(G){for(let i=0;i<12&&G.view('season').phase==='youth';i++){const p=check(G,'youth '+i,i%4===0);if(p)answer(G,p);else G.act('yr')}assert.equal(G.view('season').phase,'play')}
+
+const tests={
+  'three seasons, with a save and load in the middle'(){
+    const G=engine();assert.equal(G.view('season'),null);assert.equal(G.view('pending'),null);assert.equal(G.save(),null);
+    plain(G.start({name:'Test Kid',nat:'England',pos:'ST',side:'R',arch:'Poacher',foot:'Right',ht:182,frame:'Athletic',tier:3,seed:'bridge'}),'start');
+    toPro(G);
+    let seasons=0,n=0,saved=0,sawLast=0,sawXi=0;
+    while(seasons<3){
+      const p=check(G,'season '+seasons+' step '+n,n%9===0||(G.view('season').pending==='offers'));n++;assert.ok(n<2000,'stuck');
+      const s=G.view('season');if(s.last){sawLast++;assert.ok(s.recent.length)}
+      if(G.view('team').xi.some(x=>x.me))sawXi++;
+      if(p){if(p.type==='offers')seasons++;answer(G,p,stay);continue}
+      if(!saved&&seasons===1&&s.stats.apps>3){
+        saved=1;const text=G.save(),names=['season','team','career','league','pending'],before=names.map(x=>G.view(x)),H=engine();
+        assert.equal(typeof text,'string');assert.equal(H.load(text),true);assert.deepEqual(names.map(x=>H.view(x)),before);
+        const b=before[0],games=x=>x.recent.length&&JSON.stringify([x.last,x.stats,x.table]);H.act('next');const a=check(H,'after load')===null&&H.view('season');
+        assert.ok(a,'a match, not a decision');assert.notEqual(games(a),games(b),'no match was played after loading');
+      }
+      G.act(n%5===0?'blk':n%7===0?'ssn':'next');
+    }
+    assert.ok(saved&&sawLast&&sawXi,'saved '+saved+' last '+sawLast+' xi '+sawXi);
+    const c=G.view('career');assert.equal(c.seasons.length>=10,true);
+    for(const r of c.seasons)assert.equal(!!r.clubId,r.club!=='Local club',r.club+' badge');   // academy and U18 seasons keep the club's badge
+    assert.ok(c.attributes.every(a=>a.parts.length));
+    assert.ok(G.view('league',{lg:0}).race.reduce((t,r)=>t+r.pct,0)<=105);
+  },
+  'a winger from academy to retirement, moving clubs'(){
+    const G=engine();G.start({name:'Wide Man',nat:'Brazil',pos:'W',side:'L',arch:'random',foot:'Left',ht:174,frame:'Lean Wire',tier:2,seed:'wing'});toPro(G);
+    let n=0,moves=0,talks=0;
+    while(G.view('season').phase==='play'){
+      const p=check(G,'winger '+n,n%25===0);assert.ok(++n<400,'stuck');
+      if(!p){G.act('ssn');continue}
+      if(p.type==='offers'){
+        if(p.reinvention){assert.ok(p.reinvention.options.length);G.act(n%2?'rein':'reinx',{v:0});assert.equal(G.view('pending').reinvention,null);continue}
+        for(const[k,a]of[['canPush','push'],['canAsk','ask'],['canCounter','ctr']]){const o=G.view('pending').options.find(x=>x[k]);if(o){G.act(a,{v:o.index});talks++;checkPending(G,'after '+a)}}
+        G.act('cons');
+        const q=G.view('pending'),no=q.options.find(o=>o.canReject);
+        if(no&&q.options.length>2){G.act('rej',{v:no.index});assert.ok(!G.view('pending').options.some(o=>o.index===no.index),'rejected offer still listed');
+          const age=G.view('season').player.age;G.act('acc',{v:no.index});assert.equal(G.view('season').pending,'offers','a rejected offer was accepted');assert.equal(G.view('season').player.age,age)}
+        const o=G.view('pending').options,go=o.find(x=>x.kind==='retire')||o.find(x=>x.kind==='transfer'&&x.canAccept)||o.find(x=>x.canAccept);if(['transfer','loan'].includes(go.kind))moves++;
+        G.act('acc',{v:go.index});continue}
+      answer(G,p,stay);
+    }
+    assert.equal(G.view('season').phase,'retired');check(G,'retired',true);assert.ok(moves&&talks,'moves '+moves+' talks '+talks);
+    const H=engine();assert.equal(H.load(G.save()),true);assert.equal(H.view('season').phase,'retired');
+  },
+  'a goalkeeper has no sub-attributes and trains the six groups'(){
+    const G=engine();G.start({name:'Test Keeper',nat:'Spain',pos:'GK',ht:192,tier:1,seed:'gk'});toPro(G);
+    const p=check(G,'keeper',true);assert.deepEqual(p.options.map(o=>o.key),['div','han','kic','ref','pos','phy']);assert.ok(p.options.every(o=>o.text));answer(G,p);G.act('blk');check(G,'keeper block');
+  },
+  'a clubless child can be saved and loaded'(){
+    const G=engine();G.start({name:'Child',pos:'CM',seed:'c'});const H=engine();assert.equal(H.load(G.save()),true);check(H,'child',true);assert.equal(H.view('season').player.clubId,null);
+  },
+  'only the listed actions exist, and one that does not fit the moment changes nothing'(){
+    const G=engine();for(const a of['reset','sdel','toString','constructor',''])assert.throws(()=>G.act(a),/Unknown action/);
+    for(const a of['yr','next','acc'])G.act(a,{v:0});   // no career yet
+    G.start({name:'A',pos:'CB',seed:'x'});
+    const names=['yr','next','blk','ssn','cont','acad','sign','focus','acc','rej','ctr','push','ask','cons','rein','reinx'],same=(ok,why)=>{const s=G.save();for(const a of names)if(!ok.includes(a))for(const d of[undefined,{},{v:0},{v:99},{v:'fin'},{v:'junk'}])plain(G.act(a,d),a);assert.equal(G.save(),s,why)};
+    same(['yr'],'childhood');while(!G.view('pending'))G.act('yr');
+    same(['acad','sign'],'academy');const s=G.save();G.act('acad',{v:99});assert.equal(G.save(),s);G.act('sign');while(!G.view('pending'))G.act('yr');
+    same(['cont','focus'],'training');const t=G.save();G.act('focus',{v:'junk'});assert.equal(G.save(),t);G.act('cont');G.act('blk');assert.equal(G.view('pending').type,'review');same(['cont','focus'],'review');
+  },
+  'a bad save is refused and the career in progress is kept'(){
+    const G=engine();G.start({name:'Keep Me',pos:'AM',seed:'k'});const good=G.save();
+    for(const t of[null,undefined,'','hello','{}','null','[]','{"me":{},"W":{}}','Z1:','Z1:zz:abc',good.slice(0,good.length>>1),{}])assert.equal(G.load(t),false,String(t).slice(0,20));
+    assert.equal(G.save(),good);
+const H=engine();assert.equal(H.load(unpack(good)),true,'the plain JSON file the website exports');assert.equal(H.view('season').player.name,'Keep Me');
+  },
+  'looking at the views does not change the career'(){
+    const G=engine();G.start({name:'Look',pos:'FB',side:'R',tier:3,seed:'l'});toPro(G);G.act('cont');G.act('blk');const s=G.save();check(G,'look',true);assert.equal(G.save(),s);
+  },
+  'only the next cup round is listed, because later ones are not drawn'(){
+    const G=engine();G.start({name:'Cup',pos:'ST',tier:1,seed:'cup'});toPro(G);let n=0,seen=0;
+    while(G.view('season').player.role==='Youth team'){const p=G.view('pending');assert.ok(++n<60,'never left the youth team');if(p)answer(G,p,stay);else G.act('ssn')}
+    for(let i=0;i<40;i++){
+      const p=G.view('pending');if(p){if(p.type==='offers')break;answer(G,p,stay);continue}
+      const cup=G.view('league',{tab:'cups'}).cup,f=G.view('team').fixtures.filter(x=>x.gf===null&&x.comp.startsWith(cup.name+' · '));
+      assert.ok(f.length<=1,f.map(x=>x.comp).join(', '));if(f.length){seen++;assert.equal(f[0].comp,cup.name+' · '+cup.round)}
+      G.act('next');
+    }
+    assert.ok(seen,'no cup fixture ever listed');
+  }
+};
+let bad=0;const only=process.env.ONLY;
+for(const[n,f]of Object.entries(tests)){if(only&&!n.includes(only))continue;const t=Date.now();try{f();console.log('PASS '+n+' ('+((Date.now()-t)/1000).toFixed(1)+' s)')}catch(e){bad++;console.log('FAIL '+n+'\n     '+(process.env.STACK?e.stack:String(e.message).split('\n').slice(0,6).join('\n     ')))}}
+console.log(bad?bad+' bridge tests failed':views+' views checked\nBRIDGE OK');process.exit(bad?1:0);

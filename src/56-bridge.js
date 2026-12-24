@@ -1,0 +1,261 @@
+/* The one door between the engine and the iPhone app. Swift calls GAME and draws what comes back; it never touches ST.
+   Everything returned is plain JSON (numbers, text, true/false, null, lists): never HTML, never undefined. No browser code, and nothing from the
+   website's 50-54 and 60 files, because scripts/build_engine.py leaves those out.
+     GAME.start(o)          new career; o = {name,nat,pos,side,arch,foot,ht,frame,tier}, plus an optional seed
+     GAME.act(name,data)    a button press; data = {v} where the button needs a value. One that does not fit the moment does nothing, as on the website
+     GAME.view(name,params) what a screen shows; null before a career exists
+     GAME.save() / load(t)  the career as text; load also takes the file the website exports. A bad file returns false and changes nothing
+   start and act return {phase,pending}. clubId and oppId are API-Football ids for the badge, or null. pos is the label shown (LW, RB, ST).
+   Money is in thousands of euros a week (wage) or ready-made text. */
+const GAME=(()=>{
+  const PEND={academy:'academy',train:'training',block:'review',season:'offers'};
+  const r2=x=>Math.round(x*100)/100,avg=(sum,n)=>n?r2(sum/n):null;
+  const logo=n=>(REAL.logos&&REAL.logos[n])||null;
+  const pend=()=>ST&&ST.pend?PEND[ST.pend.t]:null;
+  const state=()=>({phase:ST?ST.phase:null,pending:pend()});
+  const mine=()=>ST.me.cl>=0?club(ST.me.cl):null;
+  const senior=()=>ST.phase!=='youth'&&ST.me.role!=='youth';
+  const clubName=()=>mine()?mine().name:'Local club';
+  const wdl=(gf,ga)=>gf>ga?'W':gf<ga?'L':'D';
+  const played=t=>t.w+t.d+t.l;
+  // my season so far: the U18 games while I am in the youth team, every club competition after that
+  const my=k=>{const s=ST.me.ss;return!s?0:ST.me.role==='youth'?(s.yth[k]||0):clubSS(ST.me,k)};
+
+  /* ---------- actions ---------- */
+  const offerAt=v=>{const o=pend()==='offers'&&v!=null?ST.pend.opts[+v]:null;return o&&!o.rej?o:null};   // a rejected offer is gone
+  const free=()=>ST&&!ST.pend;
+  const ACTS={
+    yr:()=>{if(free()&&ST.phase==='youth')youthYear()},
+    next:()=>{if(free())step()},
+    blk:()=>{if(free())simTo(false)},
+    ssn:()=>{if(free())simTo(true)},
+    cont:()=>{if(['training','review'].includes(pend()))closePend()},
+    acad:v=>{if(pend()==='academy'&&v!=null&&ST.pend.opts[+v]!=null)ST.pend.sel=+v},
+    sign:()=>{if(pend()==='academy')pickAcademy(ST.pend.sel||0)},
+    focus:v=>{if(ST&&ST.phase==='play'&&focusKeys().includes(v))ST.me.focus=v},
+    acc:v=>{if(offerAt(v))applyOffer(+v)},
+    rej:v=>{if(offerAt(v))rejectOffer(+v)},
+    ctr:v=>{if(offerAt(v))counterOffer(+v)},
+    push:v=>{if(offerAt(v))pushBid(+v)},
+    ask:v=>{if(offerAt(v))askLeave(+v)},
+    cons:()=>{if(pend()==='offers')consult()},
+    rein:v=>{if(pend()==='offers'&&v!=null)reinvent(+v)},
+    reinx:()=>{if(pend()==='offers')reinventDecline()}
+  };
+  function act(name,data){
+    if(!Object.prototype.hasOwnProperty.call(ACTS,name))throw new Error('Unknown action: '+name);
+    ACTS[name](data?data.v:undefined);return state();
+  }
+
+  /* ---------- fixtures ---------- */
+  // my club's next n matches. A cup round past the next one has not been drawn, so it is not listed.
+  function upcoming(n){
+    const me=ST.me,out=[];if(ST.phase!=='play'||me.cl<0)return out;
+    const lg=club(me.cl).lg,add=(comp,w,o,home,name)=>out.push({opp:name||(o!=null?club(o).name:'Opponent TBC'),oppId:o!=null?logo(club(o).name):null,home,comp,date:matchDate(w,o!=null&&!home?o:me.cl)});
+    let cup=false;
+    for(let i=ST.si;i<ST.slots.length&&out.length<n;i++){
+      const s=ST.slots[i];
+      if(s.t==='int'){if(me.nr)add(me.nat+' · International break',s.w,null,true);continue}
+      if(s.t==='tour'){if(me.nr&&!(ST.tour&&!ST.tour.alive))add(TNAME(ST.season+1),s.w,null,true);continue}
+      if(me.role==='youth'){if(s.t==='yth'){const o=ST.yopp?ST.yopp[s.w]:null;add('U18 League · Match '+s.w/2,s.w,o,true,o!=null?club(o).name+' U18':null)}continue}
+      if(s.t==='lg'&&s.w<=LGN[lg].md){const f=fixtures(lg)[s.w-1].find(x=>x[0]===me.cl||x[1]===me.cl),h=f[0]===me.cl;add(LGN[lg].n+' · Matchday '+s.w,s.w,h?f[1]:f[0],h)}
+      if(s.t==='cup'){if(cup)continue;if(cupRoundOf(ST.cup[topLg(lg)],s.r)>=0)cup=true}
+      if(s.t==='cup'||s.t==='eu'){const f=slotFixture(s,me.cl);if(f&&!f.bye)add(f.c,s.w,f.o,f.h)}
+    }
+    return out;
+  }
+  // matches already played this season, oldest first
+  const logRow=l=>({opp:l.o,home:!!l.h,gf:l.gf,ga:l.ga,result:wdl(l.gf,l.ga),rating:l.rt});
+  function results(){
+    const me=ST.me;if(!ST.res||me.cl<0)return[];
+    const log=ST.mineLog||[],nat=l=>l.c.startsWith(me.nat+' · ')||/^(World Cup|European Championship) · /.test(l.c);
+    const row=(l,w)=>Object.assign(logRow(l),{oppId:nat(l)?null:logo(l.o.replace(/ U18$/,'')),comp:l.c,date:matchDate(w,me.cl)});
+    if(me.role==='youth')return log.map(l=>row(l,l.wk));
+    // the league comes from the results table (it has the weeks before I joined the first team too), the rest from my own match log
+    const lg=club(me.cl).lg,inLg=l=>/ · Matchday \d+$/.test(l.c),out=log.filter(l=>!inLg(l)&&!/^U18 /.test(l.c)).map(l=>[l.wk,row(l,l.wk)]);
+    for(const w in ST.res[lg]||{}){
+      const m=ST.res[lg][w].find(x=>x[0]===me.cl||x[1]===me.cl);if(!m)continue;
+      const h=m[0]===me.cl,o=club(h?m[1]:m[0]),gf=h?m[2]:m[3],ga=h?m[3]:m[2],l=log.find(x=>inLg(x)&&x.wk===+w);
+      out.push([+w+.5,{opp:o.name,oppId:logo(o.name),home:h,comp:LGN[lg].n+' · Matchday '+w,date:matchDate(+w,h?me.cl:o.id),gf,ga,result:wdl(gf,ga),rating:l?l.rt:null}]);
+    }
+    return out.sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+  }
+
+  /* ---------- season ---------- */
+  function season(){
+    const me=ST.me,l=ST.last,c=mine();
+    return{phase:ST.phase,pending:pend(),
+      player:{name:me.name,club:clubName(),clubId:logo(clubName()),pos:plab(me),age:me.age,ovr:me.ovr,role:ROLEN[me.role]},
+      last:l?{home:l.h,away:l.a,hg:l.hg,ag:l.ag,rating:l.st?l.st.rating:null,goals:l.st?l.st.g:0,assists:l.st?l.st.a:0,minutes:l.min}:null,
+      stats:{apps:my('ap'),goals:my('g'),assists:my('a'),avg:avg(my('rs'),my('rn'))},
+      focus:me.focus?{key:me.focus,label:fLabel(me.focus)}:null,
+      recent:(ST.mineLog||[]).slice(-5).reverse().map(logRow),
+      table:c?table(c.lg).map((x,i)=>({pos:i+1,club:x.name,clubId:logo(x.name),p:played(x.t),gd:x.t.gf-x.t.ga,pts:x.t.p,me:x.id===me.cl})):[],
+      next:upcoming(1)[0]||null};
+  }
+
+  /* ---------- team ---------- */
+  // the likely line-up, picked like the match engine picks it: one winger and one full-back per flank, me on my own flank when I would start.
+  // side is the flank a wide player lines up on
+  function lineup(c){
+    const me=ST.me,bp=byPos(c),used={},pair={};for(const k in SIDED)pair[k]=flankPair(bp[k]||[]);
+    const xi=[];for(const pos of SLOTS){const k=used[pos]=used[pos]||0;used[pos]++;const p=(pair[pos]||bp[pos]||[])[k];if(p)xi.push({p,pos,sd:SIDED[pos]?(k?'R':'L'):null})}
+    if(senior()&&me.inj<=0){
+      const L=xi.filter(x=>x.pos===me.pos&&(!x.sd||x.sd===me.sd)).sort((a,b)=>a.p.ovr-b.p.ovr);
+      if(L[0]&&(me.role==='starter'||me.ovr>L[0].p.ovr)){L[0].p=me;L[0].me=true}
+    }
+    return xi.map(x=>({name:x.me?me.name:x.p.n,pos:plab({pos:x.pos,sd:x.sd}),side:x.sd,ovr:x.p.ovr,me:!!x.me}));
+  }
+  function squad(c){
+    const me=ST.me,L=c.sq.map(id=>ST.W.pl[id]).map(p=>({id:p.id,name:p.n,pos:plab(p),age:p.age,ovr:p.ovr,apps:p.ap,goals:p.g,assists:p.a,avg:avg(p.rs,p.ap),me:false}));
+    if(senior())L.push({id:null,name:me.name,pos:plab(me),age:me.age,ovr:me.ovr,apps:my('ap'),goals:my('g'),assists:my('a'),avg:avg(my('rs'),my('rn')),me:true});
+    return L.sort((a,b)=>b.ovr-a.ovr);
+  }
+  function team(){
+    const c=mine();if(!c)return{club:clubName(),manager:null,rival:null,xi:[],squad:[],stats:[],fixtures:[]};
+    // the man in my spot: whoever would hold the last shirt in my position if I were not here
+    const s=ST.me.ss?selData():null,r=s&&s.rows.length?s.rows[Math.min(s.k,s.rows.length)-1]:null,t=c.t,rec=(...a)=>a.map(x=>x|0).join('–');
+    return{club:c.name,manager:mgr(c),rival:r?{name:r.p.n,ovr:r.ovr,avg:r.avg?r2(r.avg):null}:null,xi:lineup(c),squad:squad(c),
+      stats:[['Won',t.w],['Drawn',t.d],['Lost',t.l],['Points',t.p],['Goals scored',t.gf],['Goals let in',t.ga],['Clean sheets',t.cs|0],['Home',rec(t.hw,t.hd,t.hl)],['Away',rec(t.aw,t.ad,t.al)]].map(([label,v])=>({label,value:String(v)})),
+      fixtures:results().concat(upcoming(60).map(f=>Object.assign(f,{gf:null,ga:null,result:null,rating:null})))};
+  }
+
+  /* ---------- league ---------- */
+  const EUL=[[100,'ucl'],[101,'uel']];   // the two European competitions sit beside the divisions, with the ids the website uses
+  const tieOut=t=>{const h=club(t.h).name,a=club(t.a).name,d=t.w!=null,l=t.l1;return{home:h,homeId:logo(h),away:a,awayId:logo(a),hg:d?t.hg:l?l[0]:null,ag:d?t.ag:l?l[1]:null,pens:!!t.pen,winner:d?club(t.w).name:null,me:t.h===ST.me.cl||t.a===ST.me.cl}};
+  const rowOut=(c,t,i,p)=>({pos:i+1,club:c.name,clubId:logo(c.name),p,w:t.w,d:t.d,l:t.l,gd:t.gf-t.ga,pts:t.p,me:c.id===ST.me.cl});
+  // which rounds to show: the one asked for, or the next one followed by the last one
+  const rounds=(want,done,n)=>want!=null?[clamp(Math.round(+want)||1,1,n)]:[done+1,done].filter(x=>x>=1&&x<=n);
+  function leaders(list){
+    const top=(f,min)=>list.filter(x=>x.ap>=(min||0)&&f(x)>0).sort((a,b)=>f(b)-f(a)||b.g+b.a-a.g-a.a).slice(0,10).map(x=>({name:x.n,club:club(x.cl).name,clubId:logo(club(x.cl).name),value:f(x),me:!!x.me}));
+    return{goals:top(x=>x.g),assists:top(x=>x.a),rating:top(x=>avg(x.rs,x.ap)||0,Math.min(8,Math.max(1,...list.map(x=>x.ap))))};
+  }
+  function domestic(lg,on,round){
+    const me=ST.me,out={};
+    if(on('table'))out.table=table(lg).map((c,i)=>rowOut(c,c.t,i,played(c.t)));
+    if(on('matches')){
+      const fx=fixtures(lg),res=(ST.res&&ST.res[lg])||{};
+      out.matches=rounds(round,Object.keys(res).length,LGN[lg].md).flatMap(w=>(res[w]||fx[w-1]).map(([h,a,hg,ag])=>({round:w,name:'Matchday '+w,date:matchDate(w,h),home:club(h).name,homeId:logo(club(h).name),away:club(a).name,awayId:logo(club(a).name),hg:hg==null?null:hg,ag:ag==null?null:ag,pens:false,me:h===me.cl||a===me.cl})));
+    }
+    if(on('leaders')){
+      const L=me.ss&&me.ss.lg,list=ST.W.pl.filter(p=>p&&p.cl>=0&&club(p.cl).lg===lg);
+      if(L&&L.ap&&club(me.cl).lg===lg)list.push({n:me.name,cl:me.cl,g:L.g,a:L.a,ap:L.ap,rs:L.rs,me:1});
+      out.leaders=leaders(list);
+    }
+    if(on('cups')&&ST.cup){
+      const tl=topLg(lg),cp=ST.cup[tl],n=cp.rounds.length,next=n<cp.nr?cupDraw(tl,n).ties:null,draw=next&&next.length,i=draw?n:n-1;   // the next draw, or the final once it is over
+      out.cup={name:LGN[tl].cup,status:me.cl>=0&&LGN[club(me.cl).lg].country===LGN[lg].country?cupStatus(lg):n+' of '+cp.nr+' rounds played',round:cp.names[i]||null,winner:cp.win!=null?club(cp.win).name:null,ties:(draw?next:cp.rounds[i]||[]).map(tieOut)};
+    }
+    return out;
+  }
+  function europe(k,on,round){
+    const me=ST.me,e=ST.eu&&ST.eu[k],out={};if(!e)return out;
+    const tab=e.lp.tab,done=Math.max(...e.teams.map(id=>tab[id].pl));
+    if(on('table'))out.table=(e.rank||euRank(k)).map((id,i)=>rowOut(club(id),tab[id],i,tab[id].pl));
+    // rounds 1-8 are the league phase, 9-13 the knockouts. The engine only keeps league-phase tables, not scores, so only my own games have one
+    if(on('matches'))out.matches=rounds(round,e.rounds.length?7+e.rounds.length:done,13).flatMap(w=>{
+      const wk=w<=8?EULPW[w-1]:EUKOW[w-9][0],base=(h,o)=>Object.assign({round:w,name:w<=8?'League phase, game '+w:EUR[w-9],date:matchDate(wk,h)},o);
+      if(w>8)return(e.rounds[w-9]||[]).map(t=>{const o=tieOut(t);delete o.winner;return base(t.h,o)});
+      const l=(ST.mineLog||[]).find(x=>x.c===euLabel(k,{p:'lp',m:w}));
+      return e.lp.fx[w-1].map(([h,a])=>{const me_=h===me.cl||a===me.cl,s=me_&&l?(h===me.cl?[l.gf,l.ga]:[l.ga,l.gf]):[null,null];return base(h,{home:club(h).name,homeId:logo(club(h).name),away:club(a).name,awayId:logo(club(a).name),hg:s[0],ag:s[1],pens:false,me:me_})});
+    });
+    if(on('leaders')){   // European goals are all the engine counts per player
+      const list=ST.W.pl.filter(p=>p&&p.eg>0&&p.cl>=0&&e.teams.includes(p.cl)).map(p=>({n:p.n,cl:p.cl,g:p.eg,a:0,ap:0,rs:0}));
+      if(e.teams.includes(me.cl)&&me.ss&&me.ss.eu.g)list.push({n:me.name,cl:me.cl,g:me.ss.eu.g,a:0,ap:0,rs:0,me:1});
+      out.leaders=Object.assign(leaders(list),{assists:[],rating:[]});
+    }
+    if(on('cups')){const n=e.rounds.length;out.cup={name:EUN[k],status:euStage(k),round:n?EUR[n-1]:null,winner:e.win!=null?club(e.win).name:null,ties:n?e.rounds[n-1].map(tieOut):[]}}
+    return out;
+  }
+  // tab (table, matches, leaders, cups) fills only that part, which is quicker; without it everything is filled
+  function league(o){
+    const c=mine(),want=o.lg!=null?+o.lg:c?c.lg:0,eu=EUL.find(x=>x[0]===want),lg=LGN[want]?want:0,tabs=['table','matches','leaders','cups'],on=t=>!tabs.includes(o.tab)||o.tab===t;
+    const out={leagues:LGN.map((l,id)=>({id,name:l.n,country:l.country,tier:l.tier})).concat(EUL.map(([id,k])=>({id,name:EUN[k],country:'Europe',tier:1}))),table:[],matches:[],leaders:{goals:[],assists:[],rating:[]},cup:null,race:[]};
+    if(on('leaders')&&ST.me.ss){const rows=race().slice(0,10),od=bdoOdds(rows,10);out.race=rows.map((r,i)=>({name:r.n,club:club(r.c).name,pct:Math.round(od[i]*100)}))}
+    return Object.assign(out,eu?europe(eu[1],on,o.round):domestic(lg,on,o.round));
+  }
+
+  /* ---------- career ---------- */
+  const groups=()=>ST.me.pos==='GK'||!ST.me.sub?(ST.me.pos==='GK'?GKK:OUTK).map(k=>[k,[]]):GROUPS;
+  const focusKeys=()=>groups().flatMap(([k,l])=>l.length?l:[k]);
+  function trophies(){
+    const by={},out=[],add=(kind,t,s)=>{const k=kind+t;if(!by[k])out.push(by[k]={name:t,kind,count:0,seasons:[]});by[k].count++;by[k].seasons.push(s)};
+    for(const h of ST.me.hon)add('trophy',h.t,h.s);
+    for(const a of ST.me.aw)if(!/: #\d+$/.test(a.t))add('award',a.t,a.s);   // a place on the Ballon d'Or list is not a prize
+    return out;
+  }
+  function seasons(){
+    const me=ST.me,row=(r,u18,p)=>({season:r.s,age:r.age,club:r.club+(u18?' U18':''),clubId:logo(r.club.replace(/ Academy$/,'')),apps:p.ap,goals:p.g,assists:p.a,avg:r.avg?r2(r.avg):null,ovr:r.youth?null:r.ovr,youth:!!(r.youth||u18),loan:!!r.loan});
+    const L=me.rows.map(r=>{const u18=!r.youth&&!r.ap&&!!r.y;return row(r,u18,u18?r.y:r)});
+    if(ST.phase==='play'&&pend()!=='offers')L.push(row({s:label(ST.season),age:me.age,club:clubName(),loan:me.parent>=0,avg:avg(my('rs'),my('rn')),ovr:me.ovr},me.role==='youth',{ap:my('ap'),g:my('g'),a:my('a')}));
+    return L.reverse();
+  }
+  function career(){
+    const me=ST.me,A=me.gd||me.attr,ages=[];for(let a=16;a<=40;a++)ages.push([a,fOf(me,a)*archAge(me,a)]);const top=Math.max(...ages.map(x=>x[1]));
+    return{ovr:me.ovr,peak:me.peak,
+      attributes:groups().map(([k,l])=>({key:k,label:KL[k],value:A[k],parts:l.map(j=>({key:j,label:SL[j],value:me.sub[j]}))})),
+      curve:ages.map(([age,x])=>({age,ability:Math.round(x/top*100)})),   // per cent of his own best, so it does not give away his hidden potential
+      contract:me.ct?{until:me.ct.exp,wage:me.ct.w}:{until:null,wage:null},
+      trophies:trophies(),country:{caps:me.caps,goals:me.ig},seasons:seasons()};
+  }
+
+  /* ---------- search ---------- */
+  function search(o){
+    const q=norm0(o.q==null?'':o.q).trim(),me=ST.me;if(!q)return{players:[],clubs:[]};
+    const hit=n=>norm0(n).includes(q),L=ST.W.pl.filter(p=>p&&p.cl>=0&&hit(p.n)).map(p=>({id:p.id,p,name:p.n,cl:p.cl}));
+    if(me.cl>=0&&hit(me.name))L.push({id:null,p:me,name:me.name,cl:me.cl,me:1});
+    return{players:L.sort((a,b)=>b.p.ovr-a.p.ovr).slice(0,20).map(x=>({id:x.id,name:x.name,pos:plab(x.p),age:x.p.age,club:club(x.cl).name,clubId:logo(club(x.cl).name),ovr:x.p.ovr,me:!!x.me})),
+      clubs:ST.W.clubs.filter(c=>hit(c.name)).sort((a,b)=>b.base-a.base).slice(0,20).map(c=>({id:c.id,name:c.name,clubId:logo(c.name),league:LGN[c.lg].n,pts:c.t.p}))};
+  }
+
+  /* ---------- whatever is waiting for a choice ---------- */
+  const plural=(n,w)=>n+' '+w+(n===1?'':'s');
+  function training(){const me=ST.me;return{focus:me.focus||null,options:groups().flatMap(([g,l])=>(l.length?l:[g]).map(k=>({key:k,group:KL[g],title:fLabel(k),value:l.length?me.sub[k]:gval(me,k),text:fDir(k)})))}}
+  const statList=a=>a.map(([label,v])=>({label,value:String(v)}));
+  function offerOut(o,index){
+    const me=ST.me,base={index,kind:o.k};
+    if(o.k==='retire')return Object.assign(base,{title:'Retire from football',text:'Hang up your boots at '+me.age+'.',club:null,clubId:null,league:null,role:null,wage:null,years:null,fee:null,canAccept:true,canReject:false,canCounter:false,canPush:false,canAsk:false});
+    const c=club(o.c),move=o.k==='transfer',talk=ST.bud>=1,ok=!move||!o.sell||o.sell==='ok',from=club(me.parent>=0?me.parent:me.cl).name;
+    const title=(o.k==='loan'?'Loan to ':move?(o.free?'Free transfer to ':'Transfer to '):o.k==='return'?'Return to ':o.k==='keep'?'Stay on your deal at ':'New contract at ')+c.name;
+    let text=ROLEN[o.role]+' · €'+o.w+'k a week · '+plural(o.y,'year')+(o.cur?' left':'')+'.';
+    if(move&&o.free)text+=' Your contract has run out, so there is no fee.';
+    else if(move)text+=' Bid: '+fmtM(o.fee)+'. '+(ok?from+' have agreed to sell you':o.sell==='ask'?from+' are reluctant to sell':from+' say you are not for sale')+': '+sellWhy(o)+'.';
+    else if(o.k==='keep'&&o.y===1)text+=' Next summer you can leave for free.';
+    return Object.assign(base,{title,text,club:c.name,clubId:logo(c.name),league:LGN[c.lg].n,role:ROLEN[o.role],wage:o.w,years:o.y,fee:o.fee?fmtM(o.fee):null,
+      canAccept:ok,canReject:move||o.k==='loan',canCounter:talk&&!o.cnt&&!o.cur,canPush:!!(talk&&move&&o.bids&&!o.maxed&&o.bi<o.bids.length-1),canAsk:talk&&move&&!ok&&!o.asked});
+  }
+  function pending(){
+    const p=ST.pend,me=ST.me,type=pend();if(!type)return null;
+    if(type==='academy')return{type,title:'Academy placement',text:plural(p.opts.length,'club')+' want you in their academy. Pick one to join at 12.',selected:p.sel||0,
+      options:p.opts.map((id,index)=>{const c=club(id);return{index,title:c.name+' Academy',text:LGN[c.lg].n+' · Senior path: '+(c.base>=80?'competitive':'faster'),club:c.name,clubId:logo(c.name)}})};
+    if(type==='training')return Object.assign({type,title:label(ST.season)+' season',text:clubName()+' · '+ROLEN[me.role]+'. Choose what to work on.'},training());
+    if(type==='review'){
+      const S=k=>sumSS(me.ss,k),f=me.form;
+      return Object.assign({type,title:'Block '+p.n+' complete',text:plural(S('ap'),'game')+', '+plural(S('g'),'goal')+' and '+plural(S('a'),'assist')+' so far. Change your training focus or carry on.',
+        stats:statList([['Apps',S('ap')],['Goals',S('g')],['Assists',S('a')],['Form',f.length?(f.reduce((x,y)=>x+y,0)/f.length).toFixed(1):'–'],['Overall this season',(me.o0||me.ovr)+' → '+me.ovr]])},training());
+    }
+    const r=p.row,u18=!r.ap&&r.y,g=u18?r.y:r,n=p.rein;
+    return{type,title:p.s+' season review',text:p.rank&&p.rank<=30?"You finished "+ordE(p.rank)+" in the Ballon d'Or. Choose what happens next.":'The season is over. Choose what happens next.',
+      stats:statList([['Apps',g.ap],['Goals',g.g],['Assists',g.a],['Rating',r.avg?r.avg.toFixed(2):'–']]),honours:p.hon.slice(),awards:p.aw.slice(),
+      champions:LGN.slice(0,NTOP).map((l,i)=>({name:l.n,club:p.H.champs[i]})).concat([{name:'Champions League',club:p.H.ucl},{name:'Europa League',club:p.H.uel}]),
+      ballonDor:p.bdo.map(x=>({name:x.n,club:x.c,me:!!x.me})),decisionsLeft:ST.bud,
+      reinvention:n?{title:n.title,text:n.body,options:n.opts.map((o,index)=>({index,title:o.arch+' ('+plab({pos:o.pos,sd:me.sd})+')',text:'Overall now '+o.ovr+', about '+o.p3+' in three years (about '+n.stay+' if you stay as you are). '+o.why}))}:null,
+      options:p.opts.map((o,i)=>o.rej?null:offerOut(o,i)).filter(Boolean)};
+  }
+
+  const VIEWS={season,team,league,career,search,pending};
+  function view(name,params){
+    if(!Object.prototype.hasOwnProperty.call(VIEWS,name))throw new Error('Unknown view: '+name);
+    return ST?VIEWS[name](params||{}):null;
+  }
+  function start(o){newCareer(Object.assign({},o,{name:String((o&&o.name)||'').trim()||'Player'}));return state()}
+  const save=()=>ST?packSave(JSON.stringify(ST,trimNum)):null;
+  function load(text){
+    const old=ST;
+    try{
+      const s=migrate(JSON.parse(text.startsWith('Z1:')?unpackSave(text):text));if(!s)return false;
+      ST=s;upgradeSave();return true;
+    }catch(e){ST=old;return false}
+  }
+  return{start,act,view,save,load};
+})();
