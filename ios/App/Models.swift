@@ -7,6 +7,8 @@ import Foundation
 struct GameState: Decodable, Sendable {
     var phase: String?
     var pending: String?
+    /// What came of the action, ready to show.
+    var note: String?
 }
 
 struct Fixture: Decodable, Sendable {

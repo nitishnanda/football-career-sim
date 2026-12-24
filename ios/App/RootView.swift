@@ -7,6 +7,7 @@ struct RootView: View {
     @State private var tab = Launch.tab
 
     var body: some View {
+        @Bindable var engine = engine
         ZStack(alignment: .topLeading) {
             EngineHost(webView: engine.webView).frame(width: 1, height: 1).accessibilityHidden(true)
             TabView(selection: $tab) {
@@ -21,13 +22,14 @@ struct RootView: View {
         }
         .tint(Theme.accent)
         .preferredColorScheme(.dark)
-        .alert("Football Career", isPresented: Binding { engine.message != nil } set: { if !$0 { engine.message = nil } }) {
-            Button("OK") {}
-        } message: { Text(engine.message ?? "") }
+        .sheet(item: $engine.sheet) { sheet in
+            Group { switch sheet { case .create: CreateSheet(); case .decision: DecisionSheet() } }.tint(Theme.accent).preferredColorScheme(.dark)
+        }
+        .modifier(Messages(active: engine.sheet == nil))
     }
 }
 
-/// The bar above the tab bar: the next match, with play and skip. Next to a minimised tab bar there is no room for skip.
+/// The bar above the tab bar: the next match, with play and skip, or a way back to a decision that is waiting. Next to a minimised tab bar there is no room for skip.
 struct NextMatchBar: View {
     @Environment(Engine.self) private var engine
     @Environment(\.tabViewBottomAccessoryPlacement) private var placement
@@ -50,13 +52,22 @@ struct NextMatchBar: View {
             HStack(spacing: 0) {
                 if engine.busy {
                     ProgressView().frame(width: Theme.tap, height: Theme.tap)
+                } else if engine.season?.pending != nil {
+                    Button { engine.sheet = .decision } label: {
+                        Text("Choose").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.onAccent).fixedSize()
+                            .padding(.horizontal, 14).frame(height: 36).background(Theme.accent, in: .capsule)
+                            .frame(minHeight: Theme.tap).contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("choose")
+                    .accessibilityShowsLargeContentViewer()
                 } else {
                     button("Play next match", "play.fill", "next") {
                         $0.font(.callout).foregroundStyle(canPlay ? Theme.onAccent : Theme.secondary)
                             .frame(width: 36, height: 36).background(canPlay ? Theme.accent : Theme.fill, in: .circle)
                     }
                 }
-                if placement != .inline { button("Skip ahead", "forward.fill", "blk") { $0.font(.callout).foregroundStyle(canPlay ? .white : Theme.secondary) } }
+                if placement != .inline, engine.season?.pending == nil { button("Skip ahead", "forward.fill", "blk") { $0.font(.callout).foregroundStyle(canPlay ? .white : Theme.secondary) } }
             }
         }
         .padding(.leading, 10)
@@ -81,7 +92,7 @@ struct NextMatchBar: View {
         if let progress = engine.progress { return progress.formatted(.percent.precision(.fractionLength(0))) }
         guard let season = engine.season else { return "Football Career" }
         if let next { return "Next · " + next.round }
-        if season.pending != nil { return "Open Season to choose" }
+        if season.pending != nil { return "The game goes on after it" }
         return season.phase == "play" ? "Play on to finish it" : season.when
     }
 

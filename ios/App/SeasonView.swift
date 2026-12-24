@@ -8,7 +8,8 @@ struct SeasonView: View {
     var body: some View {
         Screen(title: "Season", subtitle: engine.season?.when, titleMode: .inlineLarge) {
             if let season = engine.season {
-                if season.pending != nil { Loaded(name: "pending") { (choice: PendingData) in Decision(choice: choice) } }
+                if engine.sheet == nil { NoteCard() }
+                if season.pending != nil { WaitingCard() }
                 if season.phase != "play" { Outside(season: season) }
                 if let last = season.last { LastMatch(last: last) }
                 if season.phase == "play" { YourSeason(season: season) }
@@ -179,16 +180,7 @@ private struct FocusMenu: View {
                 if let name = group.name { Menu(name) { choices(group) } } else { choices(group) }
             }
         } label: {
-            Pair {
-                Text("Training focus").foregroundStyle(.white)
-            } trailing: {
-                HStack(spacing: 6) {
-                    Text(chosen).multilineTextAlignment(.leading)
-                    Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.semibold))
-                }
-                .foregroundStyle(Theme.accent)
-            }
-            .contentShape(.rect)
+            MenuLabel(label: "Training focus", value: chosen)
         }
         .menuOrder(.fixed)
         .disabled(engine.busy)

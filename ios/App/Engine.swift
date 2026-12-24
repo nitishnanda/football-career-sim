@@ -28,6 +28,11 @@ final class Engine: NSObject {
     private(set) var busy = false
     /// 0 to 1 while a whole season is being played.
     private(set) var progress: Double?
+    /// What came of the last action, in the engine's words. Shown until the next one.
+    private(set) var note: String?
+    /// The sheet that is open. A decision opens its own; closing it leaves the decision waiting.
+    var sheet: Sheet?
+    enum Sheet: String, Identifiable { case create, decision; var id: Self { self } }
     /// Something to tell the player, shown as an alert.
     var message: String?
 
@@ -138,30 +143,28 @@ final class Engine: NSObject {
         pageLoad = nil
     }
 
+    /// Deletes the saves. Only the demo uses it.
+    func forget() async { await store.erase() }
+
     // MARK: - Actions
 
     func start(_ player: [String: Any]) async {
         await work {
             let _: GameState = try await self.call("start", player)
+            self.sheet = nil
             try await self.changed()
         }
     }
 
     func act(_ name: String, _ value: Any? = nil) async {
         await work {
-            try await self.send(name, value)
+            self.note = try await self.send(name, value).note
             try await self.changed()
         }
     }
 
-    /// Joins an academy: pick it, then sign.
-    func join(_ index: Int) async {
-        await work {
-            try await self.send("acad", index)
-            try await self.send("sign")
-            try await self.changed()
-        }
-    }
+    /// Shows and saves what a run of send() changed.
+    func catchUp() async { await work { try await self.changed() } }
 
     /// Plays to the end of the season one block at a time, so the screens and the progress bar move along.
     /// It saves once, at the end: a save takes about as long as the whole season does to play.
@@ -194,6 +197,7 @@ final class Engine: NSObject {
     private func work(_ body: @MainActor () async throws -> Void) async {
         guard status == .ready, !busy else { return }
         busy = true
+        note = nil
         defer { busy = false; progress = nil }
         do { try await body() } catch {
             // after a crash the delegate below brings back the last save. Any other failure may have stopped the engine halfway, so do the same
@@ -204,8 +208,11 @@ final class Engine: NSObject {
     }
 
     private func refresh() async throws {
+        let before = season?.pending
         season = try await view("season")
         revision += 1
+        let now = season?.pending
+        if now != before { sheet = now == nil ? nil : .decision }
     }
 
     private func changed() async throws {
