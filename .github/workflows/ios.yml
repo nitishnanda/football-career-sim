@@ -47,18 +47,24 @@ jobs:
       - name: Start a simulator
         timeout-minutes: 10
         run: |
-          # the plain Pro iPhone on the newest iOS that this Xcode can build for
+          sudo mdutil -a -i off >/dev/null || true   # file indexing competes with the simulator
+          # the lightest iPhone (17e and later) on the newest iOS that this Xcode can build for: the Pro froze the xcode-27 Macs
           SDK=$(xcrun --sdk iphonesimulator --show-sdk-version)
           ID=$(xcrun simctl list devices available --json | SDK=$SDK python3 -c '
           import json, os, re, sys
           ver = lambda s: tuple(int(x) for x in re.findall(r"\d+", s))
-          found = [(ver(rt.split("iOS-")[1]), ver(d["name"]), d["udid"], d["name"]) for rt, ds in json.load(sys.stdin)["devices"].items() if "iOS-" in rt for d in ds if re.fullmatch(r"iPhone \d+ Pro", d["name"])]
+          found = [(ver(rt.split("iOS-")[1]), ver(d["name"]), d["udid"], d["name"]) for rt, ds in json.load(sys.stdin)["devices"].items() if "iOS-" in rt for d in ds if re.fullmatch(r"iPhone \d+e", d["name"])]
           best = max(x for x in found if x[0] <= ver(os.environ["SDK"]))
           print(best, file=sys.stderr); print(best[2])')
           echo "SIM=$ID" >> "$GITHUB_ENV"
           xcrun simctl boot "$ID"
           xcrun simctl bootstatus "$ID" -b
           xcrun simctl status_bar "$ID" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
+          # a new simulator is busy for a while after it boots, so wait for that to die down (two minutes at most)
+          for i in $(seq 12); do
+            uptime; memory_pressure -Q | tail -1
+            [ "$(sysctl -n vm.loadavg | awk '{print ($2 < 4)}')" = 1 ] && break; sleep 10
+          done
 
       - name: Test (saves, crash recovery, ten matches, every tab)
         if: matrix.part == 'tests'
