@@ -45,7 +45,7 @@ struct CreateSheet: View {
             let height = "\(Int(player.wrappedValue.ht)) cm"
             VStack(alignment: .leading, spacing: 0) {
                 Pair { Text("Height") } trailing: { Text(height).foregroundStyle(Theme.secondary).monospacedDigit() }.accessibilityHidden(true)
-                Slider(value: player.ht, in: choices.height.from...choices.height.to, step: 1, label: { Text("Height") }, tick: { _ in nil })
+                Slider(value: Binding { player.wrappedValue.ht } set: { player.wrappedValue.ht = $0.rounded() }, in: choices.height.from...choices.height.to)   // a step would draw dots
                     .accessibilityLabel("Height").accessibilityValue(height)
                     .accessibilityAdjustableAction { way in
                         let new = player.wrappedValue.ht + (way == .increment ? 1 : -1)

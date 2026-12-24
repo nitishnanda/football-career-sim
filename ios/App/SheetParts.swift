@@ -21,7 +21,7 @@ struct SheetFrame<Content: View>: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 28) {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(title).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+                            Text(title).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader).accessibilityIdentifier("sheet-title")
                             if let intro { Text(intro.stacked(textSize)).foregroundStyle(Theme.secondary).accessibilityLabel(intro) }
                         }
                         .padding(.horizontal, 4)
@@ -34,6 +34,7 @@ struct SheetFrame<Content: View>: View {
                     .padding(.bottom, 24)
                 }
                 .scrollDismissesKeyboard(.interactively)
+                .scrollEdgeEffectStyle(.hard, for: .top)   // or the text runs under the close button
                 .onChange(of: engine.revision) {
                     if engine.note != nil { withAnimation(calm ? nil : .default) { page.scrollTo("top", anchor: .top) } }
                 }
@@ -136,18 +137,22 @@ struct ChoiceRow: View {
     @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
+        // at the largest sizes the tick goes below, or it squeezes the words into half the card
+        let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
         VStack(spacing: 0) {
             if !first { Line() }
             Button(action: pick) {
-                HStack(spacing: 12) {
+                layout {
                     if let badge, !textSize.isAccessibilitySize { ClubBadge(name: badge.name, clubId: badge.id, size: 40) }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title).fontWeight(chosen ? .semibold : .regular).foregroundStyle(.white)
                         if let text, !text.isEmpty { Text(text.stacked(textSize)).font(.subheadline).foregroundStyle(Theme.secondary) }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    if let value { Text(value).monospacedDigit().foregroundStyle(Theme.secondary) }
-                    Image(systemName: chosen ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(chosen ? Theme.accent : Theme.dash)
+                    HStack(spacing: 12) {
+                        if let value { Text(value).monospacedDigit().foregroundStyle(Theme.secondary) }
+                        Image(systemName: chosen ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(chosen ? Theme.accent : Theme.dash)
+                    }
                 }
                 .multilineTextAlignment(.leading)
                 .padding(.vertical, 12)

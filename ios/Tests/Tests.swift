@@ -67,21 +67,59 @@ struct SaveStoreTests {
         unsafeBitCast(set, to: (@convention(c) (Int32) -> Void).self)(1)
     }
 
+    /// Puts a screen in a window of its own and lists what VoiceOver stops at, once the text given is there.
+    private func reading(_ view: some View, largestText: Bool, until text: String) async throws -> [String] {
+        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene), window = UIWindow(windowScene: scene)
+        window.traitOverrides.preferredContentSizeCategory = largestText ? .accessibilityExtraExtraExtraLarge : .large
+        window.rootViewController = UIHostingController(rootView: view)
+        window.isHidden = false
+        defer { window.isHidden = true }
+        var read: [String] = []
+        for _ in 0..<100 where !read.contains(where: { $0.contains(text) }) {
+            try await Task.sleep(for: .milliseconds(100))
+            read = items(window)
+        }
+        return read
+    }
+
+    /// The sheets: the title, then each choice as one item, and buttons that say which offer they belong to.
+    @Test(arguments: ["academy", "training", "review", "offers", "reinvention", "create"], [false, true]) func readsTheSheets(what: String, largestText: Bool) async throws {
+        try turnAccessibilityOn()
+        let engine = Engine(store: SaveStore(folder: folder()))
+        await engine.boot()
+        let read: [String]
+        if what == "create" {
+            read = try await reading(CreateSheet().environment(engine), largestText: largestText, until: "Era")
+            for item in ["Create your player", "Name", "Nationality", "Position", "Foot", "Height", "Build", "Start career"] { #expect(read.contains(item), "\(item) is missing from \(read)") }
+            #expect(read.contains { $0.hasPrefix("Surprise me, A hidden style") })
+        } else {
+            await engine.playDemo(until: what)
+            let choice = try #require(try await engine.view("pending") as PendingData?)
+            let last = what == "academy" ? choice.options.last!.title : what == "training" || what == "review" ? "Physical" : "Ballon d'Or"
+            read = try await reading(DecisionSheet().environment(engine), largestText: largestText, until: last)
+            #expect(read.contains(choice.title))
+            #expect(read.contains(choice.text))
+            #expect(read.contains("Decide later"))
+            if what == "academy" { for option in choice.options { #expect(read.contains("\(option.title), \(option.text)")) } }
+            for stat in choice.stats ?? [] { #expect(read.contains("\(stat.label), \(stat.value)")) }
+            if choice.type == "offers" {
+                for offer in choice.options {
+                    #expect(read.filter { $0.hasPrefix(offer.title) && $0.hasSuffix(offer.text) }.count == 1, "\(offer.title) is not one item")
+                    #expect(read.contains("Reject: " + offer.title) == (offer.canReject == true))
+                    #expect(read.contains("Push the bid: " + offer.title) == (offer.canPush == true))
+                }
+            }
+        }
+        for item in read { print("VOICEOVER \(what) \(largestText ? "largest" : "usual"): \(item)") }
+        #expect(!read.contains(""), "something has no name")
+    }
+
     @Test(arguments: [false, true]) func readsEachRowAsOneItem(largestText: Bool) async throws {
         try turnAccessibilityOn()
         let engine = Engine(store: SaveStore(folder: folder()))
         await engine.boot()
         await engine.playDemo()
-        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene), window = UIWindow(windowScene: scene)
-        window.traitOverrides.preferredContentSizeCategory = largestText ? .accessibilityExtraExtraExtraLarge : .large
-        window.rootViewController = UIHostingController(rootView: SeasonView().environment(engine))
-        window.isHidden = false
-        defer { window.isHidden = true }
-        var read: [String] = []
-        for _ in 0..<100 where !read.contains("Recent matches") {
-            try await Task.sleep(for: .milliseconds(100))
-            read = items(window)
-        }
+        let read = try await reading(SeasonView().environment(engine), largestText: largestText, until: "Recent matches")
         for item in read { print("VOICEOVER \(largestText ? "largest" : "usual"): \(item)") }
         let stats = largestText ? ["Apps, \\d+", "Goals, \\d+", "Assists, \\d+", "Rating, .+"] : ["Apps \\d+, goals \\d+, assists \\d+, average rating [\\d.]+"]
         let match = "(Won|Drew|Lost) \\d+ to \\d+ against .+\\. (Your rating [\\d.]+|No rating)"

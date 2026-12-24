@@ -77,7 +77,7 @@ private struct TrainingFocus: View {
                 } else {
                     if group != groups.first { Line() }
                     DisclosureGroup(isExpanded: Binding { open == group } set: { open = $0 ? group : nil }) {
-                        ForEach(options, id: \.key) { row($0, first: false) }
+                        VStack(spacing: 0) { ForEach(options, id: \.key) { row($0, first: false) } }
                     } label: {
                         Pair {
                             Text(group).foregroundStyle(.white)
@@ -85,7 +85,6 @@ private struct TrainingFocus: View {
                             Text(options.first { $0.key == choice.focus }?.title ?? "").foregroundStyle(Theme.accent)
                         }
                     }
-                    .accessibilityIdentifier("group-" + group)
                 }
             }
         }
@@ -129,7 +128,7 @@ private struct SeasonEnd: View {
                 Line()
                 DisclosureGroup {
                     Text(agent).font(.subheadline).foregroundStyle(Theme.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 14)
-                } label: { Text("What your agent says").foregroundStyle(.white).frame(minHeight: 48) }
+                } label: { Text("What your agent says").multilineTextAlignment(.leading).foregroundStyle(.white).frame(minHeight: 48) }
             }
         }
         VStack(alignment: .leading, spacing: 10) {

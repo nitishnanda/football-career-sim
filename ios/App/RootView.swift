@@ -92,7 +92,7 @@ struct NextMatchBar: View {
         if let progress = engine.progress { return progress.formatted(.percent.precision(.fractionLength(0))) }
         guard let season = engine.season else { return "Football Career" }
         if let next { return "Next · " + next.round }
-        if season.pending != nil { return "The game goes on after it" }
+        if season.pending != nil { return "Game on hold" }
         return season.phase == "play" ? "Play on to finish it" : season.when
     }
 
