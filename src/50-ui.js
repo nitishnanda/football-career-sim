@@ -4,7 +4,7 @@ const PPOS={GK:[6,50],CB:[21,50],LB:[27,12],RB:[27,88],DM:[38,50],CM:[52,34],AM:
 // the create screen picks LW or RW; the engine position stays W and the side is kept separately
 const cfSel=p=>p==='LW'||p==='RW'?CF.pos==='W'&&(CF.side==='R')===(p==='RW'):p==='LB'||p==='RB'?CF.pos==='FB'&&(CF.side==='R')===(p==='RB'):CF.pos===p;
 const cfName=()=>pname({pos:CF.pos,sd:CF.side});
-const FRAMES=['Lean Wire','Athletic','Power Solid'],WMUL={'Lean Wire':.78,Athletic:.88,'Power Solid':.98};
+const WMUL={'Lean Wire':.78,Athletic:.88,'Power Solid':.98};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const rc=r=>r>=9?'r6':r>=8?'r5':r>=7?'r4':r>=6.5?'r3':r>=6?'r2':'r1';
 const rb=(r,big)=>r==null?'':`<span class="rb ${big?'big ':''}${rc(r)}">${r.toFixed(1)}</span>`;
@@ -31,21 +31,17 @@ function archBlurb(a){return Object.entries(a).map(([k,v])=>(v>0?'+':'')+v+' '+K
 const TLAB={gen:'Generational',wk:'Wonderkid',pr:'Promising',gr:'Grassroots'};
 function archRefs(x){return['gen','wk','pr','gr'].map(t=>`<div class="kv"><span>${TLAB[t]}</span><b>${(x.refs[t]||[]).length?esc(x.refs[t].join(', ')):'<span class="m">lower-league regulars</span>'}</b></div>`).join('')}
 function eraPicker(){
-  const lastLab=label(LAST_HIST);
-  const presets=[[DEFAULT_SEASON,'Classic · today',"Debut in the "+label(DEFAULT_SEASON)+" season. The world is real right now and invents players as it moves forward from here, same as it always has."],
-    [FIRST_HIST,'Historic · 2013',"Debut in the "+label(FIRST_HIST)+" season. Every top-flight squad, manager and market value through "+lastLab+" is the real one -- Messi, peak Drogba, teenage Mbappé, all at the right age. Lower divisions still use today's snapshot throughout. After "+lastLab+" the world starts inventing players, exactly like a Classic career does from the start."]];
-  return presets.map(([v,n,d])=>`<button class="opt ${String(CF.era)===String(v)?'on':''}" data-a="cf" data-k="era" data-v="${v}"><b>${n}</b><br><span class="m sm">${esc(d)}</span></button>`).join('');
+  return ERAS.map(([v,n,d])=>`<button class="opt ${String(CF.era)===String(v)?'on':''}" data-a="cf" data-k="era" data-v="${v}"><b>${n}</b><br><span class="m sm">${esc(d)}</span></button>`).join('');
 }
 function archPicker(){
   const L=ARX[CF.pos],sel=CF.arch==='random'?null:L[CF.arch];
-  return`<button class="opt ${CF.arch==='random'?'on':''}" data-a="cf" data-k="arch" data-v="random"><div class="row sp"><b>Surprise me</b>${CF.arch==='random'?'<span class="pill hot">ACTIVE</span>':''}</div><span class="m sm">A hidden style is picked for you. Coaches reveal it when you turn pro at 15.</span></button>
+  return`<button class="opt ${CF.arch==='random'?'on':''}" data-a="cf" data-k="arch" data-v="random"><div class="row sp"><b>${SURPRISE[0]}</b>${CF.arch==='random'?'<span class="pill hot">ACTIVE</span>':''}</div><span class="m sm">${SURPRISE[1]}</span></button>
   ${Object.entries(L).map(([n,x])=>`<button class="opt ${CF.arch===n?'on':''}" data-a="cf" data-k="arch" data-v="${esc(n)}"><div class="row sp"><b>${n}</b>${CF.arch===n?'<span class="pill hot">ACTIVE</span>':''}</div><span class="m sm">${esc(x.blurb)}</span></button>`).join('')}
   ${sel?`<div class="tile mt"><div class="row wr" style="gap:6px;margin-bottom:8px">${sel.traits.map(t=>`<span class="pill">${esc(t)}</span>`).join('')}</div><h3>Players like this</h3>${archRefs(sel)}<div class="m sm mt mono">${archBlurb(sel.att)}</div></div>`:''}`;
 }
 const archName=me=>me.archHidden?'Style unknown':(archOf(me)===ARX[me.pos][me.arch]?me.arch:Object.keys(ARX[me.pos]).find(n=>ARX[me.pos][n]===archOf(me)));
 function vCreate(){
   const o=(arr,v)=>arr.map(x=>`<option${x===v?' selected':''}>${x}</option>`).join('');
-  const tiers=[['random','Random','Most start as grassroots talent. Anything can happen.'],...TIERS.map((t,i)=>[i,t.n,['Journeyman ceiling, a long way up','Top-flight starter potential','Future star','Once-in-a-generation'][i]])];
   const wt=Math.round((CF.ht-100)*WMUL[CF.frame]),wf=CF.foot==='Both'?5:3;
   return`<div class="page" style="padding-top:24px"><div class="g12">
   ${G('pad s12',`<div class="row sp wr"><div>${kk('Prodigy intake protocol · age 7 to retirement')}<h1>Player creation & academy pathway</h1></div>
@@ -54,7 +50,7 @@ function vCreate(){
   <div class="form"><label>${kk('Player full name')}<input data-f="name" value="${esc(CF.name)}" placeholder="Your player"></label>
   <label>${kk('Nationality & pathway')}<select data-f="nat">${o(NATS.map(n=>n[0]),CF.nat)}</select></label>
   <label>${kk('Preferred foot · weak foot '+'★'.repeat(wf)+'☆'.repeat(5-wf))}<div class="row">${['Left','Right','Both'].map(f=>`<button class="btn alt g1 ${CF.foot===f?'on':''}" data-a="cf" data-k="foot" data-v="${f}">${f}</button>`).join('')}</div></label>
-  <label>${kk('Anthropometric profile · '+CF.ht+' cm · '+wt+' kg')}<input data-f="ht" type="range" min="160" max="204" value="${CF.ht}" style="padding:0"></label>
+  <label>${kk('Anthropometric profile · '+CF.ht+' cm · '+wt+' kg')}<input data-f="ht" type="range" min="${HTR[0]}" max="${HTR[1]}" value="${CF.ht}" style="padding:0"></label>
   <label>${kk('Frame archetype')}<div class="row">${FRAMES.map(f=>`<button class="btn alt g1 sm ${CF.frame===f?'on':''}" data-a="cf" data-k="frame" data-v="${f}">${f}</button>`).join('')}</div></label>
   <label>${kk('Seed (optional)')}<input data-f="seed" value="${esc(CF.seed)}" placeholder="same seed, same league"></label></div>
   <div class="tile mt"><b>Homegrown status</b><br><span class="m sm">Seasons at an academy before 21 count towards squad homegrown quotas.</span></div>`)}
@@ -63,7 +59,7 @@ function vCreate(){
   ${archPicker()}`)}  ${G('pad s4',`<h2>Scout & offers ${kk('age 12')}</h2><div class="tile"><b>${TIERS.map((t,i)=>String(CF.tier)===String(i)?t.n:'').join('')||'Random talent'}</b><br><span class="m sm">Your potential is hidden. Scouts only see what you show on the pitch.</span></div>
   <h3 class="mt">Pathway</h3><div class="tile sm">Ages 7–11 grassroots, then three academy offers at 12. Academy years up to 14 are summarised. From 15 every match is simulated.</div>
   <h3 class="mt">Era</h3>${eraPicker()}
-  <h3 class="mt">Talent</h3>${tiers.map(([v,n,d])=>`<button class="opt ${String(CF.tier)===String(v)?'on':''}" data-a="cf" data-k="tier" data-v="${v}"><b>${n}</b><br><span class="m sm">${d}</span></button>`).join('')}`)}
+  <h3 class="mt">Talent</h3>${TALENTS.map(([v,n,d])=>`<button class="opt ${String(CF.tier)===String(v)?'on':''}" data-a="cf" data-k="tier" data-v="${v}"><b>${n}</b><br><span class="m sm">${d}</span></button>`).join('')}`)}
   ${G('pad s12',`<div class="row sp wr"><div><b style="font-size:18px">Finalise formal registration</b> <span class="pill good">READY TO SIGN</span><br><span class="m sm">${esc(CF.name||'Player')} · ${CF.arch==='random'?'Hidden style':CF.arch} · ${CF.nat}</span></div><button class="btn" data-a="create">Begin journey →</button></div>`)}
   </div></div>`;
 }
