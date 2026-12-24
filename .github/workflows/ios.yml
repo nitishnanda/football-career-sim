@@ -36,7 +36,15 @@ jobs:
           HOMEBREW_NO_AUTO_UPDATE=1 brew install --quiet xcodegen
           cd ios && xcodegen generate
 
+      # before the simulator starts, because the two together can run a small Mac out of memory
+      - name: Build
+        timeout-minutes: 15
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project ios/FootballCareer.xcodeproj -scheme FootballCareer -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO | tee xcode.log | xcbeautify --quieter --renderer github-actions
+
       - name: Start a simulator
+        timeout-minutes: 10
         run: |
           # the plain Pro iPhone on the newest iOS that this Xcode can build for
           SDK=$(xcrun --sdk iphonesimulator --show-sdk-version)
@@ -51,17 +59,14 @@ jobs:
           xcrun simctl bootstatus "$ID" -b
           xcrun simctl status_bar "$ID" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
 
-      - name: Build
-        run: |
-          set -o pipefail
-          xcodebuild build-for-testing -project ios/FootballCareer.xcodeproj -scheme FootballCareer -destination "id=$SIM" -derivedDataPath build CODE_SIGNING_ALLOWED=NO | xcbeautify --quieter --renderer github-actions
-
       - name: Test (saves, crash recovery, ten matches, every tab)
+        timeout-minutes: 15
         run: |
           set -o pipefail
-          xcodebuild test-without-building -project ios/FootballCareer.xcodeproj -scheme FootballCareer -destination "id=$SIM" -derivedDataPath build -parallel-testing-enabled NO | xcbeautify --renderer github-actions
+          xcodebuild test-without-building -project ios/FootballCareer.xcodeproj -scheme FootballCareer -destination "id=$SIM" -derivedDataPath build -parallel-testing-enabled NO | tee xcode.log | xcbeautify --renderer github-actions
 
       - name: Time a season
+        timeout-minutes: 5
         run: |
           xcrun simctl install "$SIM" build/Build/Products/Debug-iphonesimulator/FootballCareer.app
           xcrun simctl launch --console-pty --terminate-running-process "$SIM" com.footballcareersim.app -demo -bench | tee bench.txt
@@ -69,6 +74,7 @@ jobs:
           ! grep -q failed bench.txt
 
       - name: Take a picture of every tab
+        timeout-minutes: 10
         run: |
           mkdir shots
           for tab in season team league career search; do
@@ -90,3 +96,7 @@ jobs:
           name: screenshots-${{ matrix.mac }}
           path: shots/*.png
           if-no-files-found: error
+
+      - name: Show the end of the Xcode log
+        if: failure()
+        run: tail -80 xcode.log; ps -Ao pid,etime,%cpu,%mem,comm -r | head -20
