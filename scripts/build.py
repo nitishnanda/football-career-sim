@@ -1,4 +1,4 @@
-import glob, os
+import glob, os, shutil
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 read = lambda p: open(p, encoding='utf8').read()
@@ -14,4 +14,5 @@ js = 'const REAL=' + real + ';\n' + '\n'.join(read(f) for f in sorted(glob.glob(
 html = read(root + '/src/index.html').replace('/*CSS*/', read(root + '/src/style.css')).replace('/*JS*/', js)
 os.makedirs(root + '/dist', exist_ok=True)
 open(root + '/dist/index.html', 'w', encoding='utf8').write(html)
+shutil.copy(root + '/src/sw.js', root + '/dist/sw.js')   # offline play
 print('built dist/index.html', len(html), 'bytes')

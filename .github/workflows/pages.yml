@@ -44,12 +44,13 @@ jobs:
         run: |
           python3 scripts/build.py
           test -s dist/index.html
+          test -s dist/sw.js
 
       - name: Prepare the site
         if: github.event_name != 'pull_request'
         run: |
           mkdir _site
-          cp dist/index.html _site/index.html
+          cp dist/index.html dist/sw.js _site/
           touch _site/.nojekyll
 
       - uses: actions/configure-pages@v5

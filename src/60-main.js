@@ -74,4 +74,8 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
   if(e.target.id==='imp'&&e.target.files[0]){const rd=new FileReader();rd.onload=()=>{if(importSave(rd.result))render()};rd.readAsText(e.target.files[0]);return}
   if(e.target.dataset.f==='ht')render()});
+// keep a copy on this device so the game opens with no internet (src/sw.js); Settings says when the copy is there
+let OFFL=false;
+if(typeof navigator!=='undefined'&&navigator.serviceWorker&&location.protocol!=='file:')
+  navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{OFFL=true;if(UIM==='gear')render()}).catch(()=>{});
 load();render();
