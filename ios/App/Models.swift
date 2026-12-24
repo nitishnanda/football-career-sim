@@ -22,17 +22,38 @@ struct Fixture: Decodable, Sendable {
 
 struct SeasonData: Decodable, Sendable {
     struct Player: Decodable, Sendable { var name: String; var club: String; var pos: String; var age: Int; var ovr: Int; var role: String }
-    struct Last: Decodable, Sendable { var home: String; var away: String; var comp: String; var hg: Int; var ag: Int; var rating: Double? }
-    struct Stats: Decodable, Sendable { var apps: Int; var goals: Int; var assists: Int }
-    struct Place: Decodable, Sendable { var pos: Int; var club: String; var pts: Int; var me: Bool }
+    struct Scorer: Decodable, Sendable { var home: Bool; var text: String }
+    struct Last: Decodable, Sendable {
+        var home: String; var homeId: Int?; var away: String; var awayId: Int?; var hg: Int; var ag: Int; var rating: Double?
+        var title: String; var status: String; var scorers: [Scorer]; var you: String
+    }
+    struct Stats: Decodable, Sendable { var apps: Int; var goals: Int; var assists: Int; var avg: Double? }
+    struct Focus: Decodable, Sendable { var key: String; var label: String }
+    struct FocusGroup: Decodable, Sendable { var name: String?; var options: [Focus] }
+    struct Match: Decodable, Sendable { var opp: String; var gf: Int; var ga: Int; var result: String; var rating: Double?; var note: String }
+    struct Place: Decodable, Sendable { var pos: Int; var club: String; var gd: Int; var pts: Int; var me: Bool }
 
     var phase: String
     var pending: String?
+    var when: String
+    var league: String?
     var player: Player
     var last: Last?
+    var fitness: String
     var stats: Stats
+    var focus: Focus?
+    var focuses: [FocusGroup]
+    var recent: [Match]
     var table: [Place]
     var next: Fixture?
+
+    /// Five places to show: the top of the table, or the ones around the player's club when it is further down.
+    var nearMe: [Place] { Self.near(table) }
+
+    static func near(_ table: [Place]) -> [Place] {
+        guard let mine = table.firstIndex(where: \.me), mine >= 5 else { return Array(table.prefix(5)) }
+        return Array(table[max(0, min(mine - 2, table.count - 5))...].prefix(5))
+    }
 }
 
 struct TeamData: Decodable, Sendable {

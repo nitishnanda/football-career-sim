@@ -25,6 +25,28 @@ struct SaveStoreTests {
     }
 }
 
+@MainActor struct SeasonScreenTests {
+    @Test func badgesUseTheSameInitialsAsTheWebsite() {
+        for (name, letters) in [("Arsenal", "ARS"), ("Nottingham Forest", "NF"), ("Liverpool U18", "LIV"), ("Queens Park Rangers", "QPR"), ("", "?")] {
+            #expect(ClubBadge.initials(name) == letters)
+        }
+    }
+
+    @Test func logosAreOnlyAskedForWhenTheFlagIsOn() {
+        #expect(ClubBadge.showLogos, "ShowLogos did not reach Info.plist")
+        #expect(ClubBadge.logo(40, show: true)?.absoluteString == "https://media.api-sports.io/football/teams/40.png")
+        #expect(ClubBadge.logo(40, show: false) == nil)
+        #expect(ClubBadge.logo(nil, show: true) == nil)
+    }
+
+    @Test func theTableShowsFivePlacesWithThePlayersClubInThem() {
+        for (mine, first) in [(1, 1), (5, 1), (6, 4), (12, 10), (19, 16), (20, 16)] {
+            let table = (1...20).map { SeasonData.Place(pos: $0, club: "Club \($0)", gd: 0, pts: 0, me: $0 == mine) }
+            #expect(SeasonData.near(table).map(\.pos) == Array(first..<first + 5), "place \(mine)")
+        }
+    }
+}
+
 /// When the career is saved. In the last three the usual waiting time is far too long to matter, so only the rule being tested can save.
 @MainActor struct SaveTimingTests {
     private func opened(_ store: SaveStore, patient: Bool = false) async -> Engine {

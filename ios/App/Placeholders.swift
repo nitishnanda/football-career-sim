@@ -1,17 +1,23 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-// Stand-ins for the real screens, which are Tasks 3 to 8 in docs/plan/PLAN.md. Each one shows live data from its GAME view.
+// Stand-ins for the real screens, which are Tasks 4 to 8 in docs/plan/PLAN.md. Each one shows live data from its GAME view.
 
 /// The frame every tab shares: title, menu, and what to show before there is a career.
 struct Screen<Content: View>: View {
     @Environment(Engine.self) private var engine
     let title: String
+    var subtitle: String?
+    var titleMode = ToolbarTitleDisplayMode.automatic
     @ViewBuilder var content: Content
 
     var body: some View {
         NavigationStack {
             ScrollView {
+                if let subtitle {
+                    Text(subtitle).font(.subheadline).foregroundStyle(Theme.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.padding).padding(.bottom, 10)
+                }
                 VStack(alignment: .leading, spacing: 28) {
                     switch engine.status {
                     case .loading: ProgressView("Getting the game ready").frame(maxWidth: .infinity).padding(.top, 80)
@@ -30,6 +36,7 @@ struct Screen<Content: View>: View {
             }
             .background(Theme.background)
             .navigationTitle(title)
+            .toolbarTitleDisplayMode(titleMode)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { CareerMenu() } }
         }
     }
@@ -73,45 +80,8 @@ struct ActionButton: View {
     }
 }
 
-struct SeasonView: View {
-    @Environment(Engine.self) private var engine
-
-    var body: some View {
-        Screen(title: "Season") {
-            if let season = engine.season {
-                if season.pending != nil { Loaded(name: "pending") { (choice: PendingData) in Decision(choice: choice) } }
-                Card(title: season.player.name) {
-                    Row(label: season.player.club, value: "\(season.player.pos) · Age \(season.player.age)", first: true)
-                    Row(label: "Overall", value: "\(season.player.ovr)")
-                    Row(label: "Squad role", value: season.player.role)
-                    Row(label: "Apps, goals, assists", value: "\(season.stats.apps), \(season.stats.goals), \(season.stats.assists)")
-                }
-                if let last = season.last {
-                    Card(title: "Last match") {
-                        Row(label: last.comp, value: "Full time", first: true)
-                        Row(label: "\(last.home) v \(last.away)", value: "\(last.hg)–\(last.ag)")
-                        Row(label: "Your rating", value: last.rating.map { $0.formatted(.number.precision(.fractionLength(1))) } ?? "Did not play")
-                    }
-                }
-                if let progress = engine.progress {
-                    ProgressView("Playing the season", value: progress).padding(.horizontal, 4)
-                } else if season.phase == "youth", season.pending == nil {
-                    ActionButton("Next year") { await engine.act("yr") }
-                } else if season.phase == "play", season.pending == nil {
-                    ActionButton("Play to the end of the season") { await engine.playSeason() }
-                }
-                if !season.table.isEmpty {
-                    Card(title: "Table") {
-                        ForEach(season.table.prefix(5), id: \.pos) { Row(label: "\($0.pos)  \($0.club)", value: "\($0.pts)", strong: $0.me, first: $0.pos == 1) }
-                    }
-                }
-            }
-        }
-    }
-}
-
 /// Whatever the game is waiting for, as plain buttons until Task 4 builds the real sheets.
-private struct Decision: View {
+struct Decision: View {
     @Environment(Engine.self) private var engine
     let choice: PendingData
 
@@ -212,7 +182,7 @@ struct SearchView: View {
     }
 }
 
-/// Import and export, so a career from the website can be moved over.
+/// The player's initials at the top right: the whole season in one go, and import and export so a career from the website can be moved over.
 struct CareerMenu: View {
     @Environment(Engine.self) private var engine
     @State private var file: CareerFile?
@@ -221,13 +191,22 @@ struct CareerMenu: View {
     @State private var confirming = false
 
     var body: some View {
-        Menu("Career file", systemImage: "ellipsis") {
+        Menu {
+            if engine.season?.phase == "play", engine.season?.pending == nil {
+                Button("Play to the end of the season", systemImage: "forward.end") { Task { await engine.playSeason() } }
+                Divider()
+            }
             Button("Import a career", systemImage: "square.and.arrow.down") { if engine.season == nil { importing = true } else { confirming = true } }
             Button("Export this career", systemImage: "square.and.arrow.up") {
                 Task { if let text = await engine.exportCareer() { file = CareerFile(text: text); exporting = true } }
             }
             .disabled(engine.season == nil)
+        } label: {
+            if let name = engine.season?.player.name {
+                Text(String(name.split(separator: " ").prefix(2).compactMap(\.first)).uppercased()).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+            } else { Image(systemName: "ellipsis") }
         }
+        .accessibilityLabel("Your player and settings")
         .disabled(engine.status != .ready || engine.busy)
         .alert("Replace your career?", isPresented: $confirming) {
             Button("Choose a file", role: .destructive) { importing = true }
