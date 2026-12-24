@@ -1,5 +1,7 @@
 import Foundation
+import SwiftUI
 import Testing
+import UIKit
 @testable import FootballCareer
 
 private func folder() -> URL { .temporaryDirectory.appending(path: UUID().uuidString) }
@@ -21,6 +23,146 @@ struct SaveStoreTests {
         #expect(await store.all() == ["save 2", "save 1"])
         try await store.write("save 4")
         #expect(await store.all().first == "save 4")
+    }
+}
+
+@MainActor struct SeasonScreenTests {
+    @Test func badgesUseTheSameInitialsAsTheWebsite() {
+        for (name, letters) in [("Arsenal", "ARS"), ("Nottingham Forest", "NF"), ("Liverpool U18", "LIV"), ("Queens Park Rangers", "QPR"), ("", "?")] {
+            #expect(ClubBadge.initials(name) == letters)
+        }
+    }
+
+    @Test func logosAreOnlyAskedForWhenTheFlagIsOn() {
+        #expect(ClubBadge.showLogos, "ShowLogos did not reach Info.plist")
+        #expect(ClubBadge.logo(40, show: true)?.absoluteString == "https://media.api-sports.io/football/teams/40.png")
+        #expect(ClubBadge.logo(40, show: false) == nil)
+        #expect(ClubBadge.logo(nil, show: true) == nil)
+    }
+
+    @Test func theTableShowsFivePlacesWithThePlayersClubInThem() {
+        for (mine, first) in [(1, 1), (5, 1), (6, 4), (12, 10), (19, 16), (20, 16)] {
+            let table = (1...20).map { SeasonData.Place(pos: $0, club: "Club \($0)", gd: 0, pts: 0, me: $0 == mine) }
+            #expect(SeasonData.near(table).map(\.pos) == Array(first..<first + 5), "place \(mine)")
+        }
+    }
+}
+
+/// What VoiceOver stops at on the Season screen, in its order. The UI tests cannot tell: they also see the parts inside an item.
+@MainActor struct VoiceOverTests {
+    private func items(_ object: NSObject) -> [String] {
+        if object.isAccessibilityElement { return [object.accessibilityLabel ?? ""] }
+        if object.accessibilityElementsHidden || (object as? UIView)?.isHidden == true { return [] }
+        if let inside = object.accessibilityElements { return inside.compactMap { $0 as? NSObject }.flatMap(items) }
+        let count = object.accessibilityElementCount()
+        if count != NSNotFound, count > 0 { return (0..<count).compactMap { object.accessibilityElement(at: $0) as? NSObject }.flatMap(items) }
+        return (object as? UIView)?.subviews.flatMap(items) ?? []
+    }
+
+    /// SwiftUI only describes its views once something like VoiceOver is on.
+    private func turnAccessibilityOn() throws {
+        let path = "/usr/lib/libAccessibility.dylib", root = ProcessInfo.processInfo.environment["IPHONE_SIMULATOR_ROOT"] ?? ""
+        let library = try #require(dlopen(root + path, RTLD_NOW) ?? dlopen(path, RTLD_NOW))
+        let set = try #require(dlsym(library, "_AXSSetAutomationEnabled"))
+        unsafeBitCast(set, to: (@convention(c) (Int32) -> Void).self)(1)
+    }
+
+    @Test(arguments: [false, true]) func readsEachRowAsOneItem(largestText: Bool) async throws {
+        try turnAccessibilityOn()
+        let engine = Engine(store: SaveStore(folder: folder()))
+        await engine.boot()
+        await engine.playDemo()
+        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene), window = UIWindow(windowScene: scene)
+        window.traitOverrides.preferredContentSizeCategory = largestText ? .accessibilityExtraExtraExtraLarge : .large
+        window.rootViewController = UIHostingController(rootView: SeasonView().environment(engine))
+        window.isHidden = false
+        defer { window.isHidden = true }
+        var read: [String] = []
+        for _ in 0..<100 where !read.contains("Recent matches") {
+            try await Task.sleep(for: .milliseconds(100))
+            read = items(window)
+        }
+        for item in read { print("VOICEOVER \(largestText ? "largest" : "usual"): \(item)") }
+        let stats = largestText ? ["Apps, \\d+", "Goals, \\d+", "Assists, \\d+", "Rating, .+"] : ["Apps \\d+, goals \\d+, assists \\d+, average rating [\\d.]+"]
+        let match = "(Won|Drew|Lost) \\d+ to \\d+ against .+\\. (Your rating [\\d.]+|No rating)"
+        let place = "Number \\d+, .+, \\d+ points, goal difference [+-]?\\d+(\\. Your club)?"
+        let expected = ["20\\d\\d/\\d\\d · Matchday \\d+ of 38", "Last match, .+", "You .+", "Your season"] + stats + ["Squad role, .+", "Fitness, .+", "Training focus", "Recent matches"]
+            + Array(repeating: match, count: 4) + ["Premier League"] + Array(repeating: place, count: 5)
+        let start = try #require(read.firstIndex { $0.contains("Matchday") && $0.hasPrefix("20") }, "\(read)")
+        let found = Array(read[start...].prefix(expected.count))
+        try #require(found.count == expected.count, "\(read)")
+        for (item, pattern) in zip(found, expected) { #expect(item.range(of: "^(\(pattern))$", options: .regularExpression) != nil, "\(item) is not \(pattern)") }
+        let bar = ["Season", "Your player and settings"]   // the navigation bar, which comes before or after the rest
+        for item in read[..<start] + read[(start + expected.count)...] where !bar.contains(item) { Issue.record("one item too many: \(item)") }
+    }
+}
+
+/// When the career is saved. In the last three the usual waiting time is far too long to matter, so only the rule being tested can save.
+@MainActor struct SaveTimingTests {
+    private func opened(_ store: SaveStore, patient: Bool = false) async -> Engine {
+        let engine = patient ? Engine(store: store, pause: .seconds(600), longest: .seconds(600)) : Engine(store: store)
+        await engine.boot()
+        return engine
+    }
+
+    private func saves(_ store: SaveStore, reach count: Int, within seconds: Double) async throws -> Bool {
+        let end = ContinuousClock.now + .seconds(seconds)
+        while await store.writes < count {
+            guard ContinuousClock.now < end else { return false }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        return true
+    }
+
+    private func age(_ store: SaveStore) async -> Int? { await opened(store).season?.player.age }
+
+    @Test func quickTapsShareOneSaveAfterAPause() async throws {
+        let store = SaveStore(folder: folder()), engine = await opened(store)
+        await engine.start(Engine.demoPlayer)
+        for _ in 0..<3 { await engine.act("yr") }
+        #expect(await store.writes == 0, "a save got in the way of the next tap")
+        let last = ContinuousClock.now
+        #expect(try await saves(store, reach: 1, within: 20))
+        #expect(ContinuousClock.now - last > .seconds(1.3))
+        try await Task.sleep(for: .seconds(2))
+        #expect(await store.writes == 1)
+        #expect(await age(store) == 10)
+    }
+
+    @Test func nonStopPlayingStillSavesAfterTenSeconds() async throws {
+        let store = SaveStore(folder: folder()), engine = await opened(store)
+        let begin = ContinuousClock.now
+        await engine.start(Engine.demoPlayer)
+        while await store.writes == 0, ContinuousClock.now - begin < .seconds(25) {
+            await engine.act("cont")   // never a pause of a second and a half
+            try await Task.sleep(for: .milliseconds(200))
+        }
+        #expect(await store.writes == 1)
+        #expect(ContinuousClock.now - begin > .seconds(9.5))
+    }
+
+    @Test func theEndOfASeasonIsSavedStraightAway() async throws {
+        let store = SaveStore(folder: folder()), engine = await opened(store, patient: true)
+        await engine.playDemo()
+        await engine.settle()
+        let before = await store.writes
+        await engine.act("next")
+        try await Task.sleep(for: .seconds(1))
+        #expect(await store.writes == before, "an ordinary match should wait")
+        await engine.playSeason()
+        #expect(engine.season?.pending == "offers")
+        #expect(try await saves(store, reach: before + 1, within: 20))
+        #expect(await opened(store).season?.pending == "offers")
+    }
+
+    @Test func goingToTheBackgroundSavesStraightAway() async throws {
+        let store = SaveStore(folder: folder()), engine = await opened(store, patient: true)
+        await engine.start(Engine.demoPlayer)
+        await engine.act("yr")
+        #expect(await store.writes == 0)
+        NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+        #expect(try await saves(store, reach: 1, within: 20))
+        #expect(await age(store) == 8)
     }
 }
 

@@ -161,7 +161,7 @@ Use system fonts and Dynamic Type. Numbers use `.monospacedDigit()`. Every tap t
   - `act` allows only these names, mapped to the existing functions in `src/60-main.js`: `yr, next, blk, ssn, cont, acad, sign, focus, acc, rej, ctr, push, ask, cons, rein, reinx`. Anything else throws `Unknown action`.
   - `save()` returns `packSave(JSON.stringify(ST,trimNum))`. `load(text)` returns true or false and runs `migrate` then `upgradeSave`.
 - [ ] `view(name)` returns:
-  - `season`: `{phase, pending, player:{name,club,clubId,pos,age,ovr,role}, last:{home,homeId,away,awayId,comp,hg,ag,rating,goals,assists,minutes}|null, stats:{apps,goals,assists,avg}, focus, recent:[{opp,oppId,comp,home,gf,ga,result,rating}], table:[{pos,club,clubId,p,gd,pts,me}], next:{opp,oppId,home,comp,date}|null}`
+  - `season`: `{phase, pending, when, league, player:{name,club,clubId,pos,age,ovr,role}, last:{home,homeId,away,awayId,comp,hg,ag,rating,goals,assists,minutes,title,status,scorers:[{home,text}],you}|null, fitness, stats:{apps,goals,assists,avg}, focus, focuses:[{name,options:[{key,label}]}], recent:[{opp,oppId,comp,home,gf,ga,result,rating,note}], table:[{pos,club,clubId,p,gd,pts,me}], next:{opp,oppId,home,comp,date}|null}`. `when`, `fitness`, `title`, `status`, `scorers`, `you` and `note` are ready-to-show text, such as "2032/33 · Matchday 10 of 38" and "You came on for 24 minutes"
   - `team`: `{club, manager, rival:{name,ovr,avg}|null, xi:[{name,pos,side,ovr,me}], squad:[…], stats:[…], fixtures:[…]}`
   - `league` with `{lg,tab,round}`: `{leagues:[{id,name,country,tier}], table, matches, leaders:{goals,assists,rating}, cup, race:[{name,club,pct}]}`. `race` uses `bdoOdds`.
   - `career`: `{ovr, peak, style, value, peaks:[{key,label,from,to}], attributes:[{key,label,value,parts:[…]}], curve:[{age,ability}], contract:{until,wage}, trophies:[…], country:{caps,goals}, seasons:[…]}`. `peak` is the best rating so far, `style` is null until the coaches report on a random style, `value` is ready-made text and `peaks` are the age ranges from `peakWindows`. Nothing here may give away the hidden potential (`me.pa`), so `value` leaves out the premium the engine adds for it.
@@ -194,8 +194,8 @@ TabView(selection: $tab) {
 .preferredColorScheme(.dark)
 ```
 
-- [ ] `NextMatchBar` shows the opponent, home or away, and matchday, with play (`next`) and skip (`blk`). Read `tabViewBottomAccessoryPlacement` and show just the opponent and play when it is `.inline`. The search tab gets its separate spot from the system, so don't add the `.prominent` role.
-- [ ] `SaveStore` writes to a temporary file then swaps it in, after every action that changes the game and when the app goes to the background. Keep the last three saves. Also offer import and export, so a website career can be moved over.
+- [ ] `NextMatchBar` shows the opponent, home or away, and matchday, with play (`next`) and skip (`blk`). Read `tabViewBottomAccessoryPlacement` and show just the opponent and play when it is `.inline`. On iOS 27 the Search tab sits in the bar with the others. That is what we want, so don't add the `.prominent` role.
+- [ ] `SaveStore` writes to a temporary file then swaps it in: 1.5 seconds after the last action or after 10 seconds of non-stop playing, and straight away at the end of a season and when the app goes to the background. Keep the last three saves. Also offer import and export, so a website career can be moved over.
 - [ ] `ios.yml`: `runs-on: xcode-27`. Run `build_engine.py`, `xcodegen generate`, then `xcodebuild` for the simulator. Launch with `-demo -tab <name>`, take a screenshot of each tab with `xcrun simctl io booted screenshot`, and upload the pictures only, not the app.
 - [ ] **Done when:** CI is green, there are five screenshots, and a demo career plays ten matches in a UI test.
 

@@ -20,6 +20,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.footballcareersim.app
         GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: Info.plist        # only what the settings here cannot say
+        SHOW_LOGOS: YES                   # club logos. Must be NO in an App Store build: xcodebuild SHOW_LOGOS=NO
         INFOPLIST_KEY_CFBundleDisplayName: Career
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES

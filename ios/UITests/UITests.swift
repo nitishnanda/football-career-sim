@@ -41,9 +41,60 @@ final class UITests: XCTestCase {
         }
     }
 
+    @MainActor func testTheSeasonScreen() throws { try seasonScreen("season", size: "UICTContentSizeCategoryL") }
+    @MainActor func testTheSeasonScreenAtTheLargestTextSize() throws { try seasonScreen("season-largest", size: "UICTContentSizeCategoryAccessibilityXXXL") }
+
+    /// Every match and place has its own full text for VoiceOver. With SHOTS set to a folder, it also leaves pictures there, what VoiceOver reads, and what Apple's accessibility check says.
+    @MainActor private func seasonScreen(_ name: String, size: String) throws {
+        let app = demo("-UIPreferredContentSizeCategoryName", size)
+        continueAfterFailure = true   // the pictures help to see what is wrong
+        let shots = ProcessInfo.processInfo.environment["SHOTS"].map { URL(filePath: $0) }
+        func shoot(_ part: String) throws { if let shots { try XCUIScreen.main.screenshot().pngRepresentation.write(to: shots.appending(path: "\(name)-\(part).png")) } }
+        func rows(_ id: String) -> [XCUIElement] { app.descendants(matching: .any).matching(identifier: id).allElementsBoundByIndex }
+
+        let expected = [("last-match", 1, "^Last match, .+, .+\\. .+ \\d+, .+ \\d+"), ("recent-match", 4, "^(Won|Drew|Lost) \\d+ to \\d+ against .+\\. .+\\. (Your rating [\\d.]+|No rating)$"),
+                        ("table-row", 5, "^Number \\d+, .+, \\d+ points, goal difference [+-]?\\d+(\\. Your club)?$")]
+        for (id, count, pattern) in expected {
+            let found = rows(id)
+            XCTAssertEqual(found.count, count, id)
+            for row in found {
+                XCTAssertNotNil(row.label.range(of: pattern, options: .regularExpression), row.label)
+            }
+        }
+        XCTAssertTrue(app.descendants(matching: .any)["focus"].firstMatch.exists)
+
+        if let shots { try app.scrollViews.firstMatch.debugDescription.write(to: shots.appending(path: "\(name).txt"), atomically: true, encoding: .utf8) }
+        RunLoop.current.run(until: .now + 5)   // the club logos arrive
+        try shoot("top")
+        func scroll(_ points: CGFloat) {
+            let from = app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.75))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(.init(dx: 0, dy: -points)), withVelocity: 300, thenHoldForDuration: 0.4)
+            RunLoop.current.run(until: .now + 1.5)
+        }
+        scroll(246)   // the mockup is scrolled 236 points; a drag takes about 10 to start
+        try shoot("scrolled")
+        let focus = app.descendants(matching: .any)["focus"].firstMatch
+        XCTAssertEqual(focus.value as? String, "Finishing")
+        focus.tap()
+        app.buttons["Passing"].firstMatch.tap()
+        app.buttons["Vision"].firstMatch.tap()
+        wait(for: [expectation(for: NSPredicate(format: "value == 'Vision'"), evaluatedWith: focus)], timeout: 10)
+        guard shots != nil else { return }
+        // the rest of the screen, to see that nothing is cut off
+        let last = rows("table-row").last!
+        for page in 1...9 {
+            let done = last.frame.maxY < app.frame.maxY - 90
+            if done { break }
+            scroll(480)
+            try shoot("page\(page)")
+        }
+        XCTAssertLessThan(last.frame.maxY, app.frame.maxY - 60, "the end of the table cannot be reached")
+        try app.performAccessibilityAudit { issue in print("AUDIT \(name): \(issue.compactDescription) | \(issue.element?.label ?? "-")"); return true }
+    }
+
     @MainActor func testEveryTabShowsTheCareer() {
         let app = demo()
-        for (tab, text) in [("Team", "Line-up"), ("League", "Table"), ("Career", "When you peak"), ("Season", "Last match")] {
+        for (tab, text) in [("Team", "Line-up"), ("League", "Table"), ("Career", "When you peak"), ("Season", "Recent matches")] {
             app.tabBars.buttons[tab].firstMatch.tap()
             XCTAssertTrue(app.staticTexts[text].firstMatch.waitForExistence(timeout: 30), tab + " is empty")
         }

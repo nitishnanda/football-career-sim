@@ -7,6 +7,8 @@ enum Theme {
     static let fill = Color(hex: 0x3A3A3C)
     static let divider = Color(hex: 0x48484A)
     static let secondary = Color(hex: 0xA1A1A8)
+    static let win = Color(hex: 0xE5E5EA)
+    static let dash = Color(hex: 0x8E8E93)
     /// Only on things you can tap, or that are active.
     static let accent = Color(hex: 0xFF9F2E)
     /// Text and icons on top of the accent.
@@ -24,25 +26,66 @@ extension Color {
     }
 }
 
-/// A titled dark card holding rows.
+extension View {
+    func card() -> some View { frame(maxWidth: .infinity, alignment: .leading).background(Theme.card, in: .rect(cornerRadius: Theme.radius)) }
+}
+
+extension EdgeInsets {
+    static let text = EdgeInsets(top: Theme.padding, leading: Theme.padding, bottom: Theme.padding, trailing: Theme.padding)
+    /// Rows bring their own height.
+    static let rows = EdgeInsets(top: 0, leading: Theme.padding, bottom: 0, trailing: Theme.padding)
+}
+
+struct Heading: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View { Text(text).font(.title2.bold()).padding(.horizontal, 4).accessibilityAddTraits(.isHeader) }
+}
+
+/// The thin line between two rows.
+struct Line: View {
+    var body: some View { Rectangle().fill(Theme.divider).frame(height: Theme.hairline) }
+}
+
+/// A titled dark card.
 struct Card<Content: View>: View {
     var title: String?
+    var inset = EdgeInsets.text
     @ViewBuilder var content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if let title {
-                Text(title).font(.title2.bold()).padding(.horizontal, 4).accessibilityAddTraits(.isHeader)
-            }
-            VStack(alignment: .leading, spacing: 0) { content }
-                .padding(Theme.padding)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Theme.card, in: .rect(cornerRadius: Theme.radius))
+            if let title { Heading(title) }
+            VStack(alignment: .leading, spacing: 0) { content }.padding(inset).card()
         }
     }
 }
 
-/// One line of a card: a label, a value, and a divider above every line but the first.
+extension String {
+    /// Puts each part of "one · two" on its own line when the text is very large, so that no dot is left hanging.
+    func stacked(_ textSize: DynamicTypeSize) -> String { textSize.isAccessibilitySize ? replacing(" · ", with: "\n") : self }
+}
+
+/// Two things at either end of a line, or under each other when the text is very large.
+struct Pair<Leading: View, Trailing: View>: View {
+    @Environment(\.dynamicTypeSize) private var textSize
+    @ViewBuilder var leading: Leading
+    @ViewBuilder var trailing: Trailing
+
+    var body: some View {
+        let tall = textSize.isAccessibilitySize
+        let layout = tall ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
+        layout {
+            leading.frame(maxWidth: .infinity, alignment: .leading)
+            trailing
+        }
+        .multilineTextAlignment(tall ? .leading : .trailing)
+        .padding(.vertical, tall ? 12 : 4)
+        .frame(minHeight: 48)
+    }
+}
+
+/// One line of a card: a label, a value, and a line above every row but the first.
 struct Row: View {
     var label: String
     var value: String
@@ -51,13 +94,12 @@ struct Row: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if !first { Rectangle().fill(Theme.divider).frame(height: Theme.hairline) }
-            HStack(spacing: 12) {
-                Text(label).fontWeight(strong ? .bold : .regular)
-                Spacer(minLength: 8)
-                Text(value).foregroundStyle(strong ? .white : Theme.secondary).monospacedDigit().multilineTextAlignment(.trailing)
+            if !first { Line() }
+            Pair {
+                Text(label).fontWeight(strong ? .bold : .regular).multilineTextAlignment(.leading)
+            } trailing: {
+                Text(value).foregroundStyle(strong ? .white : Theme.secondary).monospacedDigit()
             }
-            .frame(minHeight: Theme.tap)
         }
         .accessibilityElement(children: .combine)
     }

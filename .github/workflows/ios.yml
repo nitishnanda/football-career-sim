@@ -90,6 +90,10 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild test-without-building -project ios/FootballCareer.xcodeproj -scheme FootballCareer -destination "id=$SIM" -derivedDataPath build -parallel-testing-enabled NO | tee xcode.log | xcbeautify --renderer github-actions
+      - name: What VoiceOver reads on the Season screen, and any test that failed
+        if: matrix.part == 'tests' && !cancelled()
+        run: |
+          grep -aE "VOICEOVER|recorded an issue|↳|: error:" xcode.log || true
 
       - name: Take a picture of every tab
         if: matrix.part == 'pictures'
@@ -105,8 +109,17 @@ jobs:
             xcrun simctl io "$SIM" screenshot shots/$tab.png
           done
 
-      - name: Print the pictures into the log, for places that cannot download the upload
+      - name: Take pictures of the Season screen, scrolled too, at the usual and the largest text size
         if: matrix.part == 'pictures'
+        timeout-minutes: 12
+        run: |
+          set -o pipefail
+          TEST_RUNNER_SHOTS="$PWD/shots" xcodebuild test-without-building -project ios/FootballCareer.xcodeproj -scheme FootballCareer -destination "id=$SIM" -derivedDataPath build -parallel-testing-enabled NO -only-testing:UITests/UITests/testTheSeasonScreen -only-testing:UITests/UITests/testTheSeasonScreenAtTheLargestTextSize | tee xcode.log | xcbeautify --renderer github-actions
+          grep AUDIT xcode.log || true
+          for f in shots/*.txt; do echo "::group::$f"; cat "$f"; echo "::endgroup::"; done
+
+      - name: Print the pictures into the log, for places that cannot download the upload
+        if: matrix.part == 'pictures' && !cancelled()
         run: |
           for f in shots/*.png; do
             echo "::group::$f"; echo "PICTURE $f"; base64 -i "$f" | tr -d '\n' | fold -w 4000; echo; echo "END PICTURE"; echo "::endgroup::"
@@ -116,7 +129,7 @@ jobs:
         if: matrix.part == 'pictures'
         with:
           name: screenshots-${{ matrix.mac }}
-          path: shots/*.png
+          path: shots
           if-no-files-found: error
 
       - name: Time a season

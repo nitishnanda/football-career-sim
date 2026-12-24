@@ -10,7 +10,8 @@ const REAL=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/world.json'),
 if(fs.existsSync(path.join(__dirname,'../data/rating.json')))REAL.rating=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/rating.json'),'utf8'));
 if(fs.existsSync(path.join(__dirname,'../data/wages.json')))REAL.wages=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/wages.json'),'utf8'));
 if(process.env.LOGOS_TEST)REAL.logos=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/logos.json'),'utf8'));
-const api=new Function('REAL','document','localStorage','window','confirm',code+'\nreturn{save:()=>save(),setTab:t=>{TAB=t},setLg:i=>{LGV=i},getST:()=>ST}')(REAL,document,localStorage,window,()=>true);
+let alerts=0;
+const api=new Function('REAL','document','localStorage','window','confirm','alert','FileReader',code+'\nreturn{save:()=>save(),app:()=>GAME.save(),plain:()=>JSON.stringify(ST,replacer),setTab:t=>{TAB=t},setLg:i=>{LGV=i},getST:()=>ST}')(REAL,document,localStorage,window,()=>true,()=>{alerts++},class{readAsText(t){this.result=t;this.onload()}});
 const click=(a,v)=>handlers.click({target:{closest:()=>({dataset:{a,v}})}});
 const bad=[];
 const check=(where)=>{const h=app.innerHTML;if(!h.length)bad.push(where+': empty');if(/undefined|NaN|\[object/.test(h))bad.push(where+': '+(h.match(/.{30}(undefined|NaN|\[object).{30}/)||[''])[0])};
@@ -20,6 +21,12 @@ for(let i=0;i<5;i++){click('yr');check('youth'+i)}
 click('yr');check('academy');click('acad',0);click('sign');
 for(let i=0;i<3;i++){click('yr');check('youth2')}
 check('train');click('cont');
+// "Import a career file" takes the website's own export and the iPhone app's (Z1: text), and refuses a damaged one without losing the career
+{const pick=text=>{const was=api.getST(),n=alerts;handlers.change({target:{id:'imp',files:[text],dataset:{}}});return{now:api.getST(),new:api.getST()!==was,said:alerts-n}};
+  const app=api.app(),plain=api.plain(),who=JSON.stringify([api.getST().me.name,api.getST().me.age,api.getST().me.cl]);
+  if(!app.startsWith('Z1:'))bad.push('import: the app export is not packed');
+  for(const[k,t]of[['app',app],['website',plain]]){const r=pick(t);if(!r.new||r.said||JSON.stringify([r.now.me.name,r.now.me.age,r.now.me.cl])!==who)bad.push('import: the '+k+' file did not open');check('import '+k)}
+  for(const t of['Z1:','Z1:zz:abc',app.slice(0,app.length>>1),'hello']){const r=pick(t);if(r.new||r.said!==1)bad.push('import: a bad file was not refused: '+t.slice(0,12))}}
 const tabs=['home','club','league','career'];
 function views(w){
   for(const l of [100,101])for(const v of ['lp','ko']){click('lg',l);click('euv',v);api.setTab('league');click('tab','league');check(w+':eu'+l+v)}
