@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 /// The frame every tab shares: title, menu, and what to show before there is a career.
 struct Screen<Content: View>: View {
     @Environment(Engine.self) private var engine
+    @Environment(\.dynamicTypeSize) private var textSize
     let title: String
     var subtitle: String?
     var titleMode = ToolbarTitleDisplayMode.automatic
@@ -15,7 +16,7 @@ struct Screen<Content: View>: View {
         NavigationStack {
             ScrollView {
                 if let subtitle {
-                    Text(subtitle).font(.subheadline).foregroundStyle(Theme.secondary)
+                    Text(subtitle.stacked(textSize)).accessibilityLabel(subtitle).font(.subheadline).foregroundStyle(Theme.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.padding).padding(.top, -6).padding(.bottom, 10)
                 }
                 VStack(alignment: .leading, spacing: 28) {

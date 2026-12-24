@@ -61,6 +61,11 @@ struct Card<Content: View>: View {
     }
 }
 
+extension String {
+    /// Puts each part of "one · two" on its own line when the text is very large, so that no dot is left hanging.
+    func stacked(_ textSize: DynamicTypeSize) -> String { textSize.isAccessibilitySize ? replacing(" · ", with: "\n") : self }
+}
+
 /// Two things at either end of a line, or under each other when the text is very large.
 struct Pair<Leading: View, Trailing: View>: View {
     @Environment(\.dynamicTypeSize) private var textSize

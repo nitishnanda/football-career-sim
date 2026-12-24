@@ -254,7 +254,7 @@ private struct RecentMatch: View {
     private var opponent: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(match.opp)
-            Text(match.note).font(.footnote).foregroundStyle(Theme.secondary)
+            Text(match.note.stacked(textSize)).font(.footnote).foregroundStyle(Theme.secondary)
         }
     }
 
@@ -311,7 +311,7 @@ private struct LeagueTable: View {
             if textSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("\(place.pos)  \(place.club)")
-                    Text("GD \(difference) · \(place.pts) pts").foregroundStyle(place.me ? .white : Theme.secondary)
+                    Text("GD \(difference) · \(place.pts) pts".stacked(textSize)).foregroundStyle(place.me ? .white : Theme.secondary)
                 }
                 .fontWeight(place.me ? .bold : .regular)
                 .monospacedDigit()
@@ -324,7 +324,7 @@ private struct LeagueTable: View {
             }
             if place.pos != places.last?.pos { Line() }
         }
-        .background(place.me ? Theme.fill : .clear)
+        .background(place.me ? Theme.fill : .clear, in: Rectangle())   // without a shape iOS rounds it like the card
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Number \(place.pos), \(place.club), \(place.pts) points, goal difference \(difference)" + (place.me ? ". Your club" : ""))
         .accessibilityIdentifier("table-row")
