@@ -161,10 +161,10 @@ Use system fonts and Dynamic Type. Numbers use `.monospacedDigit()`. Every tap t
   - `act` allows only these names, mapped to the existing functions in `src/60-main.js`: `yr, next, blk, ssn, cont, acad, sign, focus, acc, rej, ctr, push, ask, cons, rein, reinx`. Anything else throws `Unknown action`.
   - `save()` returns `packSave(JSON.stringify(ST,trimNum))`. `load(text)` returns true or false and runs `migrate` then `upgradeSave`.
 - [ ] `view(name)` returns:
-  - `season`: `{phase, pending, player:{name,club,clubId,pos,age,ovr,role}, last:{home,away,hg,ag,rating,goals,assists,minutes}|null, stats:{apps,goals,assists,avg}, focus, recent:[{opp,home,gf,ga,result,rating}], table:[{pos,club,clubId,p,gd,pts,me}], next:{opp,oppId,home,comp,date}|null}`
+  - `season`: `{phase, pending, player:{name,club,clubId,pos,age,ovr,role}, last:{home,homeId,away,awayId,comp,hg,ag,rating,goals,assists,minutes}|null, stats:{apps,goals,assists,avg}, focus, recent:[{opp,oppId,comp,home,gf,ga,result,rating}], table:[{pos,club,clubId,p,gd,pts,me}], next:{opp,oppId,home,comp,date}|null}`
   - `team`: `{club, manager, rival:{name,ovr,avg}|null, xi:[{name,pos,side,ovr,me}], squad:[…], stats:[…], fixtures:[…]}`
   - `league` with `{lg,tab,round}`: `{leagues:[{id,name,country,tier}], table, matches, leaders:{goals,assists,rating}, cup, race:[{name,club,pct}]}`. `race` uses `bdoOdds`.
-  - `career`: `{ovr, peak, attributes:[{key,label,value,parts:[…]}], curve:[{age,ability}], contract:{until,wage}, trophies:[…], country:{caps,goals}, seasons:[…]}`
+  - `career`: `{ovr, peak, style, value, peaks:[{key,label,from,to}], attributes:[{key,label,value,parts:[…]}], curve:[{age,ability}], contract:{until,wage}, trophies:[…], country:{caps,goals}, seasons:[…]}`. `peak` is the best rating so far, `style` is null until the coaches report on a random style, `value` is ready-made text and `peaks` are the age ranges from `peakWindows`. Nothing here may give away the hidden potential (`me.pa`), so `value` leaves out the premium the engine adds for it.
   - `search` with `{q}`: `{players:[…], clubs:[…]}`, at most 20 of each.
   - `pending`: whatever is waiting for a choice (academy, training, review, offers), with ready-to-show text.
   - `clubId` is the API-Football id from `REAL.logos`, or null.

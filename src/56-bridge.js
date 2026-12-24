@@ -11,6 +11,9 @@ const GAME=(()=>{
   const PEND={academy:'academy',train:'training',block:'review',season:'offers'};
   const r2=x=>Math.round(x*100)/100,avg=(sum,n)=>n?r2(sum/n):null;
   const logo=n=>(REAL.logos&&REAL.logos[n])||null;
+  const badge=n=>logo(n.replace(/ U18$/,''));   // a youth team wears its club's badge
+  // my own match log files league games under a short name ("PL · Matchday 3"); the app always gets the full one
+  const comp=c=>{const m=/^(.+)( · Matchday \d+)$/.exec(c),l=m&&LGN.find(x=>x.s===m[1]);return l?l.n+m[2]:c};
   const pend=()=>ST&&ST.pend?PEND[ST.pend.t]:null;
   const state=()=>({phase:ST?ST.phase:null,pending:pend()});
   const mine=()=>ST.me.cl>=0?club(ST.me.cl):null;
@@ -18,6 +21,8 @@ const GAME=(()=>{
   const clubName=()=>mine()?mine().name:'Local club';
   const wdl=(gf,ga)=>gf>ga?'W':gf<ga?'L':'D';
   const played=t=>t.w+t.d+t.l;
+  // market value in millions. valueFor() pays extra for a teenager's hidden potential: passing his current rating in its place leaves that out
+  const worth=me=>valueFor(me.ovr,me.age,me.ovr,mine());
   // my season so far: the U18 games while I am in the youth team, every club competition after that
   const my=k=>{const s=ST.me.ss;return!s?0:ST.me.role==='youth'?(s.yth[k]||0):clubSS(ST.me,k)};
 
@@ -65,11 +70,11 @@ const GAME=(()=>{
     return out;
   }
   // matches already played this season, oldest first
-  const logRow=l=>({opp:l.o,home:!!l.h,gf:l.gf,ga:l.ga,result:wdl(l.gf,l.ga),rating:l.rt});
+  const nation=l=>l.c.startsWith(ST.me.nat+' · ')||/^(World Cup|European Championship) · /.test(l.c);
+  const logRow=l=>({opp:l.o,oppId:nation(l)?null:badge(l.o),comp:comp(l.c),home:!!l.h,gf:l.gf,ga:l.ga,result:wdl(l.gf,l.ga),rating:l.rt});
   function results(){
     const me=ST.me;if(!ST.res||me.cl<0)return[];
-    const log=ST.mineLog||[],nat=l=>l.c.startsWith(me.nat+' · ')||/^(World Cup|European Championship) · /.test(l.c);
-    const row=(l,w)=>Object.assign(logRow(l),{oppId:nat(l)?null:logo(l.o.replace(/ U18$/,'')),comp:l.c,date:matchDate(w,me.cl)});
+    const log=ST.mineLog||[],row=(l,w)=>Object.assign(logRow(l),{date:matchDate(w,me.cl)});
     if(me.role==='youth')return log.map(l=>row(l,l.wk));
     // the league comes from the results table (it has the weeks before I joined the first team too), the rest from my own match log
     const lg=club(me.cl).lg,inLg=l=>/ · Matchday \d+$/.test(l.c),out=log.filter(l=>!inLg(l)&&!/^U18 /.test(l.c)).map(l=>[l.wk,row(l,l.wk)]);
@@ -83,10 +88,10 @@ const GAME=(()=>{
 
   /* ---------- season ---------- */
   function season(){
-    const me=ST.me,l=ST.last,c=mine();
+    const me=ST.me,l=ST.last,c=mine(),id=n=>nation(l)?null:badge(n);
     return{phase:ST.phase,pending:pend(),
       player:{name:me.name,club:clubName(),clubId:logo(clubName()),pos:plab(me),age:me.age,ovr:me.ovr,role:ROLEN[me.role]},
-      last:l?{home:l.h,away:l.a,hg:l.hg,ag:l.ag,rating:l.st?l.st.rating:null,goals:l.st?l.st.g:0,assists:l.st?l.st.a:0,minutes:l.min}:null,
+      last:l?{home:l.h,homeId:id(l.h),away:l.a,awayId:id(l.a),comp:comp(l.c),hg:l.hg,ag:l.ag,rating:l.st?l.st.rating:null,goals:l.st?l.st.g:0,assists:l.st?l.st.a:0,minutes:l.min}:null,
       stats:{apps:my('ap'),goals:my('g'),assists:my('a'),avg:avg(my('rs'),my('rn'))},
       focus:me.focus?{key:me.focus,label:fLabel(me.focus)}:null,
       recent:(ST.mineLog||[]).slice(-5).reverse().map(logRow),
@@ -190,9 +195,13 @@ const GAME=(()=>{
     if(ST.phase==='play'&&pend()!=='offers')L.push(row({s:label(ST.season),age:me.age,club:clubName(),loan:me.parent>=0,avg:avg(my('rs'),my('rn')),ovr:me.ovr},me.role==='youth',{ap:my('ap'),g:my('g'),a:my('a')}));
     return L.reverse();
   }
+  // his playing style, or null until the coaches work it out (a career started with a random style)
+  const style=me=>me.archHidden?null:Object.keys(ARX[me.pos]).find(n=>ARX[me.pos][n]===archOf(me))||null;
+  // the ages at which each side of his game is within 1% of its best. These depend on his style and personal timing, never on how good he can get
+  const peaks=me=>{const w=peakWindows(me);return[['ph','Physical'],['st','Output'],['te','Technical'],['iq','Football IQ']].map(([key,label])=>({key,label,from:w[key][0],to:w[key][1]}))};
   function career(){
     const me=ST.me,A=me.gd||me.attr,ages=[];for(let a=16;a<=40;a++)ages.push([a,fOf(me,a)*archAge(me,a)]);const top=Math.max(...ages.map(x=>x[1]));
-    return{ovr:me.ovr,peak:me.peak,
+    return{ovr:me.ovr,peak:me.peak,style:style(me),value:fmtM(worth(me)),peaks:peaks(me),   // peak is the best rating so far
       attributes:groups().map(([k,l])=>({key:k,label:KL[k],value:A[k],parts:l.map(j=>({key:j,label:SL[j],value:me.sub[j]}))})),
       curve:ages.map(([age,x])=>({age,ability:Math.round(x/top*100)})),   // per cent of his own best, so it does not give away his hidden potential
       contract:me.ct?{until:me.ct.exp,wage:me.ct.w}:{until:null,wage:null},
@@ -219,7 +228,7 @@ const GAME=(()=>{
     const title=(o.k==='loan'?'Loan to ':move?(o.free?'Free transfer to ':'Transfer to '):o.k==='return'?'Return to ':o.k==='keep'?'Stay on your deal at ':'New contract at ')+c.name;
     let text=ROLEN[o.role]+' · €'+o.w+'k a week · '+plural(o.y,'year')+(o.cur?' left':'')+'.';
     if(move&&o.free)text+=' Your contract has run out, so there is no fee.';
-    else if(move)text+=' Bid: '+fmtM(o.fee)+'. '+(ok?from+' have agreed to sell you':o.sell==='ask'?from+' are reluctant to sell':from+' say you are not for sale')+': '+sellWhy(o)+'.';
+    else if(move)text+=' Bid: '+fmtM(o.fee)+'. '+(ok?from+' have agreed to sell you':o.sell==='ask'?from+' are reluctant to sell':from+' say you are not for sale')+': '+sellWhy(o,worth(me))+'.';
     else if(o.k==='keep'&&o.y===1)text+=' Next summer you can leave for free.';
     return Object.assign(base,{title,text,club:c.name,clubId:logo(c.name),league:LGN[c.lg].n,role:ROLEN[o.role],wage:o.w,years:o.y,fee:o.fee?fmtM(o.fee):null,
       canAccept:ok,canReject:move||o.k==='loan',canCounter:talk&&!o.cnt&&!o.cur,canPush:!!(talk&&move&&o.bids&&!o.maxed&&o.bi<o.bids.length-1),canAsk:talk&&move&&!ok&&!o.asked});

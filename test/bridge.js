@@ -15,8 +15,8 @@ const engine=()=>new Function(js+'\nreturn GAME')(),unpack=t=>new Function(js+'\
 const FIX={opp:'s',oppId:'n?',home:'b',comp:'s',date:'s'};
 const SHAPE={
   season:{phase:'s',pending:'s?',player:{name:'s',club:'s',clubId:'n?',pos:'s',age:'n',ovr:'n',role:'s'},
-    last:['?',{home:'s',away:'s',hg:'n',ag:'n',rating:'n?',goals:'n',assists:'n',minutes:'n'}],stats:{apps:'n',goals:'n',assists:'n',avg:'n?'},focus:['?',{key:'s',label:'s'}],
-    recent:[{opp:'s',home:'b',gf:'n',ga:'n',result:'s',rating:'n?'}],table:[{pos:'n',club:'s',clubId:'n?',p:'n',gd:'n',pts:'n',me:'b'}],next:['?',FIX]},
+    last:['?',{home:'s',homeId:'n?',away:'s',awayId:'n?',comp:'s',hg:'n',ag:'n',rating:'n?',goals:'n',assists:'n',minutes:'n'}],stats:{apps:'n',goals:'n',assists:'n',avg:'n?'},focus:['?',{key:'s',label:'s'}],
+    recent:[{opp:'s',oppId:'n?',comp:'s',home:'b',gf:'n',ga:'n',result:'s',rating:'n?'}],table:[{pos:'n',club:'s',clubId:'n?',p:'n',gd:'n',pts:'n',me:'b'}],next:['?',FIX]},
   team:{club:'s',manager:'s?',rival:['?',{name:'s',ovr:'n',avg:'n?'}],xi:[{name:'s',pos:'s',side:'s?',ovr:'n',me:'b'}],
     squad:[{id:'n?',name:'s',pos:'s',age:'n',ovr:'n',apps:'n',goals:'n',assists:'n',avg:'n?',me:'b'}],stats:[{label:'s',value:'s'}],
     fixtures:[Object.assign({gf:'n?',ga:'n?',result:'s?',rating:'n?'},FIX)]},
@@ -24,7 +24,7 @@ const SHAPE={
     matches:[{round:'n',name:'s',date:'s',home:'s',homeId:'n?',away:'s',awayId:'n?',hg:'n?',ag:'n?',pens:'b',me:'b'}],
     leaders:{goals:'L',assists:'L',rating:'L'},
     cup:['?',{name:'s',status:'s',round:'s?',winner:'s?',ties:[{home:'s',homeId:'n?',away:'s',awayId:'n?',hg:'n?',ag:'n?',pens:'b',winner:'s?',me:'b'}]}],race:[{name:'s',club:'s',pct:'n'}]},
-  career:{ovr:'n',peak:'n',attributes:[{key:'s',label:'s',value:'n',parts:[{key:'s',label:'s',value:'n'}]}],curve:[{age:'n',ability:'n'}],contract:{until:'n?',wage:'n?'},
+  career:{ovr:'n',peak:'n',style:'s?',value:'s',peaks:[{key:'s',label:'s',from:'n',to:'n'}],attributes:[{key:'s',label:'s',value:'n',parts:[{key:'s',label:'s',value:'n'}]}],curve:[{age:'n',ability:'n'}],contract:{until:'n?',wage:'n?'},
     trophies:[{name:'s',kind:'s',count:'n',seasons:['s']}],country:{caps:'n',goals:'n'},seasons:[{season:'s',age:'n',club:'s',clubId:'n?',apps:'n',goals:'n',assists:'n',avg:'n?',ovr:'n?',youth:'b',loan:'b'}]},
   search:{players:[{id:'n?',name:'s',pos:'s',age:'n',club:'s',clubId:'n?',ovr:'n',me:'b'}],clubs:[{id:'n',name:'s',clubId:'n?',league:'s',pts:'n'}]}
 };
@@ -132,6 +132,34 @@ const tests={
     same(['yr'],'childhood');while(!G.view('pending'))G.act('yr');
     same(['acad','sign'],'academy');const s=G.save();G.act('acad',{v:99});assert.equal(G.save(),s);G.act('sign');while(!G.view('pending'))G.act('yr');
     same(['cont','focus'],'training');const t=G.save();G.act('focus',{v:'junk'});assert.equal(G.save(),t);G.act('cont');G.act('blk');assert.equal(G.view('pending').type,'review');same(['cont','focus'],'review');
+  },
+  'the last match and recent matches carry badges and full competition names'(){
+    const G=engine();G.start({name:'Badge',nat:'England',pos:'ST',tier:3,seed:'bridge'});toPro(G);
+    const ids=Object.values(JSON.parse(rd('data/logos.json'))),comps=new Set();let n=0,club=0,nation=0,u18=0;
+    while((!club||!nation||!u18||comps.size<4)&&n++<400){
+      const p=G.view('pending');if(p){answer(G,p,stay);continue}
+      G.act('next');const s=G.view('season'),l=s.last;if(!l||!s.recent.length)continue;
+      const r=s.recent[0],opp=r.home?[l.away,l.awayId]:[l.home,l.homeId];
+      assert.deepEqual([r.opp,r.oppId],opp);assert.equal(r.comp,l.comp);comps.add(l.comp.split(' · ')[0]);
+      assert.ok(!/^(PL|CH|LL|BL|SA|F1|L1E|L2E) · /.test(l.comp),'short league name: '+l.comp);
+      if(/ U18$/.test(l.home)){u18++;assert.ok(ids.includes(l.homeId)&&ids.includes(l.awayId),l.home+' badge')}
+      else if(/^England · /.test(l.comp)){nation++;assert.deepEqual([l.homeId,l.awayId],[null,null])}
+      else{club++;assert.ok(ids.includes(l.homeId)&&ids.includes(l.awayId),l.home+' v '+l.away+' badges')}
+    }
+    assert.ok(club&&nation&&u18,'club '+club+' nation '+nation+' u18 '+u18);
+  },
+  'style, market value and peak ages, with the hidden potential kept hidden'(){
+    const{G,pot}=new Function(js+'\nreturn{G:GAME,pot:v=>{const o=ST.me.pa;ST.me.pa=v;return o}}')();G.start({name:'Secret',nat:'England',pos:'W',side:'L',arch:'random',tier:2,seed:'pot'});
+    assert.equal(G.view('career').style,null,'a random style is not known before the coaches report');toPro(G);
+    const c=G.view('career');assert.ok(c.style);assert.match(c.value,/^€\d+(\.\d)?[Mk]$/);
+    assert.deepEqual(c.peaks.map(x=>x.label),['Physical','Output','Technical','Football IQ']);
+    for(const p of c.peaks)assert.ok(p.from>=16&&p.from<=p.to&&p.to<=43,p.label+' '+p.from+'-'+p.to);
+    // change only the potential, in place: no screen may show a difference. Under 23 is when the engine's own value moves with it
+    const seen=pa=>{const old=pot(pa),v=['season','team','league','career','pending'].map(x=>G.view(x));pot(old);return v};
+    for(let i=0;i<7;i++){
+      const age=G.view('season').player.age;assert.deepEqual(seen(98),seen(70),'potential shows at '+age);
+      while(G.view('season').player.age===age){const p=G.view('pending');if(p)answer(G,p,stay);else G.act('ssn')}
+    }
   },
   'a bad save is refused and the career in progress is kept'(){
     const G=engine();G.start({name:'Keep Me',pos:'AM',seed:'k'});const good=G.save();
