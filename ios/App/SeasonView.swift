@@ -330,19 +330,3 @@ private struct LeagueTable: View {
         .accessibilityIdentifier("table-row")
     }
 }
-
-/// A match rating in a grey box, or a dash for a match he did not play in.
-private struct RatingPill: View {
-    let rating: Double?
-
-    var body: some View {
-        Text(rating?.rating ?? "–").font(.subheadline.bold()).monospacedDigit().lineLimit(1).fixedSize()
-            .padding(.horizontal, 8).padding(.vertical, 3)
-            .frame(minWidth: 40)
-            .background(Theme.fill, in: .rect(cornerRadius: 9))
-    }
-}
-
-private extension Double {
-    var rating: String { formatted(.number.precision(.fractionLength(1))) }
-}

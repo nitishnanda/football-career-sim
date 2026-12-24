@@ -1,8 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-// Stand-ins for the real screens, which are Tasks 4 to 8 in docs/plan/PLAN.md. Each one shows live data from its GAME view.
-
 /// The frame every tab shares: title, menu, and what to show before there is a career.
 struct Screen<Content: View>: View {
     @Environment(Engine.self) private var engine
@@ -100,86 +98,6 @@ struct Decision: View {
             Card { Text(option.title).bold(); Text(option.text).font(.subheadline).foregroundStyle(Theme.secondary) }
             ActionButton(option.title) { await pick(option.index ?? 0) }
         }
-    }
-}
-
-struct TeamView: View {
-    var body: some View {
-        Screen(title: "Team") {
-            Loaded(name: "team") { (team: TeamData) in
-                Card(title: team.club) {
-                    Row(label: "Manager", value: team.manager ?? "None", first: true)
-                    Row(label: "In your spot", value: team.rival.map { "\($0.name) · \($0.ovr)" } ?? "Nobody")
-                }
-                if !team.xi.isEmpty {
-                    Card(title: "Line-up") {
-                        ForEach(Array(team.xi.enumerated()), id: \.offset) { Row(label: "\($1.pos)  \($1.name)", value: "\($1.ovr)", strong: $1.me, first: $0 == 0) }
-                    }
-                }
-            }
-        }
-    }
-}
-
-struct LeagueView: View {
-    var body: some View {
-        Screen(title: "League") {
-            Loaded(name: "league", params: ["tab": "table"]) { (league: LeagueData) in
-                Card(title: "Table") {
-                    ForEach(league.table, id: \.pos) { Row(label: "\($0.pos)  \($0.club)", value: "\($0.p) · \($0.gd > 0 ? "+" : "")\($0.gd) · \($0.pts)", strong: $0.me, first: $0.pos == 1) }
-                }
-                Text("Played, goal difference, points. \(league.leagues.count) competitions in the game.").font(.footnote).foregroundStyle(Theme.secondary)
-            }
-        }
-    }
-}
-
-struct CareerView: View {
-    var body: some View {
-        Screen(title: "Career") {
-            Loaded(name: "career") { (career: CareerData) in
-                Card(title: "Overall \(career.ovr)") {
-                    Row(label: "Playing style", value: career.style ?? "Not known yet", first: true)
-                    Row(label: "Market value", value: career.value)
-                    Row(label: "Wage", value: career.contract.wage.map { "€\($0.formatted())k a week" } ?? "None")
-                    Row(label: "Runs until", value: career.contract.until.map(String.init) ?? "No contract")
-                }
-                Card(title: "Attributes") {
-                    ForEach(career.attributes, id: \.key) { Row(label: $0.label, value: "\($0.value)", first: $0.key == career.attributes.first?.key) }
-                }
-                Card(title: "When you peak") {
-                    ForEach(career.peaks, id: \.key) { Row(label: $0.label, value: "\($0.from)–\($0.to)", first: $0.key == career.peaks.first?.key) }
-                }
-            }
-        }
-    }
-}
-
-struct SearchView: View {
-    @State private var query = Launch.query
-
-    var body: some View {
-        Screen(title: "Search") {
-            Loaded(name: "search", params: ["q": query]) { (found: SearchData) in
-                if found.clubs.isEmpty && found.players.isEmpty {
-                    Text(query.isEmpty ? "Search for a player or a club." : "Nothing found.").foregroundStyle(Theme.secondary)
-                }
-                if !found.clubs.isEmpty {
-                    Card(title: "Clubs") { ForEach(found.clubs, id: \.id) { Row(label: $0.name, value: $0.league, first: $0.id == found.clubs.first?.id) } }
-                }
-                if !found.players.isEmpty {
-                    Card(title: "Players") {
-                        ForEach(Array(found.players.enumerated()), id: \.offset) { Row(label: "\($1.pos)  \($1.name)", value: "\($1.club) · \($1.ovr)", first: $0 == 0) }
-                    }
-                }
-            }
-        }
-        .searchable(text: $query, placement: field, prompt: "Players and clubs")
-    }
-
-    /// iOS 26 puts the field at the bottom, in place of the tab bar. iOS 27 puts it under the title and hides it until you pull down, so keep it open there.
-    private var field: SearchFieldPlacement {
-        if #available(iOS 27, *) { .navigationBarDrawer(displayMode: .always) } else { .automatic }
     }
 }
 
