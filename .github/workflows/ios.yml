@@ -57,6 +57,7 @@ jobs:
           best = max(x for x in found if x[0] <= ver(os.environ["SDK"]))
           print(best, file=sys.stderr); print(best[2])')
           echo "SIM=$ID" >> "$GITHUB_ENV"
+          nohup bash ios/ci-watchdog.sh > watchdog.txt 2>&1 &
           xcrun simctl boot "$ID"
           xcrun simctl bootstatus "$ID" -b
           xcrun simctl status_bar "$ID" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
@@ -112,7 +113,12 @@ jobs:
           grep SEASON bench.txt >> "$GITHUB_STEP_SUMMARY"
           grep -q 'SEASON 4' bench.txt
 
+      - name: How the Mac was doing
+        if: always()
+        timeout-minutes: 2
+        run: cat watchdog.txt
+
       - name: Show the end of the Xcode log
         if: failure()
         timeout-minutes: 2
-        run: tail -80 xcode.log; ps -Ao pid,etime,%cpu,%mem,comm -r | head -20
+        run: tail -80 xcode.log
