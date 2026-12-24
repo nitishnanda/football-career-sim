@@ -3,7 +3,6 @@ import SwiftUI
 @main
 struct FootballCareerApp: App {
     @State private var engine = Engine(store: Launch.demo ? SaveStore(folder: .temporaryDirectory.appending(path: "Demo")) : SaveStore())
-    @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
         WindowGroup {
@@ -14,15 +13,6 @@ struct FootballCareerApp: App {
                     if Launch.demo { await engine.playDemo(); print("DEMO READY"); fflush(stdout) }   // the CI script waits for this line
                     if Launch.bench { await engine.bench() }
                 }
-        }
-        .onChange(of: phase) { _, now in
-            guard now == .background else { return }
-            // actions save as they go, so this only waits for one that is still running or being written
-            let time = UIApplication.shared.beginBackgroundTask()
-            Task {
-                await engine.settle()
-                UIApplication.shared.endBackgroundTask(time)
-            }
         }
     }
 }

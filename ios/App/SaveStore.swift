@@ -4,6 +4,8 @@ import Foundation
 actor SaveStore {
     static let kept = 3
     private let folder: URL
+    /// How many saves have been written, for the tests.
+    private(set) var writes = 0
 
     /// Application Support by default. The demo and the tests pass a folder of their own, so they never touch the real career.
     init(folder: URL = .applicationSupportDirectory.appending(path: "Career")) { self.folder = folder }
@@ -17,6 +19,7 @@ actor SaveStore {
         try fm.createDirectory(at: folder, withIntermediateDirectories: true)
         let temp = folder.appending(path: "career.tmp")
         try Data(text.utf8).write(to: temp)
+        defer { writes += 1 }
         guard fm.fileExists(atPath: file(0).path) else { return try fm.moveItem(at: temp, to: file(0)) }
         for age in stride(from: Self.kept - 1, to: 0, by: -1) where fm.fileExists(atPath: file(age - 1).path) {
             try? fm.removeItem(at: file(age))

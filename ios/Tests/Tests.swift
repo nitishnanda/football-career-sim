@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import UIKit
 @testable import FootballCareer
 
 private func folder() -> URL { .temporaryDirectory.appending(path: UUID().uuidString) }
@@ -21,6 +22,75 @@ struct SaveStoreTests {
         #expect(await store.all() == ["save 2", "save 1"])
         try await store.write("save 4")
         #expect(await store.all().first == "save 4")
+    }
+}
+
+/// When the career is saved. In the last three the usual waiting time is far too long to matter, so only the rule being tested can save.
+@MainActor struct SaveTimingTests {
+    private func opened(_ store: SaveStore, patient: Bool = false) async -> Engine {
+        let engine = patient ? Engine(store: store, pause: .seconds(600), longest: .seconds(600)) : Engine(store: store)
+        await engine.boot()
+        return engine
+    }
+
+    private func saves(_ store: SaveStore, reach count: Int, within seconds: Double) async throws -> Bool {
+        let end = ContinuousClock.now + .seconds(seconds)
+        while await store.writes < count {
+            guard ContinuousClock.now < end else { return false }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        return true
+    }
+
+    private func age(_ store: SaveStore) async -> Int? { await opened(store).season?.player.age }
+
+    @Test func quickTapsShareOneSaveAfterAPause() async throws {
+        let store = SaveStore(folder: folder()), engine = await opened(store)
+        await engine.start(Engine.demoPlayer)
+        for _ in 0..<3 { await engine.act("yr") }
+        #expect(await store.writes == 0, "a save got in the way of the next tap")
+        let last = ContinuousClock.now
+        #expect(try await saves(store, reach: 1, within: 20))
+        #expect(ContinuousClock.now - last > .seconds(1.3))
+        try await Task.sleep(for: .seconds(2))
+        #expect(await store.writes == 1)
+        #expect(await age(store) == 10)
+    }
+
+    @Test func nonStopPlayingStillSavesAfterTenSeconds() async throws {
+        let store = SaveStore(folder: folder()), engine = await opened(store)
+        let begin = ContinuousClock.now
+        await engine.start(Engine.demoPlayer)
+        while await store.writes == 0, ContinuousClock.now - begin < .seconds(25) {
+            await engine.act("cont")   // never a pause of a second and a half
+            try await Task.sleep(for: .milliseconds(200))
+        }
+        #expect(await store.writes == 1)
+        #expect(ContinuousClock.now - begin > .seconds(9.5))
+    }
+
+    @Test func theEndOfASeasonIsSavedStraightAway() async throws {
+        let store = SaveStore(folder: folder()), engine = await opened(store, patient: true)
+        await engine.playDemo()
+        await engine.settle()
+        let before = await store.writes
+        await engine.act("next")
+        try await Task.sleep(for: .seconds(1))
+        #expect(await store.writes == before, "an ordinary match should wait")
+        await engine.playSeason()
+        #expect(engine.season?.pending == "offers")
+        #expect(try await saves(store, reach: before + 1, within: 20))
+        #expect(await opened(store).season?.pending == "offers")
+    }
+
+    @Test func goingToTheBackgroundSavesStraightAway() async throws {
+        let store = SaveStore(folder: folder()), engine = await opened(store, patient: true)
+        await engine.start(Engine.demoPlayer)
+        await engine.act("yr")
+        #expect(await store.writes == 0)
+        NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+        #expect(try await saves(store, reach: 1, within: 20))
+        #expect(await age(store) == 8)
     }
 }
 

@@ -36,11 +36,20 @@ final class Engine: NSObject {
     @ObservationIgnored private let store: SaveStore
     @ObservationIgnored private var pageLoad: CheckedContinuation<Void, any Error>?
     @ObservationIgnored private var booting = false
-    @ObservationIgnored private var unsaved = false
+
+    // Saving takes about a second, and a tap has to wait for it. So it happens once the player pauses, or after a while of non-stop playing
+    @ObservationIgnored private let pause: Duration
+    @ObservationIgnored private let longest: Duration
+    @ObservationIgnored private var changes = 0             // how many there have been
+    @ObservationIgnored private var saved = 0               // how many of them are on disk
+    @ObservationIgnored private var firstUnsaved: ContinuousClock.Instant?
+    @ObservationIgnored private var waiting: Task<Void, Never>?
     @ObservationIgnored private var saving: Task<Void, Never>?
 
-    init(store: SaveStore = SaveStore()) {
+    init(store: SaveStore = SaveStore(), pause: Duration = .seconds(1.5), longest: Duration = .seconds(10)) {
         self.store = store
+        self.pause = pause
+        self.longest = longest
         let setup = WKWebViewConfiguration()
         setup.websiteDataStore = .nonPersistent()   // saves are files written by SaveStore
         webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 1, height: 1), configuration: setup)
@@ -50,6 +59,7 @@ final class Engine: NSObject {
         #if DEBUG
         webView.isInspectable = true
         #endif
+        NotificationCenter.default.addObserver(self, selector: #selector(wentToBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
     }
 
     // MARK: - Talking to GAME
@@ -93,6 +103,10 @@ final class Engine: NSObject {
         booting = true
         defer { booting = false }
         status = .loading
+        waiting?.cancel()   // whatever was not saved is gone with the old page
+        waiting = nil
+        firstUnsaved = nil
+        saved = changes
         var problem = ""
         for _ in 0..<3 {
             do {
@@ -153,6 +167,7 @@ final class Engine: NSObject {
     /// It saves once, at the end: a save takes about as long as the whole season does to play.
     func playSeason() async {
         await work {
+            let before = self.season?.pending
             let blocks = 5.0   // four reviews, then the run-in
             self.progress = 0
             for done in 1...10 {
@@ -162,7 +177,7 @@ final class Engine: NSObject {
                 try await self.refresh()
                 if !review { break }
             }
-            self.saveSoon()
+            self.keep(before)
         }
     }
 
@@ -194,32 +209,70 @@ final class Engine: NSObject {
     }
 
     private func changed() async throws {
+        let before = season?.pending
         try await refresh()
-        saveSoon()
+        keep(before)
     }
 
     // MARK: - Saving
 
-    /// Saves in the background. Changes that arrive during a save are covered by one more save after it.
+    /// Saves soon, or straight away when a season has just ended (the offers have just arrived).
+    private func keep(_ before: String?) {
+        saveSoon()
+        if season?.pending == "offers", before != "offers" { Task { await saveNow() } }
+    }
+
     private func saveSoon() {
-        unsaved = true
-        guard saving == nil else { return }
-        saving = Task {
-            while unsaved {
-                unsaved = false
-                do {
-                    if let text: String = try await call("save") { try await store.write(text) }
-                } catch {
-                    if (error as? WKError)?.code != .webContentProcessTerminated { message = "Your career could not be saved. (\(error.localizedDescription))" }
-                }
-            }
-            saving = nil
+        changes += 1
+        let now = ContinuousClock.now, first = firstUnsaved ?? now
+        firstUnsaved = first
+        waiting?.cancel()
+        waiting = Task {
+            try? await Task.sleep(until: min(now + pause, first + longest), clock: .continuous)
+            guard !Task.isCancelled else { return }
+            waiting = nil
+            await saveNow()
         }
     }
 
-    /// Waits until everything that has happened is on disk.
+    /// Returns once everything up to this moment is on disk. Later changes wait for their own turn.
+    private func saveNow() async {
+        waiting?.cancel()
+        waiting = nil
+        let target = changes
+        while saved < target {
+            if let saving { await saving.value; continue }
+            saving = Task {
+                await write()
+                saving = nil
+            }
+        }
+    }
+
+    private func write() async {
+        let covers = changes
+        firstUnsaved = nil
+        do {
+            if let text: String = try await call("save") { try await store.write(text) }
+        } catch {
+            if (error as? WKError)?.code != .webContentProcessTerminated { message = "Your career could not be saved. (\(error.localizedDescription))" }
+        }
+        saved = max(saved, covers)   // after a failure too: the player has been told, and the next change tries again
+    }
+
+    /// Lets a running action finish, then saves everything.
     func settle() async {
-        while busy || saving != nil { try? await Task.sleep(for: .milliseconds(20)) }
+        while busy { try? await Task.sleep(for: .milliseconds(20)) }
+        await saveNow()
+    }
+
+    /// iOS may end the app at any time after this, so nothing can be left waiting.
+    @objc private func wentToBackground() {
+        let time = UIApplication.shared.beginBackgroundTask()
+        Task {
+            await settle()
+            UIApplication.shared.endBackgroundTask(time)
+        }
     }
 }
 
