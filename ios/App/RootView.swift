@@ -37,7 +37,7 @@ struct NextMatchBar: View {
             HStack(spacing: 10) {
                 if let next, next.oppId != nil { ClubBadge(name: next.opp, clubId: next.oppId, size: 34) }
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(title).font(.subheadline.weight(.semibold))
+                    Text(title).font(.subheadline.weight(.semibold)).minimumScaleFactor(0.75)   // so "away" is not cut off in the small bar
                     Text(detail).font(.footnote).foregroundStyle(.white.opacity(0.88))
                 }
                 .lineLimit(1)
