@@ -1,0 +1,81 @@
+# Builds the iPhone app, runs its tests in the simulator, times a season and takes a picture of every tab.
+# Only the pictures are uploaded, never the app.
+name: iPhone app
+
+on:
+  push:
+    branches: [main]
+    paths: &app ['ios/**', 'src/**', 'data/**', 'scripts/build_engine.py', '.github/workflows/ios.yml']
+  pull_request:
+    paths: *app
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Make the engine page and the Xcode project
+        run: |
+          xcodebuild -version
+          python3 scripts/build_engine.py
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install --quiet xcodegen
+          cd ios && xcodegen generate
+
+      - name: Start a simulator
+        run: |
+          # the plain Pro iPhone on the newest iOS that this Xcode can build for
+          SDK=$(xcrun --sdk iphonesimulator --show-sdk-version)
+          ID=$(xcrun simctl list devices available --json | SDK=$SDK python3 -c '
+          import json, os, re, sys
+          ver = lambda s: tuple(int(x) for x in re.findall(r"\d+", s))
+          found = [(ver(rt.split("iOS-")[1]), ver(d["name"]), d["udid"], d["name"]) for rt, ds in json.load(sys.stdin)["devices"].items() if "iOS-" in rt for d in ds if re.fullmatch(r"iPhone \d+ Pro", d["name"])]
+          best = max(x for x in found if x[0] <= ver(os.environ["SDK"]))
+          print(best, file=sys.stderr); print(best[2])')
+          echo "SIM=$ID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$ID"
+          xcrun simctl bootstatus "$ID" -b
+          xcrun simctl status_bar "$ID" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
+
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project ios/FootballCareer.xcodeproj -scheme FootballCareer -destination "id=$SIM" -derivedDataPath build CODE_SIGNING_ALLOWED=NO | xcbeautify --quieter --renderer github-actions
+
+      - name: Test (saves, crash recovery, ten matches, every tab)
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building -project ios/FootballCareer.xcodeproj -scheme FootballCareer -destination "id=$SIM" -derivedDataPath build -parallel-testing-enabled NO | xcbeautify --renderer github-actions
+
+      - name: Time a season
+        run: |
+          xcrun simctl install "$SIM" build/Build/Products/Debug-iphonesimulator/FootballCareer.app
+          xcrun simctl launch --console-pty --terminate-running-process "$SIM" com.footballcareersim.app -demo -bench | tee bench.txt
+          grep SEASON bench.txt >> "$GITHUB_STEP_SUMMARY"
+          ! grep -q failed bench.txt
+
+      - name: Take a picture of every tab
+        run: |
+          mkdir shots
+          for tab in season team league career search; do
+            xcrun simctl launch --console-pty --terminate-running-process "$SIM" com.footballcareersim.app -demo -tab $tab -query Arsenal > demo.txt 2>&1 &
+            for i in $(seq 90); do grep -q 'DEMO READY' demo.txt && break; sleep 1; done
+            grep -q 'DEMO READY' demo.txt
+            sleep 4
+            xcrun simctl io "$SIM" screenshot shots/$tab.png
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: shots/*.png
+          if-no-files-found: error
