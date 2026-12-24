@@ -43,7 +43,7 @@ function deleteSlot(id){
 }
 function importSave(text){
   try{
-    const s=migrate(JSON.parse(text));if(!s||!s.me||!s.W)throw 0;
+    const s=migrate(JSON.parse(text.startsWith('Z1:')?unpackSave(text):text));if(!s||!s.me||!s.W)throw 0;   // Z1: is the iPhone app's export
     ST=s;SLOT=null;upgradeSave();save();UIM=null;TAB='home';return true;
   }catch(e){alert('That file is not a valid career save for this version of the game.');return false}
 }
@@ -52,7 +52,7 @@ function savedPill(){return SAVEOK?`<span class="m">${SAVET?'Saved '+agoT(SAVET)
 function vSaves(){
   const ix=sIdx();
   return`<h3>Saved careers</h3>${ix.length?ix.map(x=>`<div class="res ${x.id===SLOT?'cur':''}"><div class="g1"><div class="t">${esc(x.name)}</div>${kk(esc(x.club)+' · age '+x.age+' · '+label(x.season)+' · OVR '+x.ovr+' · '+agoT(x.t))}</div>${x.id===SLOT?'<span class="pill hot">Current</span>':`<button class="btn sm" data-a="sload" data-v="${x.id}">Load</button>`}<button class="btn alt sm" data-a="sdel" data-v="${x.id}">Delete</button></div>`).join(''):'<div class="m sm">Nothing saved yet. Your career saves by itself after every action.</div>'}
-  <div class="row wr mt">${ST?'<button class="btn alt sm" data-a="export">Download this career</button>':''}<label class="btn alt sm" style="cursor:pointer">Import a career file<input id="imp" type="file" accept=".json,application/json" style="display:none"></label></div>
+  <div class="row wr mt">${ST?'<button class="btn alt sm" data-a="export">Download this career</button>':''}<label class="btn alt sm" style="cursor:pointer">Import a career file<input id="imp" type="file" accept=".json,.txt,application/json,text/plain" style="display:none"></label></div>
   ${SAVEOK?'':`<div class="warn">${esc(SAVEMSG)}</div>`}`;
 }
 function vSaveBanner(){return SAVEOK?'':`<div class="banner glass pad"><b>Not saving.</b> <span class="m">${esc(SAVEMSG)}</span> <button class="btn sm" data-a="export">Download save</button></div>`}
