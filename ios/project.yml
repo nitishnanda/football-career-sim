@@ -1,0 +1,54 @@
+# XcodeGen makes FootballCareer.xcodeproj from this file. Never commit the .xcodeproj.
+#   python3 scripts/build_engine.py && cd ios && xcodegen generate
+name: FootballCareer
+options:
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+targets:
+  FootballCareer:
+    type: application
+    platform: iOS
+    sources: [App]        # engine.html is picked up as a resource; scripts/build_engine.py has to run first
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.footballcareersim.app
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Career
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UIUserInterfaceStyle: Dark
+  Tests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies: [{target: FootballCareer}]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.footballcareersim.tests
+        GENERATE_INFOPLIST_FILE: YES
+  UITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies: [{target: FootballCareer}]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.footballcareersim.uitests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  FootballCareer:
+    build:
+      targets:
+        FootballCareer: all
+        Tests: [test]
+        UITests: [test]
+    test:
+      targets: [Tests, UITests]

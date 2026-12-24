@@ -54,8 +54,9 @@ function sellP(o){
   return clamp(.5+prem*1.5-key+rep+exp+big,.02,.97);
 }
 const sellStatus=p=>p>=.62?'ok':p>=.3?'ask':'block';
-function sellWhy(o){
-  const me=ST.me,cur=club(me.parent>=0?me.parent:me.cl),v=Math.max(.2,mval()),L=byPos(cur)[me.pos]||[],rank=L.filter(p=>p.ovr>me.ovr).length+1,k=NSL[me.pos];
+// val (optional): the market value to judge the fee against. The iPhone app passes the one it shows, which leaves out hidden potential
+function sellWhy(o,val){
+  const me=ST.me,cur=club(me.parent>=0?me.parent:me.cl),v=Math.max(.2,val==null?mval():val),L=byPos(cur)[me.pos]||[],rank=L.filter(p=>p.ovr>me.ovr).length+1,k=NSL[me.pos];
   const prem=Math.round(((o.fee||0)/v-1)*100),bits=[];
   bits.push(prem>=15?'the fee is a healthy profit':prem>=0?'the fee is around your market value':'the fee is below your value');
   bits.push(rank<=k?'you are a key player for them':rank<=k+1?'you are a rotation option':'you are not in their plans');

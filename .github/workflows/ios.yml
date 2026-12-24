@@ -1,0 +1,141 @@
+# Builds the iPhone app, runs its tests in the simulator, times a season and takes a picture of every tab.
+# Only the pictures are uploaded, never the app.
+name: iPhone app
+
+on:
+  push:
+    branches: [main]
+    paths: &app ['ios/**', 'src/**', 'data/**', 'scripts/build_engine.py', '.github/workflows/ios.yml']
+  pull_request:
+    paths: *app
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [xcode-27, macos-26]   # the newest iOS, and iOS 26, the oldest the app supports
+        part: [tests, pictures]     # on separate Macs, so each run is shorter
+    name: ${{ matrix.mac }} ${{ matrix.part }}
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      # a booted iOS 27.0 simulator overloads the xcode-27 Macs until they freeze, and 27.2 does not:
+      # https://github.com/actions/runner-images/issues/15553 and https://github.com/actions/runner-images/issues/15374
+      - name: Use Xcode 27.2
+        if: matrix.mac == 'xcode-27'
+        run: |
+          APP=$(ls -d /Applications/Xcode_27.2*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$APP" ]; then echo "::error::Xcode 27.2 is not on this Mac. It has: $(ls -d /Applications/Xcode*.app | xargs)"; exit 1; fi
+          echo "DEVELOPER_DIR=$APP/Contents/Developer" >> "$GITHUB_ENV"
+          echo "NEED_IOS=27.2" >> "$GITHUB_ENV"
+          echo "using $APP"
+
+      - name: Make the engine page and the Xcode project
+        run: |
+          xcodebuild -version
+          python3 scripts/build_engine.py
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install --quiet xcodegen
+          cd ios && xcodegen generate
+
+      # before the simulator starts, because the two together can run a small Mac out of memory
+      - name: Build
+        timeout-minutes: 15
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project ios/FootballCareer.xcodeproj -scheme FootballCareer -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO | tee xcode.log | xcbeautify --quieter --renderer github-actions
+
+      - name: Start a simulator
+        timeout-minutes: 20
+        run: |
+          sudo mdutil -a -i off >/dev/null || true   # file indexing competes with the simulator
+          # the newest iOS that this Xcode can build for (NEED_IOS when it is set), on the lightest iPhone it has (17e and later)
+          SDK=$(xcrun --sdk iphonesimulator --show-sdk-version)
+          ID=$(xcrun simctl list devices available --json | SDK=$SDK python3 -c '
+          import json, os, re, sys
+          ver = lambda s: tuple(int(x) for x in re.findall(r"\d+", s))
+          found = [(ver(rt.split("iOS-")[1]), d["name"].endswith("e"), ver(d["name"]), d["udid"], d["name"]) for rt, ds in json.load(sys.stdin)["devices"].items() if "iOS-" in rt for d in ds if re.match(r"iPhone \d", d["name"])]
+          need = os.environ.get("NEED_IOS")
+          fits = [x for x in found if (x[0][:2] == ver(need) if need else x[0][:2] <= ver(os.environ["SDK"])[:2])]
+          if not fits: sys.exit("::error::There is no iOS %s simulator on this Mac. It has: %s" % (need or os.environ["SDK"], sorted({".".join(map(str, x[0])) for x in found})))
+          best = max(fits)
+          print(best, file=sys.stderr); print(best[3])')
+          echo "SIM=$ID" >> "$GITHUB_ENV"
+          nohup bash ios/ci-watchdog.sh > watchdog.txt 2>&1 &
+          xcrun simctl boot "$ID"
+          xcrun simctl bootstatus "$ID" -b
+          xcrun simctl status_bar "$ID" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
+          # a new simulator is busy after it boots, over 10 minutes on iOS 27.2: wait up to 15 minutes, but leave before this step runs out of time
+          for i in $(seq 90); do
+            [ $((i % 3)) = 1 ] && { uptime; memory_pressure -Q | tail -1; }
+            [ "$(sysctl -n vm.loadavg | awk '{print ($2 < 4)}')" = 1 ] && break
+            [ $SECONDS -gt 1140 ] && break
+            sleep 10
+          done
+          echo "ready after $SECONDS seconds, load $(sysctl -n vm.loadavg)"
+
+      - name: Test (saves, crash recovery, ten matches, every tab)
+        if: matrix.part == 'tests'
+        timeout-minutes: 15
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building -project ios/FootballCareer.xcodeproj -scheme FootballCareer -destination "id=$SIM" -derivedDataPath build -parallel-testing-enabled NO | tee xcode.log | xcbeautify --renderer github-actions
+
+      - name: Take a picture of every tab
+        if: matrix.part == 'pictures'
+        timeout-minutes: 10
+        run: |
+          xcrun simctl install "$SIM" build/Build/Products/Debug-iphonesimulator/FootballCareer.app
+          mkdir shots
+          for tab in season team league career search; do
+            xcrun simctl launch --console-pty --terminate-running-process "$SIM" com.footballcareersim.app -demo -tab $tab -query Arsenal > demo.txt 2>&1 &
+            for i in $(seq 90); do grep -q 'DEMO READY' demo.txt && break; sleep 1; done
+            grep -q 'DEMO READY' demo.txt
+            sleep 4
+            xcrun simctl io "$SIM" screenshot shots/$tab.png
+          done
+
+      - name: Print the pictures into the log, for places that cannot download the upload
+        if: matrix.part == 'pictures'
+        run: |
+          for f in shots/*.png; do
+            echo "::group::$f"; echo "PICTURE $f"; base64 -i "$f" | tr -d '\n' | fold -w 4000; echo; echo "END PICTURE"; echo "::endgroup::"
+          done
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.part == 'pictures'
+        with:
+          name: screenshots-${{ matrix.mac }}
+          path: shots/*.png
+          if-no-files-found: error
+
+      - name: Time a season
+        if: matrix.part == 'pictures'
+        timeout-minutes: 5
+        run: |
+          xcrun simctl launch --console-pty --terminate-running-process "$SIM" com.footballcareersim.app -demo -bench > bench.txt 2>&1 &
+          for i in $(seq 180); do grep -qE 'SEASON (4|failed)' bench.txt && break; sleep 1; done
+          xcrun simctl terminate "$SIM" com.footballcareersim.app || true
+          cat bench.txt
+          grep SEASON bench.txt >> "$GITHUB_STEP_SUMMARY"
+          grep -q 'SEASON 4' bench.txt
+
+      - name: How the Mac was doing
+        if: always()
+        timeout-minutes: 2
+        run: cat watchdog.txt
+
+      - name: Show the end of the Xcode log
+        if: failure()
+        timeout-minutes: 2
+        run: tail -80 xcode.log

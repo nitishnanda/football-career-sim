@@ -7,3 +7,4 @@ data/fd/
 *.log
 __pycache__/
 ios/App/engine.html
+ios/*.xcodeproj/
