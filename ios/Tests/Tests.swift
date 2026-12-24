@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 import UIKit
 @testable import FootballCareer
@@ -44,6 +45,53 @@ struct SaveStoreTests {
             let table = (1...20).map { SeasonData.Place(pos: $0, club: "Club \($0)", gd: 0, pts: 0, me: $0 == mine) }
             #expect(SeasonData.near(table).map(\.pos) == Array(first..<first + 5), "place \(mine)")
         }
+    }
+}
+
+/// What VoiceOver stops at on the Season screen, in its order. The UI tests cannot tell: they also see the parts inside an item.
+@MainActor struct VoiceOverTests {
+    private func items(_ object: NSObject) -> [String] {
+        if object.isAccessibilityElement { return [object.accessibilityLabel ?? ""] }
+        if object.accessibilityElementsHidden || (object as? UIView)?.isHidden == true { return [] }
+        if let inside = object.accessibilityElements { return inside.compactMap { $0 as? NSObject }.flatMap(items) }
+        let count = object.accessibilityElementCount()
+        if count != NSNotFound, count > 0 { return (0..<count).compactMap { object.accessibilityElement(at: $0) as? NSObject }.flatMap(items) }
+        return (object as? UIView)?.subviews.flatMap(items) ?? []
+    }
+
+    /// SwiftUI only describes its views once something like VoiceOver is on.
+    private func turnAccessibilityOn() throws {
+        let path = "/usr/lib/libAccessibility.dylib", root = ProcessInfo.processInfo.environment["IPHONE_SIMULATOR_ROOT"] ?? ""
+        let library = try #require(dlopen(root + path, RTLD_NOW) ?? dlopen(path, RTLD_NOW))
+        let set = try #require(dlsym(library, "_AXSSetAutomationEnabled"))
+        unsafeBitCast(set, to: (@convention(c) (Int32) -> Void).self)(1)
+    }
+
+    @Test(arguments: [false, true]) func readsEachRowAsOneItem(largestText: Bool) async throws {
+        try turnAccessibilityOn()
+        let engine = Engine(store: SaveStore(folder: folder()))
+        await engine.boot()
+        await engine.playDemo()
+        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene), window = UIWindow(windowScene: scene)
+        window.traitOverrides.preferredContentSizeCategory = largestText ? .accessibilityExtraExtraExtraLarge : .large
+        window.rootViewController = UIHostingController(rootView: SeasonView().environment(engine))
+        window.isHidden = false
+        defer { window.isHidden = true }
+        var read: [String] = []
+        for _ in 0..<100 where !read.contains("Recent matches") {
+            try await Task.sleep(for: .milliseconds(100))
+            read = items(window)
+        }
+        let stats = largestText ? ["Apps, \\d+", "Goals, \\d+", "Assists, \\d+", "Rating, .+"] : ["Apps \\d+, goals \\d+, assists \\d+, average rating [\\d.]+"]
+        let match = "(Won|Drew|Lost) \\d+ to \\d+ against .+\\. (Your rating [\\d.]+|No rating)"
+        let place = "Number \\d+, .+, \\d+ points, goal difference [+-]?\\d+(\\. Your club)?"
+        let expected = ["20\\d\\d/\\d\\d · Matchday \\d+ of 38", "Last match, .+", "You .+", "Your season"] + stats + ["Squad role, .+", "Fitness, .+", "Training focus", "Recent matches"]
+            + Array(repeating: match, count: 4) + ["Premier League"] + Array(repeating: place, count: 5)
+        let start = try #require(read.firstIndex { $0.contains("Matchday") && $0.hasPrefix("20") }, "\(read)")
+        let found = Array(read[start...].prefix(expected.count))
+        try #require(found.count == expected.count, "\(read)")
+        for (item, pattern) in zip(found, expected) { #expect(item.range(of: "^(\(pattern))$", options: .regularExpression) != nil, "\(item) is not \(pattern)") }
+        for item in read[(start + expected.count)...] { Issue.record("one item too many: \(item)") }
     }
 }
 

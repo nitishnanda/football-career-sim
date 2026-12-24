@@ -16,7 +16,7 @@ struct Screen<Content: View>: View {
             ScrollView {
                 if let subtitle {
                     Text(subtitle).font(.subheadline).foregroundStyle(Theme.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.padding).padding(.bottom, 10)
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.padding).padding(.top, -6).padding(.bottom, 10)
                 }
                 VStack(alignment: .leading, spacing: 28) {
                     switch engine.status {
@@ -204,6 +204,7 @@ struct CareerMenu: View {
         } label: {
             if let name = engine.season?.player.name {
                 Text(String(name.split(separator: " ").prefix(2).compactMap(\.first)).uppercased()).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                    .fixedSize().frame(width: 12)   // the system adds 16 on both sides, so this makes its glass a 44 point circle
             } else { Image(systemName: "ellipsis") }
         }
         .accessibilityLabel("Your player and settings")

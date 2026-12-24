@@ -50,6 +50,7 @@ extension Engine {
             }
         } catch { message = error.localizedDescription }
         await act("cont")
+        await act("focus", "fin")
     }
 
     /// Takes the plainest choice for whatever is waiting: the first academy, no change in training, stay at the club.

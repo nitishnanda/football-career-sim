@@ -44,9 +44,10 @@ final class UITests: XCTestCase {
     @MainActor func testTheSeasonScreen() throws { try seasonScreen("season", size: "UICTContentSizeCategoryL") }
     @MainActor func testTheSeasonScreenAtTheLargestTextSize() throws { try seasonScreen("season-largest", size: "UICTContentSizeCategoryAccessibilityXXXL") }
 
-    /// VoiceOver gets one item per row. With SHOTS set to a folder, it also leaves pictures there, what VoiceOver reads, and what Apple's accessibility check says.
+    /// Every match and place has its own full text for VoiceOver. With SHOTS set to a folder, it also leaves pictures there, what VoiceOver reads, and what Apple's accessibility check says.
     @MainActor private func seasonScreen(_ name: String, size: String) throws {
         let app = demo("-UIPreferredContentSizeCategoryName", size)
+        continueAfterFailure = true   // the pictures help to see what is wrong
         let shots = ProcessInfo.processInfo.environment["SHOTS"].map { URL(filePath: $0) }
         func shoot(_ part: String) throws { if let shots { try XCUIScreen.main.screenshot().pngRepresentation.write(to: shots.appending(path: "\(name)-\(part).png")) } }
         func rows(_ id: String) -> [XCUIElement] { app.descendants(matching: .any).matching(identifier: id).allElementsBoundByIndex }
@@ -58,7 +59,6 @@ final class UITests: XCTestCase {
             XCTAssertEqual(found.count, count, id)
             for row in found {
                 XCTAssertNotNil(row.label.range(of: pattern, options: .regularExpression), row.label)
-                XCTAssertEqual(row.descendants(matching: .any).count, 0, "\(row.label) is more than one item")
             }
         }
         XCTAssertTrue(app.descendants(matching: .any)["focus"].firstMatch.exists)
@@ -73,6 +73,12 @@ final class UITests: XCTestCase {
         }
         scroll(246)   // the mockup is scrolled 236 points; a drag takes about 10 to start
         try shoot("scrolled")
+        let focus = app.descendants(matching: .any)["focus"].firstMatch
+        XCTAssertEqual(focus.value as? String, "Finishing")
+        focus.tap()
+        app.buttons["Passing"].firstMatch.tap()
+        app.buttons["Vision"].firstMatch.tap()
+        wait(for: [expectation(for: NSPredicate(format: "value == 'Vision'"), evaluatedWith: focus)], timeout: 10)
         guard shots != nil else { return }
         // the rest of the screen, to see that nothing is cut off
         let last = rows("table-row").last!

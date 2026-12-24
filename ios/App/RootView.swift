@@ -56,7 +56,7 @@ struct NextMatchBar: View {
                             .frame(width: 36, height: 36).background(canPlay ? Theme.accent : Theme.fill, in: .circle)
                     }
                 }
-                if placement != .inline { button("Skip ahead", "forward.fill", "blk") { $0.font(.title3).foregroundStyle(canPlay ? .white : Theme.secondary) } }
+                if placement != .inline { button("Skip ahead", "forward.fill", "blk") { $0.font(.callout).foregroundStyle(canPlay ? .white : Theme.secondary) } }
             }
         }
         .padding(.leading, 10)
