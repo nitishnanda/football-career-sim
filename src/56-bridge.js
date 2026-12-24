@@ -87,14 +87,44 @@ const GAME=(()=>{
   }
 
   /* ---------- season ---------- */
+  // "Premier League", "England qualifier", "FA Cup · Round of 32": the competition in as few words as it needs
+  const league1=c=>comp(c).replace(/ · Matchday \d+$/,''),natl=c=>{const[n,k]=c.split(' · ');return n===ST.me.nat&&k?n+' '+(k==='Nations League'?k:k.toLowerCase()):null};
+  const short=c=>natl(c)||comp(c).split(' · ')[0];
+  const HOW={start:'started',sub:'sub',dnp:'not used',out:'missed'};
+  // "Saka", "van Dijk", "Mac Allister", "João Pedro": the name a scoreboard would show
+  function surname(n){
+    const w=n.split(' ');let i=w.length-1;
+    if(i>0&&/^([A-Z]\.|Jr\.?|J[uú]nior|Filho|Neto|Pedro|Paulo|Miguel|Henrique)$/.test(w[i]))i--;
+    while(i>1&&/^(van|von|der|den|de|del|della|di|da|do|dos|la|le|el|al|ten|ter|st\.?|mac|ben|bin)$/i.test(w[i-1]))i--;
+    if(i===1&&/^(van|von|de|di|da|la|le|el|al|mac)$/i.test(w[0]))i=0;
+    return w.slice(i).join(' ');
+  }
+  // one line per scorer, in the order they first scored: "Saka 8', 73'"
+  function scorers(l){
+    const by=new Map();for(const e of l.evs||[]){const k=e.s+'|'+e.n,m=(e.mt||e.m)+"'",x=by.get(k);if(x)x.text+=', '+m;else by.set(k,{home:!e.s,text:surname(e.n)+' '+m})}
+    return[...by.values()];
+  }
+  function mySay(l){
+    if(!l.st)return l.mp==='out'?'You missed it'+(l.why?': '+l.why.toLowerCase():''):l.mp==='dnp'?'You stayed on the bench':'You did not play';
+    const m=((l.lu||[])[l.sd]||[]).find(x=>x.me),full=m?m.off==null:l.min>=90;
+    return l.mp==='sub'?'You came on for '+plural(l.min,'minute'):full?'You played the whole match':'You played '+plural(l.min,'minute');
+  }
+  function when(){
+    const me=ST.me,c=mine();if(ST.phase==='youth')return'Age '+me.age;if(ST.phase!=='play'||!c)return'Retired at '+me.age;
+    const n=played(c.t);return label(ST.season)+' · '+(me.role==='youth'?'U18 League':n?'Matchday '+n+' of '+LGN[c.lg].md:'Pre-season');
+  }
+  // what he can train, by group. A goalkeeper has one group with no name
+  const focuses=()=>{const sub=groups().filter(([,l])=>l.length),one=k=>({key:k,label:fLabel(k)});return sub.length?sub.map(([g,l])=>({name:KL[g],options:l.map(one)})):[{name:null,options:focusKeys().map(one)}]};
   function season(){
     const me=ST.me,l=ST.last,c=mine(),id=n=>nation(l)?null:badge(n);
-    return{phase:ST.phase,pending:pend(),
+    return{phase:ST.phase,pending:pend(),when:when(),league:c?LGN[c.lg].n:null,
       player:{name:me.name,club:clubName(),clubId:logo(clubName()),pos:plab(me),age:me.age,ovr:me.ovr,role:ROLEN[me.role]},
-      last:l?{home:l.h,homeId:id(l.h),away:l.a,awayId:id(l.a),comp:comp(l.c),hg:l.hg,ag:l.ag,rating:l.st?l.st.rating:null,goals:l.st?l.st.g:0,assists:l.st?l.st.a:0,minutes:l.min}:null,
+      last:l?{home:l.h,homeId:id(l.h),away:l.a,awayId:id(l.a),comp:comp(l.c),hg:l.hg,ag:l.ag,rating:l.st?l.st.rating:null,goals:l.st?l.st.g:0,assists:l.st?l.st.a:0,minutes:l.min,
+        title:natl(l.c)||league1(l.c),status:l.pen?l.wn+' won on penalties':l.et?'After extra time':'Full time',scorers:scorers(l),you:mySay(l)}:null,
+      fitness:me.inj>0?'Injured, '+plural(me.inj,'matchday')+' out':me.sus>0?'Suspended':cond()+'%',
       stats:{apps:my('ap'),goals:my('g'),assists:my('a'),avg:avg(my('rs'),my('rn'))},
-      focus:me.focus?{key:me.focus,label:fLabel(me.focus)}:null,
-      recent:(ST.mineLog||[]).slice(-5).reverse().map(logRow),
+      focus:me.focus?{key:me.focus,label:fLabel(me.focus)}:null,focuses:focuses(),
+      recent:(ST.mineLog||[]).slice(-5).reverse().map(l=>Object.assign(logRow(l),{note:short(l.c)+(HOW[l.m]?' · '+HOW[l.m]:'')})),
       table:c?table(c.lg).map((x,i)=>({pos:i+1,club:x.name,clubId:logo(x.name),p:played(x.t),gd:x.t.gf-x.t.ga,pts:x.t.p,me:x.id===me.cl})):[],
       next:upcoming(1)[0]||null};
   }
