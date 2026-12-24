@@ -1,0 +1,99 @@
+From 84e3312d7c26382a7eaa8729fa8d78a33ff8b9cb Mon Sep 17 00:00:00 2001
+From: plan <plan@local>
+Date: Wed, 23 Dec 2026 21:06:47 +0100
+Subject: [PATCH 06/11] fix: Ballon d'Or race starts from reputation and uses
+ one odds formula
+
+---
+ src/40-career.js    | 17 +++++++++++++----
+ src/46-selection.js |  3 ++-
+ src/50-ui.js        |  4 ++--
+ src/53-ui-views.js  |  2 +-
+ src/54-season.js    |  4 ++--
+ 5 files changed, 20 insertions(+), 10 deletions(-)
+
+diff --git a/src/40-career.js b/src/40-career.js
+index b9ced68..3e2c5a4 100644
+--- a/src/40-career.js
++++ b/src/40-career.js
+@@ -266,12 +266,21 @@ const BDOPB={"ST": 2.5, "W": -1.2, "AM": -0.06, "CM": 2.97, "DM": 0.12, "FB": -7
+ function pscore(pos,ap,g,a,avg,eg,cs,tb,ovr,vis){
+   const mu=(RM&&RM.real[pos]?RM.real[pos].mean:RAVG);
+   const b=BDOW.wr*(avg-mu)+(g+eg*.8)*PGV[pos]+a*BDOW.wa+((pos==='GK'||pos==='CB')?cs*BDOW.csw:0);
+-  return b*Math.min(1,Math.sqrt(ap/28))*vis+BDOW.wt*tb+Math.max(0,ovr-78)*BDOW.wo+(BDOPB[pos]||0);
++  const sc=b*Math.min(1,Math.sqrt(ap/28))*vis+BDOW.wt*tb+Math.max(0,ovr-78)*BDOW.wo+(BDOPB[pos]||0)*Math.min(1,ap/30);   // the position allowance is earned over a season, not handed out after four games
++  return sc>55?55+(sc-55)*.6:sc;   // a freak season still wins, but not by a street
+ }
++/* Before the season has said much, voters go on reputation: what a player of this standing, position and club usually scores.
++   prog = share of the league season played. The live score is a blend, so October looks like a real shortlist and May looks like the final vote. */
++const BDOREP={ST:4,W:4,AM:2,CM:0,DM:-3,FB:-7,CB:-6,GK:-9};
++const repScore=(pos,ovr,eu)=>(20+2.2*(ovr-78)+(BDOREP[pos]||0))*(eu?1:.75);
++const seasonProg=()=>{let a=0,n=0;for(const c of ST.W.clubs)if(c.lg<NTOP){a+=(c.t.w+c.t.d+c.t.l)/LGN[c.lg].md;n++}return n?clamp(a/n,0,1):0};
++// chance of winning from the scores: wide open early, decided late. Every screen that shows a percentage uses this.
++function bdoOdds(rows,n){const T=4+7*(1-seasonProg()),top=rows.length?rows[0].sc:0,a=rows.slice(0,n||10).map(r=>Math.exp((r.sc-top)/T)),s=a.reduce((x,y)=>x+y,0)||1;return a.map(x=>x/s)}
+ function race(){
+-  const W=ST.W,me=ST.me,L=me.ss.lg,rows=[];
+-  for(const p of W.pl)if(p.cl>=0&&p.ap>=4&&club(p.cl).lg<NTOP)rows.push({n:p.n,c:p.cl,pos:p.pos,sd:p.sd,g:p.g,a:p.a,ap:p.ap,sc:pscore(p.pos,p.ap,p.g,p.a,p.rs/p.ap,p.eg,p.cs,eurPts(p.cl).pts,p.ovr,eurPts(p.cl).eu?1:.75)});
+-  if(L.ap>=4&&club(me.cl).lg<NTOP)rows.push({n:me.name,c:me.cl,me:1,pos:me.pos,sd:me.sd,g:L.g,a:L.a,ap:L.ap,sc:pscore(me.pos,L.ap,L.g,L.a,L.rs/L.rn,me.ss.eu.g,L.cs,eurPts(me.cl).pts,me.ovr,eurPts(me.cl).eu?1:.75)});
++  const W=ST.W,me=ST.me,L=me.ss.lg,rows=[],pg=seasonProg(),mn=Math.max(4,Math.floor(38*pg*.5));
++  const live=(pos,ovr,eu,sc)=>{const w=Math.pow(pg,.7);return w*sc+(1-w)*repScore(pos,ovr,eu)};
++  for(const p of W.pl)if(p.cl>=0&&p.ap>=mn&&club(p.cl).lg<NTOP){const e=eurPts(p.cl);rows.push({n:p.n,c:p.cl,pos:p.pos,sd:p.sd,g:p.g,a:p.a,ap:p.ap,id:p.id,sc:live(p.pos,p.ovr,e.eu,pscore(p.pos,p.ap,p.g,p.a,p.rs/p.ap,p.eg,p.cs,e.pts,p.ovr,e.eu?1:.75))})}
++  if(L.ap>=mn&&club(me.cl).lg<NTOP){const e=eurPts(me.cl);rows.push({n:me.name,c:me.cl,me:1,pos:me.pos,sd:me.sd,g:L.g,a:L.a,ap:L.ap,sc:live(me.pos,me.ovr,e.eu,pscore(me.pos,L.ap,L.g,L.a,L.rs/L.rn,me.ss.eu.g,L.cs,e.pts,me.ovr,e.eu?1:.75))})}
+   for(const r of rows)r.sc=bdoAdj(r.sc,r.me,r.n);
+   return rows.sort((a,b)=>b.sc-a.sc);
+ }
+diff --git a/src/46-selection.js b/src/46-selection.js
+index 84168a0..45c1f77 100644
+--- a/src/46-selection.js
++++ b/src/46-selection.js
+@@ -44,4 +44,5 @@ const calcRole=()=>{
+ 
+ /* Ballon d'Or voters tire of the same winner: each consecutive win costs a slice of the score. */
+ function bdoStreak(name,isMe){let n=0;for(let i=ST.hof.length-1;i>=0;i--){const b=ST.hof[i].bdo;if(b&&(isMe?b.me:(b.n===name&&!b.me)))n++;else break}return n}
+-const bdoAdj=(sc,isMe,name)=>sc*(1-.075*Math.min(bdoStreak(name,isMe),5));
++const bdoWins=(name,isMe)=>ST.hof.reduce((n,h)=>n+(h.bdo&&(isMe?h.bdo.me:(h.bdo.n===name&&!h.bdo.me))?1:0),0);
++const bdoAdj=(sc,isMe,name)=>{const w=bdoWins(name,isMe);return w?sc*(1-.08*Math.min(bdoStreak(name,isMe),4)-.02*Math.min(w,6)):sc};
+diff --git a/src/50-ui.js b/src/50-ui.js
+index 57bd810..0d0d603 100644
+--- a/src/50-ui.js
++++ b/src/50-ui.js
+@@ -149,8 +149,8 @@ function vLog(){
+   <div class="tile mt"><div class="row sp">${kk('Contract status')}<span class="mono sm">${me.ct?'Expires June '+me.ct.exp+' · €'+me.ct.w+'k/wk':'Academy terms'}</span></div></div>`);
+ }
+ function vRadar(){
+-  const rows=race(),mi=rows.findIndex(r=>r.me),top=rows.slice(0,4),all=rows.slice(0,10),den=all.reduce((a,r)=>a+Math.exp(r.sc/6),0)||1;
+-  const sh=r=>Math.round(Math.exp(r.sc/6)/den*100);
++  const rows=race(),mi=rows.findIndex(r=>r.me),top=rows.slice(0,4),od=bdoOdds(rows,10);
++  const sh=r=>Math.round(od[rows.indexOf(r)]*100);
+   const row=(r,i)=>`<div class="lrow ${r.me?'me':''}"><span class="no">${i+1}</span><div class="g1"><b>${esc(r.n)}${r.me?' · YOU':''}</b><br>${kk(esc(club(r.c).name)+' · '+plab(r))}</div><div style="text-align:right"><span class="mono sm">${r.g} G · ${r.a} A</span><br>${kk(i<10?sh(r)+'% vote share':'outside top 10')}</div></div>`;
+   return G('pad s4',`<h2>Ballon d'Or radar ${kk('live polling')}</h2>${top.map(row).join('')||'<div class="empty">Builds as the season goes on.</div>'}
+   ${mi>=4?`<div class="m c">···</div>${row(rows[mi],mi)}`:''}
+diff --git a/src/53-ui-views.js b/src/53-ui-views.js
+index 5a457a8..b73f39f 100644
+--- a/src/53-ui-views.js
++++ b/src/53-ui-views.js
+@@ -174,7 +174,7 @@ function render(){
+ let AWK='bdo';
+ function vAwards(lg,ps){
+   const me=ST.me;let rows=[],title='',unit='';
+-  if(AWK==='bdo'){const r=race().slice(0,8),top=r[0]?r[0].sc:1;rows=r.map(x=>({n:x.n,c:x.c,me:x.me,w:Math.exp((x.sc-top)/Math.max(2,Math.abs(top)*.18)),line:x.g+' G · '+x.a+' A',id:x.id}));title="Ballon d'Or race";unit='across the top five leagues'}
++  if(AWK==='bdo'){const r=race().slice(0,8),od=bdoOdds(r,8);rows=r.map((x,i)=>({n:x.n,c:x.c,me:x.me,w:od[i],line:x.g+' G · '+x.a+' A',id:x.id}));title="Ballon d'Or race";unit='across the top five leagues'}
+   else if(AWK==='gb'){const r=ps.slice().sort((a,b)=>b.g-a.g||b.a-a.a).slice(0,8),top=r[0]?r[0].g:0;rows=r.map(p=>({n:p.n,c:p.cl,me:p.me,w:Math.exp((p.g-top)/2.2),line:p.g+' goals · '+p.ap+' apps',p}));title='Golden Boot race';unit=LGN[lg].n}
+   else{const r=ST.W.pl.filter(p=>p.cl>=0&&p.age<=21&&p.ap>=3&&club(p.cl).lg<NTOP).map(p=>({p,sc:pscore(p.pos,p.ap,p.g,p.a,p.rs/p.ap,p.eg,p.cs,0,p.ovr,1)}));
+     if(me.age<=21&&me.ss.lg.ap>=3&&club(me.cl).lg<NTOP)r.push({me:1,sc:pscore(me.pos,me.ss.lg.ap,me.ss.lg.g,me.ss.lg.a,me.ss.lg.rs/me.ss.lg.rn,0,me.ss.lg.cs,0,me.ovr,1),p:{n:me.name,cl:me.cl,g:me.ss.lg.g,a:me.ss.lg.a}});
+diff --git a/src/54-season.js b/src/54-season.js
+index ea72513..d149974 100644
+--- a/src/54-season.js
++++ b/src/54-season.js
+@@ -77,9 +77,9 @@ function vSeasonBdo(){
+   if(!rows.length)return'';
+   const mi=rows.findIndex(r=>r.me),show=rows.slice(0,8);
+   if(mi>=8)show.push(rows[mi]);
+-  const top=rows[0]?rows[0].sc:1,w=r=>Math.exp((r.sc-top)/Math.max(2,Math.abs(top)*.18)),tot=show.reduce((s,r)=>s+w(r),0)||1;
++  const od=bdoOdds(show,show.length);
+   const row=r=>{
+-    const rank=rows.indexOf(r)+1,pct=Math.round(w(r)/tot*100),open=BDOX===rank;
++    const rank=rows.indexOf(r)+1,pct=Math.round(od[show.indexOf(r)]*100),open=BDOX===rank;
+     const st=open?clubCompStatus(r.c):null;
+     return`<div class="tile ${r.me?'me':''}" style="margin-bottom:8px">
+     <button class="row sp" data-a="bdox" data-v="${rank}" style="width:100%;background:none;border:none;cursor:pointer;color:inherit;text-align:left;padding:0">

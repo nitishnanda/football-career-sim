@@ -81,7 +81,7 @@ function addPlayer(g,c,pos,ovr,age,pa,real){
     for(let t=0;nm.has(n)&&t<14;t++)n=g.pick(pl[0])+' '+g.pick(pl[1]);
     if(nm.has(n))n+=' '+String.fromCharCode(65+g.int(0,25))+'.';
     nm.add(n)}
-  const sh=[pkShiftOf(n),tkShiftOf(n),iqShiftOf(n)],p={id,n,nat,pos,age,pks:sh[0],tks:sh[1],iqs:sh[2],pa:Math.round((pa||ovr/fAge(age,pos,null,sh))*10)/10,dv:0,ovr,cl:c.id,g:0,a:0,ap:0,rs:0,eg:0,cs:0,pk:age>=29?Math.min(ovr+12,Math.round(ovr/fAge(age,pos,null,sh))):ovr};   // pk: best rating reached (estimated for veterans at the start)
+  const sh=[pkShiftOf(n),tkShiftOf(n),iqShiftOf(n)],p={id,n,nat,pos,age,pks:sh[0],tks:sh[1],iqs:sh[2],pa:Math.round((pa||ovr/fAge(age,pos,null,sh))*10)/10,dv:0,ovr,cl:c.id,g:0,a:0,ap:0,rs:0,eg:0,cs:0,pk:age>=29?Math.min(ovr+12,Math.round(ovr/fAge(age,pos,null,sh))):ovr,sd:undefined,fl:undefined,fk:undefined,gs:null,asr:null,pf:null,gm:null,mn:0,st:0,x:[],zp:0,o0:null,ovf:null,ce:null,wg:null,jn:null,_sfa:null,_sf:1};   // every field a player can ever have is listed here, in one order, so the engine can read players fast. pk: best rating reached (estimated for veterans at the start)
   if(SIDED[pos])p.sd=(real&&real.sd)||pickSide(c,n,pos);
   if(real&&real.fl)p.fl=1;
   if(!real)p.fk=1;   // made-up regen or signing: not a real player
@@ -93,13 +93,23 @@ function addPlayer(g,c,pos,ovr,age,pa,real){
 // summer top-up: only when a position falls below its minimum, with a youth regen or a signing
 const SQT={1:26,2:25,3:24,4:23};   // first-team squad sizes clubs keep (real top-flight squads carry 25-28)
 function newArrival(g,c,pos){
-  if(g.chance(.45)){   // academy graduate or young signing: potential spread around the club's level, rarely world class
+  if(g.chance(TURN.youth)){   // academy graduate or young signing: potential spread around the club's level, rarely world class
     const pa=clamp(c.base-2+g.norm(0,6),45,94),age=g.int(17,19);   // academy graduates: mostly squad-level, the odd gem
     addPlayer(g,c,pos,Math.round(pa*fAge(age,pos)),age,pa);
   }else{
     const ovr=c.base-4+g.norm(0,4)+(g.chance(.08)?g.int(3,6):0);       // squad signings come in below the starters
     addPlayer(g,c,pos,Math.round(clamp(ovr,38,93)),g.int(22,29));
   }
+}
+// Players also leave the game's world (lower leagues, abroad, retirement): each summer a club lets go of up to TURN.n fringe players
+// past TURN.age, which opens places for academy graduates. Without this nobody leaves before 34 and squads get older every season.
+const TURN={n:3,p:.75,age:25,youth:.72};
+function trimSquad(g,c){
+  const W=ST.W,bp=byPos(c),out=[];
+  for(const pos in bp)bp[pos].forEach((p,i)=>{if(i>NSL[pos]&&p.age>=TURN.age&&p.ovr<c.base-2)out.push(p)});
+  out.sort((a,b)=>(a.ovr-a.age*.3)-(b.ovr-b.age*.3));
+  for(const p of out.slice(0,TURN.n))if(g.chance(TURN.p)){p.cl=-1;W.free.push(p.id);c.sq=c.sq.filter(x=>x!==p.id)}
+  c._bp=null;
 }
 function fillSquad(g,c){
   const have={};for(const id of c.sq){const p=ST.W.pl[id];have[p.pos]=(have[p.pos]||0)+1}
@@ -228,7 +238,7 @@ function genWorld(){
   for(const k in bySrc){
     const cs=bySrc[k];if(cs.length<4)continue;
     const m=f=>cs.reduce((s,c)=>s+f(c),0)/cs.length,ma=m(c=>RC[c.id].fit[0]),md=m(c=>RC[c.id].fit[1]),mo=m(c=>c._o),mdd=m(c=>c._d);
-    cs.forEach(c=>{const f=RC[c.id].fit,sc=DVS[c.lg].short===k?1:.35;c.ea=clamp(((f[0]-ma)*FSA-SLOPE*(c._o-mo))*sc,-EFC,EFC);c.ed=clamp(((f[1]-md)*FSD-SLOPE*(c._d-mdd))*sc,-EFC,EFC)});
+    cs.forEach(c=>{const f=RC[c.id].fit,sc=DVS[c.lg].short===k?1:.35;c.ea=clamp(((f[0]-ma)*FSA-SLOPE*(c._o-mo))*sc,-EFC,EFC);c.ed=clamp(((f[1]-md)*FSD-SLOPE*(c._d-mdd))*sc,-EFC,EFC);c.ea0=c.ea;c.ed0=c.ed});
   }
   ST.W.q0=topDist();   // the real world's elite: how good the 300 best players are at the start
   seedWages();
@@ -260,6 +270,24 @@ function holdEliteTail(){
   const P=W.pl.filter(p=>p&&p.cl>=0).sort((a,b)=>b.ovr-a.ovr);
   for(let i=0;i<Math.min(QN,P.length);i++){const c=Math.round(q[i]);if(P[i].ovr>c){P[i].ovr=c;P[i].o0=c}}
 }
+/* System effect: what a club gets beyond its players (coaching, cohesion, style), as a shift in its goal rates (ea attack, ed defence).
+   It drifts each summer toward a level set by the club's own history (EF.keep of its starting effect) and its standing in the
+   division (EF.st per rating point above or below the division average), with fresh noise. Noise replaces what the drift removes,
+   so the spread between clubs stays as wide in season 20 as in season 1. */
+const EF={rho:.75,keep:.6,st:.026,sd:.035,both:.03};
+function rollEffects(g){
+  const by={};for(const c of ST.W.clubs)(by[c.lg]=by[c.lg]||[]).push(c);
+  for(const k in by){
+    const L=by[k],m=L.reduce((s,c)=>s+c.b0,0)/L.length;
+    for(const c of L){
+      if(c.ea0==null){c.ea0=c.ea||0;c.ed0=c.ed||0}
+      const z=EF.st*clamp(c.b0-m,-7,7),n=g.norm(0,EF.both),t=(e0)=>EF.keep*e0+z;
+      c.ea=clamp(t(c.ea0)+EF.rho*((c.ea||0)-t(c.ea0))+n+g.norm(0,EF.sd),-EFC,EFC);
+      c.ed=clamp(t(c.ed0)+EF.rho*((c.ed||0)-t(c.ed0))+n+g.norm(0,EF.sd),-EFC,EFC);
+    }
+    const ma=L.reduce((s,c)=>s+c.ea,0)/L.length,md=L.reduce((s,c)=>s+c.ed,0)/L.length;for(const c of L){c.ea-=ma;c.ed-=md}   // centred, so goals per game do not drift
+  }
+}
 function rollWorld(){
   const W=ST.W,g=R(ST.seed+'|L|roll|'+ST.season);
   for(const c of W.clubs){
@@ -267,15 +295,15 @@ function rollWorld(){
     for(const id of c.sq.slice()){
       const p=W.pl[id],dvN=clamp(p.dv*.75+g.norm(0,1.5),-8,8),o0=p.o0!=null?p.o0:p.ovr;
       p.age++;p.dv=dvN;const nom=ovrAt(p.pa,p.age,dvN,p);
-      p.ovr=p.gm!=null&&p.age<=25&&nom>o0?Math.round(o0+p.gm*(nom-o0)):nom;p.o0=p.ovr;delete p.ovf;p.pk=Math.max(p.pk||p.ovr,p.ovr);
+      p.ovr=p.gm!=null&&p.age<=25&&nom>o0?Math.round(o0+p.gm*(nom-o0)):nom;p.o0=p.ovr;p.ovf=null;p.pk=Math.max(p.pk||p.ovr,p.ovr);
       if(p.age>=43||(p.age>=34&&g.chance((p.age-33)*.17))){p.cl=-1;W.free.push(id);c.sq=c.sq.filter(x=>x!==id)}
     }
     c.base=clamp(c.b0+.8*(c.base-c.b0)+g.norm(0,1.2),c.b0-7,c.b0+7);
-    c.ea=(c.ea||0)*.7;c.ed=(c.ed||0)*.7;   // a club's system effect fades unless results keep confirming it
   }
+  rollEffects(R(ST.seed+'|L|effect|'+ST.season));
   // summer: contracts run out, veterans are released, clubs trade; only then are remaining gaps filled with new players
   ensureContracts(g);releaseVeterans(g);summerWindow(g);
-  for(const c of W.clubs)fillSquad(g,c);
+  for(const c of W.clubs){trimSquad(g,c);fillSquad(g,c)}
   if(!W.q0)W.q0=topDist();   // older saves: anchor on the current world
   holdEliteTail();
   applyHistoricSeason(g);

@@ -87,12 +87,18 @@ function makeOffers(avg){
     for(const c of W.clubs){
       if(c.id===home||(c.id===me.cl&&me.parent<0))continue;
       const r=roleD(c);if(!r)continue;
+      const same=LGN[c.lg].country===LGN[cur.lg].country;
+      if(!same&&LGN[c.lg].tier>=(LGN[cur.lg].tier===1?2:3))continue;   // nobody abroad below the top division calls a top-flight player
+      if(isRival(c,cur)&&!g.chance(.1))continue;
       const cap=clubMeans(c);if(!free&&cap<v*.75)continue;          // cannot afford the fee (no fee when you are a free agent)
-      cand.push({c,r,s:c.base+g.r()*5+(cap>v*1.3?2:0)});
+      cand.push({c,r,same,s:c.base+g.r()*5+(cap>v*1.3?2:0)+(same?1.5:0)});
     }
     cand.sort((a,b)=>b.s-a.s);
     const pool=free?cand.filter(x=>x.c.base>=cur.base-10):cand;   // a free agent's phone rings from clubs near his level
-    pool.slice(0,2).concat(g.shuffle(pool.slice(2)).slice(0,2)).forEach(x=>{
+    // the two biggest clubs that want him, then two from around his own level, more often from the country he plays in
+    const lvl=Math.max(cur.base,Math.min(D,cur.base+8)),rest=pool.slice(2),near=[];
+    while(near.length<2&&rest.length){const x=g.wpick(rest,y=>Math.exp(-Math.abs(y.c.base-lvl)/3)*(y.same?2.5:1));near.push(x);rest.splice(rest.indexOf(x),1)}
+    pool.slice(0,2).concat(near).forEach(x=>{
       const cap=clubMeans(x.c),b0=v*(.82+g.r()*.2)*(left===1?.75:1),bids=   // one year left: clubs bid less, knowing you could leave for free next summer
         [b0,b0*1.12,b0*1.25,b0*1.4].map(b=>Math.round(Math.min(b,cap*.95)*10)/10).filter((b,i,a)=>i===0||b>a[i-1]);
       const o=free?{k:'transfer',free:1,c:x.c.id,role:x.r,y:g.int(2,5),w:Math.round(offerW(x.c,x.r)*1.1*10)/10,fee:0,sell:'ok'}   // free agents earn a signing premium

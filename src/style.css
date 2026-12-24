@@ -106,6 +106,13 @@ h3{margin:0 0 10px;font:700 11px var(--sans);letter-spacing:.09em;text-transform
 .vs{font:700 12px var(--mono);color:var(--mu);text-align:center}
 .crest{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;flex:none;border-radius:50%;font:700 12px var(--mono);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16)}
 .crest.lg{width:58px;height:58px;font-size:16px}
+.lgs{width:18px;height:18px;object-fit:contain;vertical-align:-4px;margin-right:7px}
+.tb .lk{display:flex;align-items:center}
+@media(max-width:480px){.tb td,.tb th{padding-left:4px!important;padding-right:4px!important}.tb .lgs{width:16px;height:16px;margin-right:5px}}
+.crest.has{position:relative;overflow:hidden}
+.crest img{position:absolute;inset:15%;width:70%;height:70%;object-fit:contain;opacity:0}
+.crest.ok{color:transparent}
+.crest.ok img{opacity:1}
 @media(max-width:620px){.hero{grid-template-columns:1fr;gap:8px}.team.r{flex-direction:row;text-align:left}.vs{text-align:left}}
 .dots{display:inline-flex;gap:4px;margin-top:4px}.dots .d{width:9px;height:9px;border-radius:50%}
 .d.W{background:var(--hot)}.d.D{background:rgba(255,255,255,.28)}.d.L{border:1.5px solid rgba(255,107,96,.85)}

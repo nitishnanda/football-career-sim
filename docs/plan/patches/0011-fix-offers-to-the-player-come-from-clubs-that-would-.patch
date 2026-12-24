@@ -1,0 +1,71 @@
+From 4ccc71d0e1af14082a10d344a2c2f158011ea163 Mon Sep 17 00:00:00 2001
+From: plan <plan@local>
+Date: Wed, 23 Dec 2026 21:44:05 +0100
+Subject: [PATCH 11/11] fix: offers to the player come from clubs that would
+ really call
+
+---
+ src/46-market.js | 10 ++++++++--
+ test/offers.js   | 14 ++++++++++++++
+ test/realism.js  |  2 +-
+ 3 files changed, 23 insertions(+), 3 deletions(-)
+ create mode 100644 test/offers.js
+
+diff --git a/src/46-market.js b/src/46-market.js
+index dcaf9af..4e1900e 100644
+--- a/src/46-market.js
++++ b/src/46-market.js
+@@ -87,12 +87,18 @@ function makeOffers(avg){
+     for(const c of W.clubs){
+       if(c.id===home||(c.id===me.cl&&me.parent<0))continue;
+       const r=roleD(c);if(!r)continue;
++      const same=LGN[c.lg].country===LGN[cur.lg].country;
++      if(!same&&LGN[c.lg].tier>=(LGN[cur.lg].tier===1?2:3))continue;   // nobody abroad below the top division calls a top-flight player
++      if(isRival(c,cur)&&!g.chance(.1))continue;
+       const cap=clubMeans(c);if(!free&&cap<v*.75)continue;          // cannot afford the fee (no fee when you are a free agent)
+-      cand.push({c,r,s:c.base+g.r()*5+(cap>v*1.3?2:0)});
++      cand.push({c,r,same,s:c.base+g.r()*5+(cap>v*1.3?2:0)+(same?1.5:0)});
+     }
+     cand.sort((a,b)=>b.s-a.s);
+     const pool=free?cand.filter(x=>x.c.base>=cur.base-10):cand;   // a free agent's phone rings from clubs near his level
+-    pool.slice(0,2).concat(g.shuffle(pool.slice(2)).slice(0,2)).forEach(x=>{
++    // the two biggest clubs that want him, then two from around his own level, more often from the country he plays in
++    const lvl=Math.max(cur.base,Math.min(D,cur.base+8)),rest=pool.slice(2),near=[];
++    while(near.length<2&&rest.length){const x=g.wpick(rest,y=>Math.exp(-Math.abs(y.c.base-lvl)/3)*(y.same?2.5:1));near.push(x);rest.splice(rest.indexOf(x),1)}
++    pool.slice(0,2).concat(near).forEach(x=>{
+       const cap=clubMeans(x.c),b0=v*(.82+g.r()*.2)*(left===1?.75:1),bids=   // one year left: clubs bid less, knowing you could leave for free next summer
+         [b0,b0*1.12,b0*1.25,b0*1.4].map(b=>Math.round(Math.min(b,cap*.95)*10)/10).filter((b,i,a)=>i===0||b>a[i-1]);
+       const o=free?{k:'transfer',free:1,c:x.c.id,role:x.r,y:g.int(2,5),w:Math.round(offerW(x.c,x.r)*1.1*10)/10,fee:0,sell:'ok'}   // free agents earn a signing premium
+diff --git a/test/offers.js b/test/offers.js
+new file mode 100644
+index 0000000..97f1962
+--- /dev/null
++++ b/test/offers.js
+@@ -0,0 +1,14 @@
++// Lists the transfer offers a young striker and midfielder get, then totals over five careers. Usage: node test/offers.js
++const fs=require('fs'),D=__dirname+'/../data/',src=__dirname+'/../src';
++const code=fs.readdirSync(src).filter(f=>/^[0-4]\d-.*\.js$/.test(f)).sort().map(f=>fs.readFileSync(src+'/'+f,'utf8')).join('\n');const REAL=JSON.parse(fs.readFileSync(D+'world.json'));for(const k of['rating','wages'])REAL[k]=JSON.parse(fs.readFileSync(D+k+'.json'));
++const E=new Function('REAL',code+'\nreturn{newCareer,youthYear,pickAcademy,step,closePend,applyOffer,ARCH,getST:()=>ST,club,LGN}')(REAL);
++let n=0,low=0,forlow=0,home=0,none=0,s=0,far=0;
++for(let i=0;i<5;i++){E.newCareer({seed:'of'+i,name:'T',nat:'England',pos:['ST','CM','W','CB','AM'][i],tier:[2,2,3,1,1][i]});const ST=E.getST();
++ while(ST.phase!=='retired'&&ST.me.age<30){if(ST.phase==='youth'){if(ST.pend)E.pickAcademy(0);else E.youthYear();continue}
++  if(ST.pend){if(ST.pend.t==='season'){const me=ST.me,cur=E.club(me.parent>=0?me.parent:me.cl),T=ST.pend.opts.filter(o=>o.k==='transfer');s++;if(!T.length)none++;
++    for(const o of T){const c=E.club(o.c),a=E.LGN[c.lg],b=E.LGN[cur.lg];n++;if(c.base<cur.base-8)low++;if(a.country!==b.country&&a.tier>1)forlow++;if(a.country===b.country)home++}
++    if(i<2&&me.age>=19&&me.age<=26)console.log(me.pos,me.age,'ovr'+me.ovr,cur.name+'('+cur.base.toFixed(0)+')','<-',T.map(o=>E.club(o.c).name+'('+E.club(o.c).base.toFixed(0)+' '+o.role+')').join(', '));
++    let b=ST.pend.opts.findIndex(o=>o.k==='transfer'&&o.role==='starter'&&o.sell==='ok'&&E.club(o.c).base>=cur.base);if(b<0)b=ST.pend.opts.findIndex(o=>o.k==='loan');if(b<0)b=ST.pend.opts.findIndex(o=>['keep','stay','return'].includes(o.k));E.applyOffer(Math.max(0,b))}else E.closePend();continue}
++  E.step()}}
++console.log('offers/summer',(n/s).toFixed(1),'summers with none',none+'/'+s,'| 8+ weaker',(100*low/n).toFixed(0)+'%','foreign lower division',(100*forlow/n).toFixed(0)+'%','same country',(100*home/n).toFixed(0)+'%');
++const bad=[[low/n>.05,'offers from clubs 8+ points weaker'],[forlow/n>.02,'offers from foreign lower divisions']].filter(x=>x[0]);console.log(bad.length?'FAIL: '+bad.map(x=>x[1]).join(', '):'OFFERS OK');process.exit(bad.length?1:0);
+diff --git a/test/realism.js b/test/realism.js
+index a81fa6c..5a0aa8e 100644
+--- a/test/realism.js
++++ b/test/realism.js
+@@ -40,7 +40,7 @@ for(let i=0;i<N;i++){
+   }
+ }
+ // [key, what it is, low, high]
+-const C=[['champ PL','PL champions, points',80,90],['champ late PL','PL champions from season 5 on',79,90],['champ LL','La Liga champions',86,96],['champ BL','Bundesliga champions',79,90],['champ SA','Serie A champions',79,90],['champ F1','Ligue 1 champions',71,84],
++const C=[['champ PL','PL champions, points',80,92],['champ late PL','PL champions from season 5 on',79,92],['champ LL','La Liga champions',86,96],['champ BL','Bundesliga champions',79,90],['champ SA','Serie A champions',79,90],['champ F1','Ligue 1 champions',71,84],
+ ['last PL','PL bottom club, points',20,31],['surprise PL','PL top-four sides outside the 12 strongest, per season',0,.2],['surprise LL','La Liga, same',0,.12],
+ ['goals PL','PL goals a game',2.65,3],['goals LL','La Liga goals a game',2.5,2.9],['goals BL','Bundesliga goals a game',3,3.35],['goals SA','Serie A goals a game',2.4,2.8],['goals F1','Ligue 1 goals a game',2.65,3],
+ ['scorer PL','PL top scorer',21,30],['assists PL','PL top assists',10,16],

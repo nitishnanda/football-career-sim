@@ -22,30 +22,64 @@ const ordE=n=>n+(['th','st','nd','rd'][(n%100>>3^1&&n%10<4)?n%10:0]||'th');
 const newsTr=(t)=>addNews('tr',t);
 function moveAI(p,from,to,fee,free){
   const W=ST.W;from.sq=from.sq.filter(x=>x!==p.id);to.sq.push(p.id);p.cl=to.id;from._bp=null;to._bp=null;from._av=null;to._av=null;
-  p.wg=wageFor(to,wageVal(p.ovr,p.age,p.pa,to,p.pk));p.ce=ST.season+1+(p.age>=31?1:2)+((p.id*7)%3);
+  p.wg=wageFor(to,wageVal(p.ovr,p.age,p.pa,to,p.pk));p.ce=ST.season+(p.age>=31?1:3)+((p.id*7+ST.season)%3);p.jn=ST.season;
   const me=ST.me,mine=me.cl===to.id||me.cl===from.id;
   if(fee>=25||mine||(p.ovr>=84))newsTr(`${p.n} joins ${to.name} from ${from.name}${free?' on a free':' for '+fmtM(fee)}`);
   if(mine)addMsg('club',me.cl===to.id?'New signing: '+p.n:'Departure: '+p.n,me.cl===to.id?`${to.name} have signed ${p.n} (${plab(p)}, ${p.age}) from ${from.name}${free?' on a free transfer':' for '+fmtM(fee)}.${p.pos===me.pos?' He plays in your position.':''}`:`${p.n} has left for ${to.name}${free?' on a free':' for '+fmtM(fee)}.${p.pos===me.pos?' One less player ahead of you for a place.':''}`);
 }
-// Summer window: each club looks at its first-choice places, and where a starter is well below the club's level (or old),
-// it buys a better player from a weaker club it can afford. Richest clubs shop first; weaker clubs then replace who they lost.
+/* Summer window. Three kinds of move, in this order:
+     1. veterans (releaseVeterans): expired deals, 31 and over, to a club where they would still play
+     2. upgrades: a club short of a starter buys one, from below, from a rival now and then, or a squad player from above
+     3. squad players: a good player stuck on the bench steps down a level to play
+   Nobody who joined in the last two summers moves again, direct rivals almost never trade, clubs in the third tier and below
+   shop at home, and a club sells a key player only if the buyer is a real step up. */
+const RIVALS=['Arsenal|Tottenham','Arsenal|Chelsea','Chelsea|Tottenham','Liverpool|Manchester United','Liverpool|Everton','Manchester City|Manchester United','Leeds|Manchester United','Newcastle|Sunderland','Brighton|Crystal Palace','Aston Villa|Birmingham','Barcelona|Real Madrid','Atletico Madrid|Real Madrid','Real Betis|Sevilla','Athletic Club|Real Sociedad','Barcelona|Espanyol','AC Milan|Inter','Inter|Juventus','AS Roma|Lazio','Juventus|Torino','AS Roma|Napoli','Bayern München|Borussia Dortmund','Borussia Dortmund|FC Schalke 04','1. FC Köln|Borussia Mönchengladbach','Marseille|Paris Saint Germain','Lyon|Marseille','Lille|Lens','Nice|Monaco'];
+const _RV=new Set(RIVALS.map(x=>x.split('|').sort().join('|')));
+const isRival=(a,b)=>_RV.has([a.name,b.name].sort().join('|'));
+const TW={stay:2,rival:.04,home:1,lang:.8,abroadT2:-2.5,age:.7,peer:.1,key:.2,step:4,out:.13,star:88,rundown:.12};
+const settled=p=>p.jn!=null&&ST.season-p.jn<TW.stay;            // joined this summer or last
+const expired=p=>p.ce!=null&&p.ce<=ST.season;                   // his deal is up this summer (ST.season is already the new season)
+const depthOf=(c,p)=>(byPos(c)[p.pos]||[]).findIndex(x=>x.id===p.id);   // 0 = first choice
+// may this pair of clubs do business over this player at all?
+function canTrade(p,from,to,g){
+  if(from.id===to.id||settled(p))return false;
+  const a=LGN[from.lg],b=LGN[to.lg];
+  if(a.country!==b.country&&(a.tier>=3||b.tier>=3))return false;
+  if(isRival(from,to)&&!g.chance(TW.rival))return false;
+  return true;
+}
+// how much the buyer likes the move beyond the player's rating: home country, his own country, and age
+function fitOf(p,from,to){
+  const a=LGN[from.lg],b=LGN[to.lg];
+  return(a.country===b.country?TW.home:b.tier===2?TW.abroadT2:0)+(p.nat===b.country?TW.lang:0)-Math.max(0,p.age-26)*TW.age+(p.age<=23?1:0);
+}
 function summerWindow(g){
-  const W=ST.W,me=ST.me,byP={};
+  const W=ST.W,byP={};
   for(const p of W.pl){if(p&&p.cl>=0)(byP[p.pos]=byP[p.pos]||[]).push(p)}
   const clubs=W.clubs.slice().sort((a,b)=>b.base-a.base);let moves=0,spent=0;
   for(const c of clubs){
-    let budget=clubMeans(c)*1.4,signed=0;const bp=byPos(c),needs=[];
-    for(const pos in NSL){const L=bp[pos]||[];for(let i=0;i<NSL[pos];i++){const p=L[i];if(!p||p.ovr<c.base-3||(p.age>=32&&g.chance(.35)))needs.push({pos,cur:p?p.ovr:0})}}
+    let budget=clubMeans(c)*1.4,signed=0;const bp=byPos(c),needs=[],T1=LGN[c.lg].tier;
+    for(const pos in NSL){const L=bp[pos]||[];
+      for(let i=0;i<NSL[pos];i++){
+        const sd=SIDED[pos]?(i?'R':'L'):null,p=sd?L.find(x=>x.sd===sd):L[i];
+        if(!p||p.ovr<c.base-(c.base>=78?1.5:3)||(p.age>=31&&g.chance(.4)))needs.push({pos,sd,cur:p?p.ovr:0});
+      }}
     g.shuffle(needs);
     for(const nd of needs){
-      if(signed>=3)break;
+      if(signed>=(T1===1?4:3))break;
       let best=null;
       for(const p of byP[nd.pos]||[]){
-        if(p.cl===c.id||p.cl<0)continue;const sc=W.clubs[p.cl];
-        if(sc.base>=c.base-1||p.ovr<Math.max(nd.cur+2,c.base-5)||p.age>31||p.age<18)continue;
-        const v=valueFor(p.ovr,p.age,p.pa,sc),free=p.ce!=null&&p.ce<=ST.season+1,fee=free?0:v;
+        if(p.cl===c.id||p.cl<0||p.age>31||p.age<18||(nd.sd&&p.sd!==nd.sd))continue;
+        if(p.ovr<Math.max(nd.cur+2,c.base-5))continue;
+        const sc=W.clubs[p.cl],step=c.base-sc.base,d=depthOf(sc,p),starts=d>=0&&d<NSL[p.pos];
+        if(starts){   // a regular leaves for a real step up; between equals only now and then, and never downwards
+          if(step<1&&!(step>-3&&g.chance(TW.peer)))continue;
+          if(step<TW.step&&p.ovr>=sc.base+3&&!g.chance(p.ovr>=TW.star?TW.key/4:TW.key))continue;   // a star is not for sale to a near-equal
+        }else if(step<-14)continue;
+        if(!canTrade(p,sc,c,g))continue;
+        const v=valueFor(p.ovr,p.age,p.pa,sc),free=expired(p),fee=free?0:v;
         if(fee>budget||(!free&&v>clubMeans(c)))continue;
-        const s=p.ovr+(p.age<=25?1.5:0)-fee*.015+g.r()*2.5;
+        const s=p.ovr+fitOf(p,sc,c)-fee*.015+g.r()*2.5;
         if(!best||s>best.s)best={p,sc,v,free,s};
       }
       if(!best)continue;
@@ -55,19 +89,44 @@ function summerWindow(g){
       moveAI(best.p,best.sc,c,fee,best.free);budget-=fee;spent+=fee;signed++;moves++;
     }
   }
+  // squad players who should be starting somewhere: 21-30, not first or second in line, good enough for the club below
+  for(const c of clubs){
+    if(LGN[c.lg].tier>2)continue;let out=0;
+    for(const id of c.sq.slice()){
+      const p=W.pl[id];if(out>=2)break;
+      if(!p||p.age<21||p.age>30||settled(p)||p.pos==='GK'&&p.age<25)continue;
+      const d=depthOf(c,p);if(d<NSL[p.pos]+1||!g.chance(TW.out))continue;
+      let best=null;
+      for(const t of clubs){
+        if(t.base>=c.base-2||t.base<Math.max(c.base-14,p.ovr-8)||t.sq.length>=30||!canTrade(p,c,t,g))continue;
+        const L=byPos(t)[p.pos]||[],bar=L[NSL[p.pos]-1];if(bar&&p.ovr<bar.ovr+1)continue;
+        const v=valueFor(p.ovr,p.age,p.pa,c),fee=expired(p)?0:Math.round(v*(.7+g.r()*.35)*10)/10;if(fee>clubMeans(t))continue;
+        const s=t.base+fitOf(p,c,t)+g.r()*6;if(!best||s>best.s)best={t,fee,s};
+      }
+      if(best){moveAI(p,c,best.t,best.fee,best.fee===0);spent+=best.fee;moves++;out++}
+    }
+  }
   W.lastWindow={s:ST.season,moves,spent:Math.round(spent)};
 }
 // AI contracts: every player has an end date; older players' deals run out and some are released to find a new club
 function ensureContracts(g){for(const p of ST.W.pl)if(p&&p.cl>=0&&p.ce==null)p.ce=ST.season+1+g.int(0,4)}
 function releaseVeterans(g){
   const W=ST.W;
-  for(const c of W.clubs)for(const id of c.sq.slice()){const p=W.pl[id];if(!p)continue;
-    if(p.ce<=ST.season+1){
-      if(p.age>=31&&p.ovr<c.base-2&&g.chance(.6)){   // released: a weaker club picks him up
-        const dest=W.clubs.filter(x=>x.id!==c.id&&x.base<c.base-2&&x.base>c.base-14);const to=dest.length?g.pick(dest):null;
-        if(to)moveAI(p,c,to,0,true);else p.ce=ST.season+2;
-      }else p.ce=ST.season+1+(p.age>=31?1:g.int(2,4));   // re-signed
-    }}
+  for(const c of W.clubs)for(const id of c.sq.slice()){const p=W.pl[id];if(!p||!expired(p))continue;
+    let to=null;
+    if(p.age>=31&&p.ovr<c.base-1&&g.chance(.5)){
+      // a club a level or two down where he would be first or second choice, usually in the same country
+      let bs=-1e9;
+      for(const t of W.clubs){
+        if(t.base>=c.base-1||t.base<p.ovr-6||t.base>p.ovr+3||t.sq.length>=30||!canTrade(p,c,t,g))continue;
+        const L=byPos(t)[p.pos]||[],bar=L[NSL[p.pos]];if(bar&&p.ovr<bar.ovr)continue;
+        const same=LGN[t.lg].country===LGN[c.lg].country,s=t.base+(same?3:0)+(p.nat===LGN[t.lg].country?2:0)+g.r()*5;if(s>bs){bs=s;to=t}
+      }
+    }
+    if(to)moveAI(p,c,to,0,true);
+    else if(p.age<31&&p.ce===ST.season&&g.chance(TW.rundown))continue;   // runs his deal down: anyone in the window below can sign him for nothing
+    else p.ce=ST.season+(p.age>=33?1:p.age>=31?g.int(1,2):g.int(2,5));   // re-signed
+  }
 }
 
 /* ---------- managers ---------- */

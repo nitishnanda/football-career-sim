@@ -16,7 +16,11 @@ const keysOf=me=>me.pos==='GK'?GKK:OUTK;
 const kk=t=>`<span class="k">${t}</span>`;
 const G=(cls,h)=>`<section class="glass ${cls||''}">${h}</section>`;
 const ab=n=>{const w=String(n).replace(/[^A-Za-zÀ-ÿ ]/g,'').split(' ').filter(Boolean);return(w.length>1?w.map(x=>x[0]).join(''):(w[0]||'?').slice(0,3)).slice(0,3).toUpperCase()};
-const crestN=(n,sz)=>`<span class="crest${sz?' '+sz:''}">${ab(n)}</span>`;
+// Club badge: initials, with the club's logo on top when the build includes logo ids. If the image cannot load (offline, blocked, no id) the
+// initials underneath show, so nothing ever looks broken. Youth sides and national teams have no id and keep initials.
+const LOGOS=REAL.logos||{},logoUrl=n=>LOGOS[n]?'https://media.api-sports.io/football/teams/'+LOGOS[n]+'.png':'';
+const logoS=n=>LOGOS[n]?`<img class="lgs" src="${logoUrl(n)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">`:'';   // small logo in front of a club name in tables and lists
+const crestN=(n,sz)=>`<span class="crest${sz?' '+sz:''}${LOGOS[n]?' has':''}">${ab(n)}${LOGOS[n]?`<img src="${logoUrl(n)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onload="this.parentNode.classList.add('ok')" onerror="this.remove()">`:''}</span>`;
 const dots=f=>`<span class="dots">${(f||'').split('').map(x=>`<i class="d ${x}"></i>`).join('')}</span>`;
 const pct=(v,t)=>t?Math.round(v/t*100):0;
 const phi=z=>.5*(1+Math.tanh(.8*z));
@@ -149,8 +153,8 @@ function vLog(){
   <div class="tile mt"><div class="row sp">${kk('Contract status')}<span class="mono sm">${me.ct?'Expires June '+me.ct.exp+' · €'+me.ct.w+'k/wk':'Academy terms'}</span></div></div>`);
 }
 function vRadar(){
-  const rows=race(),mi=rows.findIndex(r=>r.me),top=rows.slice(0,4),all=rows.slice(0,10),den=all.reduce((a,r)=>a+Math.exp(r.sc/6),0)||1;
-  const sh=r=>Math.round(Math.exp(r.sc/6)/den*100);
+  const rows=race(),mi=rows.findIndex(r=>r.me),top=rows.slice(0,4),od=bdoOdds(rows,10);
+  const sh=r=>Math.round(od[rows.indexOf(r)]*100);
   const row=(r,i)=>`<div class="lrow ${r.me?'me':''}"><span class="no">${i+1}</span><div class="g1"><b>${esc(r.n)}${r.me?' · YOU':''}</b><br>${kk(esc(club(r.c).name)+' · '+plab(r))}</div><div style="text-align:right"><span class="mono sm">${r.g} G · ${r.a} A</span><br>${kk(i<10?sh(r)+'% vote share':'outside top 10')}</div></div>`;
   return G('pad s4',`<h2>Ballon d'Or radar ${kk('live polling')}</h2>${top.map(row).join('')||'<div class="empty">Builds as the season goes on.</div>'}
   ${mi>=4?`<div class="m c">···</div>${row(rows[mi],mi)}`:''}

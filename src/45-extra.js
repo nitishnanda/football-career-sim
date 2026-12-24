@@ -130,10 +130,11 @@ function promoRel(){
   for(const c of W.clubs)if(c.nl!=null){
     const was=c.lg;
     if(c.nl!==was){
-      c.lg=c.nl;c.b0=c.b0*.75+TMEAN[LGN[c.nl].tier]*.25;
+      c.lg=c.nl;c.b0=c.b0*.75+TMEAN[LGN[c.nl].tier]*.25;c.ea0=(c.ea0||0)*.35;c.ed0=(c.ed0||0)*.35;c.ea=(c.ea||0)*.35;c.ed=(c.ed||0)*.35;   // form in one division says little about the next
+     
       if(c.id===ST.me.cl||c.id===ST.me.parent)addMsg('club',LGN[c.nl].tier<LGN[was].tier?'Promoted: '+c.name:'Relegated: '+c.name,c.name+' will play in the '+LGN[c.nl].n+' next season.');
     }
-    delete c.nl;
+    c.nl=null;
   }
 }
 

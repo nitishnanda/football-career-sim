@@ -1,0 +1,663 @@
+From fcdbbfe94038ca64f8a07bf74ed0861048bda1fe Mon Sep 17 00:00:00 2001
+From: plan <plan@local>
+Date: Wed, 23 Dec 2026 21:35:38 +0100
+Subject: [PATCH 10/11] chore: stop tracking logs and compiled Python
+
+---
+ .gitignore                                    |   2 +
+ data/apif.log                                 |  16 --
+ data/build.log                                | 170 ------------------
+ data/build2.log                               |  37 ----
+ data/build3.log                               |  23 ---
+ data/enrich.log                               |   5 -
+ data/enrich2.log                              |   5 -
+ data/enrich3.log                              |   9 -
+ data/enrich4.log                              |   1 -
+ data/enrich5.log                              |  34 ----
+ data/evidence.log                             |  85 ---------
+ .../build_historical.cpython-313.pyc          | Bin 15067 -> 0 bytes
+ 12 files changed, 2 insertions(+), 385 deletions(-)
+ delete mode 100644 data/apif.log
+ delete mode 100644 data/build.log
+ delete mode 100644 data/build2.log
+ delete mode 100644 data/build3.log
+ delete mode 100644 data/enrich.log
+ delete mode 100644 data/enrich2.log
+ delete mode 100644 data/enrich3.log
+ delete mode 100644 data/enrich4.log
+ delete mode 100644 data/enrich5.log
+ delete mode 100644 data/evidence.log
+ delete mode 100644 scripts/__pycache__/build_historical.cpython-313.pyc
+
+diff --git a/.gitignore b/.gitignore
+index 5159f2b..b69f82b 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -4,3 +4,5 @@ data/apif_cache.json
+ data/apif_mp/
+ data/fd/
+ .DS_Store
++*.log
++__pycache__/
+diff --git a/data/apif.log b/data/apif.log
+deleted file mode 100644
+index 9c42fd7..0000000
+--- a/data/apif.log
++++ /dev/null
+@@ -1,16 +0,0 @@
+-teams 324
+-teams done 0 requests 0
+-teams done 25 requests 123
+-teams done 50 requests 249
+-teams done 75 requests 386
+-teams done 100 requests 508
+-teams done 125 requests 648
+-teams done 150 requests 761
+-teams done 175 requests 847
+-teams done 200 requests 968
+-teams done 225 requests 1132
+-teams done 250 requests 1227
+-teams done 275 requests 1348
+-teams done 300 requests 1483
+-arrivals after cut 144 leavers after cut 266
+-clubs 324 players 9724 requests used 1816
+diff --git a/data/build.log b/data/build.log
+deleted file mode 100644
+index 2b99bb0..0000000
+--- a/data/build.log
++++ /dev/null
+@@ -1,170 +0,0 @@
+-art 15 / 15
+-Premier League 20 (expected 20)
+-Championship 24 (expected 24)
+-League One 24 (expected 24)
+-League Two 24 (expected 24)
+-La Liga 20 (expected 20)
+-La Liga 2 22 (expected 22)
+-Primera Federación 40 (expected 40)
+-Bundesliga 18 (expected 18)
+-2. Bundesliga 18 (expected 18)
+-3. Liga 20 (expected 20)
+-Serie A 20 (expected 20)
+-Serie B 20 (expected 20)
+-Ligue 1 18 (expected 18)
+-Ligue 2 18 (expected 18)
+-Ligue 3 18 (expected 18)
+-club 50 / 324
+-club 100 / 324
+-club 150 / 324
+-club 200 / 324
+-club 250 / 324
+-club 300 / 324
+-club 324 / 324
+-squad 50 / 324
+-squad 100 / 324
+-squad 150 / 324
+-squad 200 / 324
+-squad 250 / 324
+-squad 300 / 324
+-squad 324 / 324
+-missing squad templates: 21 ['Arenas Club de Getxo', 'Real Avilés Industrial CF', 'Barakaldo CF', 'Athletic Bilbao B', 'CP Cacereño', 'CD Coria', 'Deportivo Fabril', 'CD Extremadura', 'UD Ourense', 'Águilas FC', 'CE Europa', 'Juventud de Torremolinos CF', 'UE Sant Andreu', 'CD Teruel', 'VFL Wolfsburg', 'TSG 1899 Hoffenheim II', 'FC Würzburger Kickers', 'AS Cannes', 'FC Fleury 91 (men)', 'VFC La Roche-sur-Yon', 'US Thionville Lusitanos']
+-unique players 6780
+-pl 50 / 6780
+-pl 100 / 6780
+-pl 150 / 6780
+-pl 200 / 6780
+-pl 250 / 6780
+-pl 300 / 6780
+-pl 350 / 6780
+-pl 400 / 6780
+-pl 450 / 6780
+-pl 500 / 6780
+-pl 550 / 6780
+-pl 600 / 6780
+-pl 650 / 6780
+-pl 700 / 6780
+-pl 750 / 6780
+-pl 800 / 6780
+-pl 850 / 6780
+-pl 900 / 6780
+-pl 950 / 6780
+-pl 1000 / 6780
+-pl 1050 / 6780
+-pl 1100 / 6780
+-pl 1150 / 6780
+-pl 1200 / 6780
+-pl 1250 / 6780
+-pl 1300 / 6780
+-pl 1350 / 6780
+-pl 1400 / 6780
+-pl 1450 / 6780
+-pl 1500 / 6780
+-pl 1550 / 6780
+-pl 1600 / 6780
+-pl 1650 / 6780
+-pl 1700 / 6780
+-pl 1750 / 6780
+-pl 1800 / 6780
+-pl 1850 / 6780
+-pl 1900 / 6780
+-pl 1950 / 6780
+-pl 2000 / 6780
+-pl 2050 / 6780
+-pl 2100 / 6780
+-pl 2150 / 6780
+-pl 2200 / 6780
+-pl 2250 / 6780
+-pl 2300 / 6780
+-pl 2350 / 6780
+-pl 2400 / 6780
+-pl 2450 / 6780
+-pl 2500 / 6780
+-pl 2550 / 6780
+-pl 2600 / 6780
+-pl 2650 / 6780
+-pl 2700 / 6780
+-pl 2750 / 6780
+-pl 2800 / 6780
+-pl 2850 / 6780
+-pl 2900 / 6780
+-pl 2950 / 6780
+-pl 3000 / 6780
+-pl 3050 / 6780
+-pl 3100 / 6780
+-pl 3150 / 6780
+-pl 3200 / 6780
+-pl 3250 / 6780
+-pl 3300 / 6780
+-pl 3350 / 6780
+-pl 3400 / 6780
+-pl 3450 / 6780
+-pl 3500 / 6780
+-pl 3550 / 6780
+-pl 3600 / 6780
+-pl 3650 / 6780
+-pl 3700 / 6780
+-pl 3750 / 6780
+-pl 3800 / 6780
+-pl 3850 / 6780
+-pl 3900 / 6780
+-pl 3950 / 6780
+-pl 4000 / 6780
+-pl 4050 / 6780
+-pl 4100 / 6780
+-pl 4150 / 6780
+-pl 4200 / 6780
+-pl 4250 / 6780
+-pl 4300 / 6780
+-pl 4350 / 6780
+-pl 4400 / 6780
+-pl 4450 / 6780
+-pl 4500 / 6780
+-pl 4550 / 6780
+-pl 4600 / 6780
+-pl 4650 / 6780
+-pl 4700 / 6780
+-pl 4750 / 6780
+-pl 4800 / 6780
+-pl 4850 / 6780
+-pl 4900 / 6780
+-pl 4950 / 6780
+-pl 5000 / 6780
+-pl 5050 / 6780
+-pl 5100 / 6780
+-pl 5150 / 6780
+-pl 5200 / 6780
+-pl 5250 / 6780
+-pl 5300 / 6780
+-pl 5350 / 6780
+-pl 5400 / 6780
+-pl 5450 / 6780
+-pl 5500 / 6780
+-pl 5550 / 6780
+-pl 5600 / 6780
+-pl 5650 / 6780
+-pl 5700 / 6780
+-pl 5750 / 6780
+-pl 5800 / 6780
+-pl 5850 / 6780
+-pl 5900 / 6780
+-pl 5950 / 6780
+-pl 6000 / 6780
+-pl 6050 / 6780
+-pl 6100 / 6780
+-pl 6150 / 6780
+-pl 6200 / 6780
+-pl 6250 / 6780
+-pl 6300 / 6780
+-pl 6350 / 6780
+-pl 6400 / 6780
+-pl 6450 / 6780
+-pl 6500 / 6780
+-pl 6550 / 6780
+-pl 6600 / 6780
+-pl 6650 / 6780
+-pl 6700 / 6780
+-pl 6750 / 6780
+-pl 6780 / 6780
+-players missing pos/birth: 730 ['Aaron Cresswell', 'Aaron Wan-Bissaka', 'Aarón Martín (footballer, born 1997)', 'Abdelwahed Wahib', 'Abdourahmane Mbodji', 'Abner Felipe', 'Abner Vinícius', 'Aboubakar Nagida', 'Achraf Hakimi', 'Adam Aznou', 'Adam Marušić', 'Adama Boiro', 'Adin Ličina', 'Adrian Gantenbein', 'Adrien Truffert', 'Adrià Pedrosa', 'Adrián Rodríguez Sojo', 'Adrián Zango Aguirrezabal', 'Aidan Harris', 'Ainsley Maitland-Niles']
+-clubs 324 players 6114
+diff --git a/data/build2.log b/data/build2.log
+deleted file mode 100644
+index c73373c..0000000
+--- a/data/build2.log
++++ /dev/null
+@@ -1,37 +0,0 @@
+-Premier League 20 (expected 20)
+-Championship 24 (expected 24)
+-League One 24 (expected 24)
+-League Two 24 (expected 24)
+-La Liga 20 (expected 20)
+-La Liga 2 22 (expected 22)
+-Primera Federación 40 (expected 40)
+-Bundesliga 18 (expected 18)
+-2. Bundesliga 18 (expected 18)
+-3. Liga 20 (expected 20)
+-Serie A 20 (expected 20)
+-Serie B 20 (expected 20)
+-Ligue 1 18 (expected 18)
+-Ligue 2 18 (expected 18)
+-Ligue 3 18 (expected 18)
+-clubm 50 / 324
+-clubm 100 / 324
+-clubm 150 / 324
+-clubm 200 / 324
+-clubm 250 / 324
+-clubm 300 / 324
+-clubm 324 / 324
+-sqh fetched 324
+-missing squad templates: 25 ['Arenas Club de Getxo', 'Real Avilés Industrial CF', 'Barakaldo CF', 'Athletic Bilbao B', 'CP Cacereño', 'CD Coria', 'Deportivo Fabril', 'CD Extremadura', 'UD Ourense', 'Águilas FC', 'CE Europa', 'Juventud de Torremolinos CF', 'UE Sant Andreu', 'CD Teruel', 'Arminia Bielefeld', 'VfL Bochum', 'Eintracht Braunschweig', 'FC Energie Cottbus', 'VFL Wolfsburg', 'TSG 1899 Hoffenheim II', 'FC Würzburger Kickers', 'AS Cannes', 'FC Fleury 91 (men)', 'VFC La Roche-sur-Yon', 'US Thionville Lusitanos']
+-clubs needing article fallback: 23
+-fullh fetched 23
+-unique players 6850
+-pl 50 / 366
+-pl 100 / 366
+-pl 150 / 366
+-pl 200 / 366
+-pl 250 / 366
+-pl 300 / 366
+-pl 350 / 366
+-pl 366 / 366
+-players missing pos/birth: 96 [':de:Eryk Grzywacz', 'Adrián Rodríguez (footballer)', 'Adrián Rodríguez Sojo', 'Adrián Zango Aguirrezabal', 'Albert García Pérez', 'Alejandro Palomares Tari', 'Alex Quevedo Barber', 'Anartz Peña Zulaika', 'Andrej Popović', 'Anthony Michel Khayat', 'Anthony Munda', 'Antonio David (footballer)', 'Arnau Forés Minguet', 'Benny Benagr', 'Callum Perry', 'Cheikh Tidiane Thiam', 'Christian McFarlane', 'César Bonafé Ceita', 'Daniel Ballard', 'David Muñoz Torres']
+-clubs 324 players 6913
+diff --git a/data/build3.log b/data/build3.log
+deleted file mode 100644
+index 9a65fad..0000000
+--- a/data/build3.log
++++ /dev/null
+@@ -1,23 +0,0 @@
+-Premier League 20 (expected 20)
+-Championship 24 (expected 24)
+-League One 24 (expected 24)
+-League Two 24 (expected 24)
+-La Liga 20 (expected 20)
+-La Liga 2 22 (expected 22)
+-Primera Federación 40 (expected 40)
+-Bundesliga 18 (expected 18)
+-2. Bundesliga 18 (expected 18)
+-3. Liga 20 (expected 20)
+-Serie A 20 (expected 20)
+-Serie B 20 (expected 20)
+-Ligue 1 18 (expected 18)
+-Ligue 2 18 (expected 18)
+-Ligue 3 18 (expected 18)
+-sqh2 fetched 324
+-missing squad templates: 25 ['Arenas Club de Getxo', 'Real Avilés Industrial CF', 'Barakaldo CF', 'Athletic Bilbao B', 'CP Cacereño', 'CD Coria', 'Deportivo Fabril', 'CD Extremadura', 'UD Ourense', 'Águilas FC', 'CE Europa', 'Juventud de Torremolinos CF', 'UE Sant Andreu', 'CD Teruel', 'VFL Wolfsburg', 'TSG 1899 Hoffenheim II', 'FC Würzburger Kickers', 'AC Milan', 'AC Monza', 'SSC Napoli', 'Parma Calcio 1913', 'AS Cannes', 'FC Fleury 91 (men)', 'VFC La Roche-sur-Yon', 'US Thionville Lusitanos']
+-clubs needing article fallback: 23
+-fullh2 fetched 23
+-unique players 6841
+-pl 10 / 10
+-players missing pos/birth: 96 [':de:Eryk Grzywacz', 'Adrián Rodríguez (footballer)', 'Adrián Rodríguez Sojo', 'Adrián Zango Aguirrezabal', 'Albert García Pérez', 'Alejandro Palomares Tari', 'Alex Quevedo Barber', 'Anartz Peña Zulaika', 'Andrej Popović', 'Anthony Michel Khayat', 'Anthony Munda', 'Antonio David (footballer)', 'Arnau Forés Minguet', 'Benny Benagr', 'Callum Perry', 'Cheikh Tidiane Thiam', 'Christian McFarlane', 'César Bonafé Ceita', 'Daniel Ballard', 'David Muñoz Torres']
+-clubs 324 players 6896
+diff --git a/data/enrich.log b/data/enrich.log
+deleted file mode 100644
+index 7e87bd4..0000000
+--- a/data/enrich.log
++++ /dev/null
+@@ -1,5 +0,0 @@
+-enriched 0 / 3167 requests 6
+-enriched 300 / 3167 requests 576
+-enriched 600 / 3167 requests 1219
+-enriched 900 / 3167 requests 1773
+-enriched 1200 / 3167 requests 2300
+diff --git a/data/enrich2.log b/data/enrich2.log
+deleted file mode 100644
+index 03cfd56..0000000
+--- a/data/enrich2.log
++++ /dev/null
+@@ -1,5 +0,0 @@
+-enriched 0 / 3167 requests 0
+-enriched 300 / 3167 requests 3
+-enriched 600 / 3167 requests 5
+-enriched 900 / 3167 requests 7
+-enriched 1200 / 3167 requests 9
+diff --git a/data/enrich3.log b/data/enrich3.log
+deleted file mode 100644
+index e83a043..0000000
+--- a/data/enrich3.log
++++ /dev/null
+@@ -1,9 +0,0 @@
+-enriched 150 / 3167 requests 0
+-enriched 300 / 3167 requests 0
+-enriched 450 / 3167 requests 0
+-enriched 600 / 3167 requests 0
+-enriched 750 / 3167 requests 0
+-enriched 900 / 3167 requests 0
+-enriched 1050 / 3167 requests 0
+-enriched 1200 / 3167 requests 0
+-enriched 1350 / 3167 requests 226
+diff --git a/data/enrich4.log b/data/enrich4.log
+deleted file mode 100644
+index 7f59ab3..0000000
+--- a/data/enrich4.log
++++ /dev/null
+@@ -1 +0,0 @@
+-to fetch 3167 of 3167
+diff --git a/data/enrich5.log b/data/enrich5.log
+deleted file mode 100644
+index 44c42d8..0000000
+--- a/data/enrich5.log
++++ /dev/null
+@@ -1,34 +0,0 @@
+-to fetch 3167 of 3167
+-fetched 100 / 3167 found 90 requests 0
+-fetched 200 / 3167 found 181 requests 0
+-fetched 300 / 3167 found 252 requests 0
+-fetched 400 / 3167 found 311 requests 0
+-fetched 500 / 3167 found 381 requests 0
+-fetched 600 / 3167 found 417 requests 0
+-fetched 700 / 3167 found 485 requests 0
+-fetched 800 / 3167 found 529 requests 0
+-fetched 900 / 3167 found 602 requests 0
+-fetched 1000 / 3167 found 675 requests 0
+-fetched 1100 / 3167 found 760 requests 0
+-fetched 1200 / 3167 found 839 requests 0
+-fetched 1300 / 3167 found 920 requests 0
+-fetched 1400 / 3167 found 984 requests 82
+-fetched 1500 / 3167 found 1027 requests 250
+-fetched 1600 / 3167 found 1089 requests 410
+-fetched 1700 / 3167 found 1148 requests 562
+-fetched 1800 / 3167 found 1204 requests 719
+-fetched 1900 / 3167 found 1274 requests 862
+-fetched 2000 / 3167 found 1330 requests 1023
+-fetched 2100 / 3167 found 1386 requests 1172
+-fetched 2200 / 3167 found 1441 requests 1332
+-fetched 2300 / 3167 found 1499 requests 1478
+-fetched 2400 / 3167 found 1574 requests 1619
+-fetched 2500 / 3167 found 1642 requests 1767
+-fetched 2600 / 3167 found 1691 requests 1924
+-fetched 2700 / 3167 found 1753 requests 2074
+-fetched 2800 / 3167 found 1802 requests 2225
+-fetched 2900 / 3167 found 1836 requests 2391
+-fetched 3000 / 3167 found 1865 requests 2562
+-fetched 3100 / 3167 found 1887 requests 2733
+-fetched 3167 / 3167 found 1894 requests 2844
+-done 1894 enriched of 3167
+diff --git a/data/evidence.log b/data/evidence.log
+deleted file mode 100644
+index bec5e26..0000000
+--- a/data/evidence.log
++++ /dev/null
+@@ -1,85 +0,0 @@
+-fixtures 2023 PL 380 requests 1
+-fixtures 2023 CH 557 requests 2
+-fixtures 2023 L1E 557 requests 3
+-fixtures 2023 L2E 557 requests 4
+-fixtures 2023 LL 380 requests 5
+-fixtures 2023 LL2 468 requests 6
+-fixtures 2023 PF1 380 requests 7
+-fixtures 2023 PF2 380 requests 8
+-fixtures 2023 BL 308 requests 9
+-fixtures 2023 BL2 308 requests 10
+-fixtures 2023 3L 380 requests 11
+-fixtures 2023 SA 380 requests 12
+-fixtures 2023 SB 390 requests 13
+-fixtures 2023 F1 308 requests 14
+-fixtures 2023 F2 382 requests 15
+-fixtures 2023 F3 306 requests 16
+-fixtures 2024 PL 380 requests 17
+-fixtures 2024 CH 557 requests 18
+-fixtures 2024 L1E 557 requests 19
+-fixtures 2024 L2E 557 requests 20
+-fixtures 2024 LL 380 requests 21
+-fixtures 2024 LL2 468 requests 22
+-fixtures 2024 PF1 380 requests 23
+-fixtures 2024 PF2 380 requests 24
+-fixtures 2024 BL 308 requests 25
+-fixtures 2024 BL2 308 requests 26
+-fixtures 2024 3L 380 requests 27
+-fixtures 2024 SA 380 requests 28
+-fixtures 2024 SB 390 requests 29
+-fixtures 2024 F1 308 requests 30
+-fixtures 2024 F2 310 requests 31
+-fixtures 2024 F3 273 requests 32
+-fixtures 2025 PL 380 requests 33
+-fixtures 2025 CH 558 requests 34
+-fixtures 2025 L1E 557 requests 35
+-fixtures 2025 L2E 557 requests 36
+-fixtures 2025 LL 380 requests 37
+-fixtures 2025 LL2 468 requests 38
+-fixtures 2025 PF1 380 requests 39
+-fixtures 2025 PF2 380 requests 40
+-fixtures 2025 BL 308 requests 41
+-fixtures 2025 BL2 308 requests 42
+-fixtures 2025 3L 380 requests 43
+-fixtures 2025 SA 380 requests 44
+-fixtures 2025 SB 390 requests 45
+-fixtures 2025 F1 308 requests 46
+-fixtures 2025 F2 310 requests 47
+-fixtures 2025 F3 306 requests 48
+-fixtures 2026 PL 380 requests 49
+-fixtures 2026 CH 552 requests 50
+-fixtures 2026 L1E 552 requests 51
+-fixtures 2026 L2E 552 requests 52
+-fixtures 2026 LL 380 requests 53
+-fixtures 2026 LL2 462 requests 54
+-fixtures 2026 PF1 380 requests 55
+-fixtures 2026 PF2 380 requests 56
+-fixtures 2026 BL 306 requests 57
+-fixtures 2026 BL2 306 requests 58
+-fixtures 2026 3L 380 requests 59
+-fixtures 2026 SA 380 requests 60
+-fixtures 2026 SB 380 requests 61
+-fixtures 2026 F1 306 requests 62
+-fixtures 2026 F2 306 requests 63
+-fixtures 2026 F3 306 requests 64
+-players 2025 PL 677 pages 34 requests 98
+-players 2025 LL 768 pages 39 requests 137
+-players 2025 BL 662 pages 34 requests 171
+-players 2025 SA 824 pages 42 requests 213
+-players 2025 F1 778 pages 39 requests 252
+-players 2024 PL 1127 pages 57 requests 309
+-players 2024 LL 1060 pages 53 requests 362
+-players 2024 BL 751 pages 38 requests 400
+-players 2024 SA 1039 pages 52 requests 452
+-players 2024 F1 923 pages 47 requests 499
+-players 2023 PL 1015 pages 51 requests 550
+-players 2023 LL 890 pages 45 requests 595
+-players 2023 BL 770 pages 39 requests 634
+-players 2023 SA 1062 pages 54 requests 688
+-players 2023 F1 859 pages 43 requests 731
+-players 2026 PL 528 pages 27 requests 758
+-players 2026 LL 604 pages 31 requests 789
+-players 2026 BL 475 pages 24 requests 813
+-players 2026 SA 638 pages 32 requests 845
+-players 2026 F1 485 pages 25 requests 870
+-done; requests used 870
+diff --git a/scripts/__pycache__/build_historical.cpython-313.pyc b/scripts/__pycache__/build_historical.cpython-313.pyc
+deleted file mode 100644
+index f23cdac7c5a032b7a826804873de8f845d09d532..0000000000000000000000000000000000000000
+GIT binary patch
+literal 0
+HcmV?d00001
+
+literal 15067
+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
+X$WZ#g;C^Iq{=uooMqsGY2=)H~$-rdv
+

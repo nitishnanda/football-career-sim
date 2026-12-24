@@ -4,7 +4,7 @@ const GRP={all:null,GK:['GK'],DEF:['CB','FB'],MID:['DM','CM','AM'],ATT:['W','ST'
 const SLOTXY=[[50,90],[36,74],[64,74],[11,67],[89,67],[37,56],[63,56],[50,39],[14,31],[86,31],[50,14]];   // GK CB CB FB FB DM CM AM W W ST on a 4-2-3-1
 const f1=x=>x==null?'-':(+x).toFixed(1);
 const plink=(p,txt)=>p&&p.me?`<b>${esc(p.n)}</b> <span class="pill hot">YOU</span>`:p&&typeof p.id==='number'?`<a class="lk" data-a="pcard" data-v="${p.id}">${esc(txt||p.n)}</a>`:esc(txt||(p?p.n:''));
-const clink=(c,txt)=>`<a class="lk" data-a="ccard" data-v="${c.id}">${esc(txt||c.name)}</a>`;
+const clink=(c,txt)=>`<a class="lk" data-a="ccard" data-v="${c.id}">${txt?'':logoS(c.name)}${esc(txt||c.name)}</a>`;
 
 /* ---- season state helpers ---- */
 function curWeek(){let w=0;for(const lg in ST.res)for(const k in ST.res[lg])w=Math.max(w,+k);return w}

@@ -1,0 +1,141 @@
+From bf83731daadd6bb9bfb7436fb41abbcf0563c163 Mon Sep 17 00:00:00 2001
+From: plan <plan@local>
+Date: Wed, 23 Dec 2026 21:06:46 +0100
+Subject: [PATCH 02/11] perf: compile the rating model and keep player objects
+ in one shape
+
+---
+ src/20-world.js  |  4 ++--
+ src/30-match.js  |  4 ++--
+ src/31-lines.js  | 44 +++++++++++++++++++++++++++++++++++++-------
+ src/40-career.js |  2 +-
+ src/45-extra.js  |  2 +-
+ 5 files changed, 43 insertions(+), 13 deletions(-)
+
+diff --git a/src/20-world.js b/src/20-world.js
+index 1888c76..59f8f36 100644
+--- a/src/20-world.js
++++ b/src/20-world.js
+@@ -81,7 +81,7 @@ function addPlayer(g,c,pos,ovr,age,pa,real){
+     for(let t=0;nm.has(n)&&t<14;t++)n=g.pick(pl[0])+' '+g.pick(pl[1]);
+     if(nm.has(n))n+=' '+String.fromCharCode(65+g.int(0,25))+'.';
+     nm.add(n)}
+-  const sh=[pkShiftOf(n),tkShiftOf(n),iqShiftOf(n)],p={id,n,nat,pos,age,pks:sh[0],tks:sh[1],iqs:sh[2],pa:Math.round((pa||ovr/fAge(age,pos,null,sh))*10)/10,dv:0,ovr,cl:c.id,g:0,a:0,ap:0,rs:0,eg:0,cs:0,pk:age>=29?Math.min(ovr+12,Math.round(ovr/fAge(age,pos,null,sh))):ovr};   // pk: best rating reached (estimated for veterans at the start)
++  const sh=[pkShiftOf(n),tkShiftOf(n),iqShiftOf(n)],p={id,n,nat,pos,age,pks:sh[0],tks:sh[1],iqs:sh[2],pa:Math.round((pa||ovr/fAge(age,pos,null,sh))*10)/10,dv:0,ovr,cl:c.id,g:0,a:0,ap:0,rs:0,eg:0,cs:0,pk:age>=29?Math.min(ovr+12,Math.round(ovr/fAge(age,pos,null,sh))):ovr,sd:undefined,fl:undefined,fk:undefined,gs:null,asr:null,pf:null,gm:null,mn:0,st:0,x:[],zp:0,o0:null,ovf:null,ce:null,wg:null,jn:null,_sfa:null,_sf:1};   // every field a player can ever have is listed here, in one order, so the engine can read players fast. pk: best rating reached (estimated for veterans at the start)
+   if(SIDED[pos])p.sd=(real&&real.sd)||pickSide(c,n,pos);
+   if(real&&real.fl)p.fl=1;
+   if(!real)p.fk=1;   // made-up regen or signing: not a real player
+@@ -267,7 +267,7 @@ function rollWorld(){
+     for(const id of c.sq.slice()){
+       const p=W.pl[id],dvN=clamp(p.dv*.75+g.norm(0,1.5),-8,8),o0=p.o0!=null?p.o0:p.ovr;
+       p.age++;p.dv=dvN;const nom=ovrAt(p.pa,p.age,dvN,p);
+-      p.ovr=p.gm!=null&&p.age<=25&&nom>o0?Math.round(o0+p.gm*(nom-o0)):nom;p.o0=p.ovr;delete p.ovf;p.pk=Math.max(p.pk||p.ovr,p.ovr);
++      p.ovr=p.gm!=null&&p.age<=25&&nom>o0?Math.round(o0+p.gm*(nom-o0)):nom;p.o0=p.ovr;p.ovf=null;p.pk=Math.max(p.pk||p.ovr,p.ovr);
+       if(p.age>=43||(p.age>=34&&g.chance((p.age-33)*.17))){p.cl=-1;W.free.push(id);c.sq=c.sq.filter(x=>x!==id)}
+     }
+     c.base=clamp(c.b0+.8*(c.base-c.b0)+g.norm(0,1.2),c.b0-7,c.b0+7);
+diff --git a/src/30-match.js b/src/30-match.js
+index b12279c..f304503 100644
+--- a/src/30-match.js
++++ b/src/30-match.js
+@@ -15,7 +15,7 @@ function pickXI(c,g){
+   for(const pos of SLOTS){
+     const s=used[pos]=used[pos]||0,k=NSL[pos],L=bp[pos];used[pos]++;
+     let p=L[s];if(g.r()<.1&&L[k+s])p=L[k+s];
+-    xi.push({p,pos,min:90,from:1});
++    xi.push({p,pos,min:90,from:1,g:0,a:0,sub:false,me:false,iv:null,act:0});
+   }
+   return xi;
+ }
+@@ -86,7 +86,7 @@ function addSubs(xi,c,g){
+   for(const{x,F}of outs){
+     let rep=(bp[x.pos]||[]).find(p=>!used.has(p.id));
+     if(!rep)rep=c.sq.map(id=>ST.W.pl[id]).find(p=>p&&!used.has(p.id)&&p.pos!=='GK');
+-    if(!rep)continue;used.add(rep.id);xi.push({p:rep,pos:x.pos,min:90-F,from:F+1,sub:true});
++    if(!rep)continue;used.add(rep.id);xi.push({p:rep,pos:x.pos,min:90-F,from:F+1,g:0,a:0,sub:true,me:false,iv:null,act:0});
+   }
+ }
+ // Sofascore-style 0-10 rating: baseline + result + goals/assists + defensive record + quality + performance
+diff --git a/src/31-lines.js b/src/31-lines.js
+index 1ceacb7..dabd416 100644
+--- a/src/31-lines.js
++++ b/src/31-lines.js
+@@ -33,15 +33,45 @@ function simLine(g,pos,min,gl,as,gf,ga,poss,opx,q,xm,vol,red,gcOn){
+ const possOf=(sh,sa,g,neutral)=>clamp((neutral?.5:.52)+.011*(sh.m-sa.m)+g.norm(0,.03),.3,.72);
+ // Same model without drawing every stat: expected stat counts plus the matching random spread. Used for AI players
+ // in matches the user does not see in detail, so a season sims fast; the distribution matches simLine.
++// The model is compiled once per position into flat arrays (FM): every category score is a weighted sum of stats, so
++// the weights are worked out up front. Draws the same random numbers in the same order as before.
++const _FM={},_MU=new Float64Array(GSK.length),_RW=new Float64Array(5),_SC=[0,0,0,0,0],_LV=new Float64Array(11);
++const GIX={};GSK.forEach((k,i)=>GIX[k]=i);
++function fastModel(pos){
++  if(_FM[pos])return _FM[pos];
++  const G=RM.gen[pos]||RM.gen.CM,GP=RM.gen[pos]||{},M=RM.model[pos]||RM.model.CM,w=M.w,n=GSK.length;
++  const on=new Uint8Array(n),m0=new Float64Array(n),kp=new Float64Array(n),kq=new Float64Array(n),vr=new Float64Array(n),W=new Float64Array(n),cat=new Int8Array(n).fill(-1);
++  GSK.forEach((s,i)=>{const P=G[s];if(P){on[i]=1;m0[i]=P[0];kp[i]=P[1];kq[i]=P[2];vr[i]=(w[s]||0)**2*P[3]}W[i]=w[s]||0;BKSTL.forEach((ks,c)=>{if(ks.includes(s))cat[i]=c})});
++  // what an average game contributes, by category: a part that scales with minutes and a part that does not (win, loss)
++  const e1=[0,0,0,0,0],e0=[0,0,0,0,0];
++  BKSTL.forEach((ks,c)=>ks.forEach(k=>{const v=w[k]||0;if(k==='win'||k==='loss')e0[c]+=v*bkExp(pos,k,1,GP);else e1[c]+=v*bkExp(pos,k,1,GP)}));
++  e1[1]+=.5*((w.g||0)*bkExp(pos,'g',1,GP)+(w.g2||0)*bkExp(pos,'g2',1,GP));e1[2]+=.3*(w.a||0)*bkExp(pos,'a',1,GP);
++  const B=BKP[pos]||BKP.CM;
++  return _FM[pos]={on,m0,kp,kq,vr,W,cat,e1,e0,qref:G.qref,sd2:(M.sd||.25)**2,g:w.g||0,g2:w.g2||0,a:w.a||0,win:w.win||0,loss:w.loss||0,gd:w.gd||0,gc:w.gc||0,cs:w.cs||0,c:B.c,k:B.sd.map(x=>B.k*x),kb:B.sd.map(x=>B.k*x*B.b)};
++}
+ function ratingFast(g,pos,min,gl,as,gf,ga,poss,opx,q,acc,gcOn){
+-  const G=RM.gen[pos]||RM.gen.CM,M=RM.model[pos]||RM.model.CM,W_=M.w;
+-  let v=0;
+-  const mus={};
+-  for(const s of GSK){const P=G[s];if(!P)continue;let mu=P[0]*min/90*Math.exp(P[1]*(poss-.5)+P[2]*(q-G.qref));if(s==='sv')mu*=opx;mus[s]=mu;const w=W_[s]||0;v+=w*w*mu*P[3]}
+-  if(acc)addLine(acc,mus,gl,as,g);
++  const F_=fastModel(pos),mu=_MU,n=GSK.length,m=min/90,r=_RW;let v=0;
++  for(let i=0;i<n;i++){
++    if(!F_.on[i]){mu[i]=0;continue}
++    let x=F_.m0[i]*min/90*Math.exp(F_.kp[i]*(poss-.5)+F_.kq[i]*(q-F_.qref));if(i===GIX.sv)x*=opx;
++    mu[i]=x;v+=F_.vr[i]*x;
++  }
++  if(acc)addFast(acc,mu,gl,as,g);
+   const gc=gcOn!=null?gcOn:(min>=85?ga:ga*min/90),back=pos==='GK'||pos==='CB'||pos==='FB';
+-  Object.assign(mus,{m90:min/90,short:min<25?1:0,g:gl,g2:Math.max(0,gl-1),a:as,gc:back?gc:0,cs:(gc===0&&min>=60&&(back||pos==='DM'))?1:0,win:gf>ga?1:0,loss:gf<ga?1:0,gd:clamp(gf-ga,-3,3)});
+-  return rateOf(pos,bkScores(pos,mus,g.norm(0,Math.sqrt(v+(M.sd||.25)**2))));
++  for(let c=0;c<5;c++)r[c]=-F_.e1[c]*m-F_.e0[c];
++  for(let i=0;i<n;i++)if(F_.cat[i]>=0)r[F_.cat[i]]+=F_.W[i]*mu[i];
++  const G=F_.g*gl+F_.g2*Math.max(0,gl-1),A=F_.a*as;
++  r[0]+=G+A+(gf>ga?F_.win:0)+(gf<ga?F_.loss:0)+F_.gd*clamp(gf-ga,-3,3);r[1]+=.5*G;r[2]+=.3*A;
++  if(back)r[4]+=F_.gc*gc;if(gc===0&&min>=60&&(back||pos==='DM'))r[4]+=F_.cs;
++  r[0]+=g.norm(0,Math.sqrt(v+F_.sd2));
++  for(let c=0;c<5;c++)_SC[c]=clamp(F_.c+r[c]/(r[c]>0?F_.kb[c]:F_.k[c]),-1,1);
++  return rateOf(pos,_SC);
++}
++// addLine for the flat arrays (same order as XK)
++function addFast(acc,u,gl,as,g){
++  const I=GIX,v=_LV;
++  v[0]=u[I.shoff]+u[I.sotng]+gl;v[1]=u[I.kpx]+as;v[2]=u[I.drs];v[3]=u[I.drs]+u[I.drf];v[4]=u[I.tk];v[5]=u[I.ic];v[6]=u[I.pas];v[7]=u[I.pas]-u[I.pmiss];v[8]=u[I.duw]+u[I.dul];v[9]=u[I.duw];v[10]=u[I.sv];
++  for(let i=0;i<11;i++){const fl=Math.floor(v[i]);acc[i]=(acc[i]||0)+fl+(g.r()<v[i]-fl?1:0)}
+ }
+ // What moved a rating: each stat's contribution relative to an average full game at the position
+ const FLAB={g:'Goals',g2:'Extra goals',a:'Assists',shoff:'Shots off target',sotng:'Shots on target (saved)',kpx:'Key passes',pas:'Passes',pmiss:'Misplaced passes',tk:'Tackles',bl:'Blocks',ic:'Interceptions',duw:'Duels won',dul:'Duels lost',drs:'Dribbles completed',drf:'Dribbles lost',past:'Dribbled past',fd:'Fouls won',fc:'Fouls committed',yc:'Yellow card',rc:'Red card',pw:'Penalty won',pcm:'Penalty conceded',pm:'Penalty missed',off:'Offsides',sv:'Saves',gc:'Goals conceded',cs:'Clean sheet',win:'Win',loss:'Defeat',gd:'Goal difference'};
+diff --git a/src/40-career.js b/src/40-career.js
+index eaea0a5..b9ced68 100644
+--- a/src/40-career.js
++++ b/src/40-career.js
+@@ -99,7 +99,7 @@ function setupSeason(){
+   const W=ST.W;
+   for(const c of W.clubs)c.t={p:0,w:0,d:0,l:0,gf:0,ga:0};
+   ST.res={};ST.news=ST.news||[];
+-  for(const p of W.pl){p.g=p.a=p.ap=p.rs=p.eg=p.cs=p.mn=p.st=0;p.x=[];p.zp=0;p.o0=p.ovr;delete p.ovf}
++  for(const p of W.pl){p.g=p.a=p.ap=p.rs=p.eg=p.cs=p.mn=p.st=0;p.x=[];p.zp=0;p.o0=p.ovr;p.ovf=null}
+   ST.me.zp=0;ST.me.o0=ST.me.ovr;
+   const cand=[];
+   for(let lg=0;lg<NTOP;lg++){
+diff --git a/src/45-extra.js b/src/45-extra.js
+index 261bd54..a631ec4 100644
+--- a/src/45-extra.js
++++ b/src/45-extra.js
+@@ -133,7 +133,7 @@ function promoRel(){
+       c.lg=c.nl;c.b0=c.b0*.75+TMEAN[LGN[c.nl].tier]*.25;
+       if(c.id===ST.me.cl||c.id===ST.me.parent)addMsg('club',LGN[c.nl].tier<LGN[was].tier?'Promoted: '+c.name:'Relegated: '+c.name,c.name+' will play in the '+LGN[c.nl].n+' next season.');
+     }
+-    delete c.nl;
++    c.nl=null;
+   }
+ }
+ 

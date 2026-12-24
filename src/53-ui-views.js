@@ -174,7 +174,7 @@ function render(){
 let AWK='bdo';
 function vAwards(lg,ps){
   const me=ST.me;let rows=[],title='',unit='';
-  if(AWK==='bdo'){const r=race().slice(0,8),top=r[0]?r[0].sc:1;rows=r.map(x=>({n:x.n,c:x.c,me:x.me,w:Math.exp((x.sc-top)/Math.max(2,Math.abs(top)*.18)),line:x.g+' G · '+x.a+' A',id:x.id}));title="Ballon d'Or race";unit='across the top five leagues'}
+  if(AWK==='bdo'){const r=race().slice(0,8),od=bdoOdds(r,8);rows=r.map((x,i)=>({n:x.n,c:x.c,me:x.me,w:od[i],line:x.g+' G · '+x.a+' A',id:x.id}));title="Ballon d'Or race";unit='across the top five leagues'}
   else if(AWK==='gb'){const r=ps.slice().sort((a,b)=>b.g-a.g||b.a-a.a).slice(0,8),top=r[0]?r[0].g:0;rows=r.map(p=>({n:p.n,c:p.cl,me:p.me,w:Math.exp((p.g-top)/2.2),line:p.g+' goals · '+p.ap+' apps',p}));title='Golden Boot race';unit=LGN[lg].n}
   else{const r=ST.W.pl.filter(p=>p.cl>=0&&p.age<=21&&p.ap>=3&&club(p.cl).lg<NTOP).map(p=>({p,sc:pscore(p.pos,p.ap,p.g,p.a,p.rs/p.ap,p.eg,p.cs,0,p.ovr,1)}));
     if(me.age<=21&&me.ss.lg.ap>=3&&club(me.cl).lg<NTOP)r.push({me:1,sc:pscore(me.pos,me.ss.lg.ap,me.ss.lg.g,me.ss.lg.a,me.ss.lg.rs/me.ss.lg.rn,0,me.ss.lg.cs,0,me.ovr,1),p:{n:me.name,cl:me.cl,g:me.ss.lg.g,a:me.ss.lg.a}});

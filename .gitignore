@@ -4,3 +4,5 @@ data/apif_cache.json
 data/apif_mp/
 data/fd/
 .DS_Store
+*.log
+__pycache__/

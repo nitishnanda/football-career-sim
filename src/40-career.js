@@ -99,7 +99,7 @@ function setupSeason(){
   const W=ST.W;
   for(const c of W.clubs)c.t={p:0,w:0,d:0,l:0,gf:0,ga:0};
   ST.res={};ST.news=ST.news||[];
-  for(const p of W.pl){p.g=p.a=p.ap=p.rs=p.eg=p.cs=p.mn=p.st=0;p.x=[];p.zp=0;p.o0=p.ovr;delete p.ovf}
+  for(const p of W.pl){p.g=p.a=p.ap=p.rs=p.eg=p.cs=p.mn=p.st=0;p.x=[];p.zp=0;p.o0=p.ovr;p.ovf=null}
   ST.me.zp=0;ST.me.o0=ST.me.ovr;
   const cand=[];
   for(let lg=0;lg<NTOP;lg++){
@@ -266,12 +266,21 @@ const BDOPB={"ST": 2.5, "W": -1.2, "AM": -0.06, "CM": 2.97, "DM": 0.12, "FB": -7
 function pscore(pos,ap,g,a,avg,eg,cs,tb,ovr,vis){
   const mu=(RM&&RM.real[pos]?RM.real[pos].mean:RAVG);
   const b=BDOW.wr*(avg-mu)+(g+eg*.8)*PGV[pos]+a*BDOW.wa+((pos==='GK'||pos==='CB')?cs*BDOW.csw:0);
-  return b*Math.min(1,Math.sqrt(ap/28))*vis+BDOW.wt*tb+Math.max(0,ovr-78)*BDOW.wo+(BDOPB[pos]||0);
+  const sc=b*Math.min(1,Math.sqrt(ap/28))*vis+BDOW.wt*tb+Math.max(0,ovr-78)*BDOW.wo+(BDOPB[pos]||0)*Math.min(1,ap/30);   // the position allowance is earned over a season, not handed out after four games
+  return sc>55?55+(sc-55)*.6:sc;   // a freak season still wins, but not by a street
 }
+/* Before the season has said much, voters go on reputation: what a player of this standing, position and club usually scores.
+   prog = share of the league season played. The live score is a blend, so October looks like a real shortlist and May looks like the final vote. */
+const BDOREP={ST:4,W:4,AM:2,CM:0,DM:-3,FB:-7,CB:-6,GK:-9};
+const repScore=(pos,ovr,eu)=>(20+2.2*(ovr-78)+(BDOREP[pos]||0))*(eu?1:.75);
+const seasonProg=()=>{let a=0,n=0;for(const c of ST.W.clubs)if(c.lg<NTOP){a+=(c.t.w+c.t.d+c.t.l)/LGN[c.lg].md;n++}return n?clamp(a/n,0,1):0};
+// chance of winning from the scores: wide open early, decided late. Every screen that shows a percentage uses this.
+function bdoOdds(rows,n){const T=4+7*(1-seasonProg()),top=rows.length?rows[0].sc:0,a=rows.slice(0,n||10).map(r=>Math.exp((r.sc-top)/T)),s=a.reduce((x,y)=>x+y,0)||1;return a.map(x=>x/s)}
 function race(){
-  const W=ST.W,me=ST.me,L=me.ss.lg,rows=[];
-  for(const p of W.pl)if(p.cl>=0&&p.ap>=4&&club(p.cl).lg<NTOP)rows.push({n:p.n,c:p.cl,pos:p.pos,sd:p.sd,g:p.g,a:p.a,ap:p.ap,sc:pscore(p.pos,p.ap,p.g,p.a,p.rs/p.ap,p.eg,p.cs,eurPts(p.cl).pts,p.ovr,eurPts(p.cl).eu?1:.75)});
-  if(L.ap>=4&&club(me.cl).lg<NTOP)rows.push({n:me.name,c:me.cl,me:1,pos:me.pos,sd:me.sd,g:L.g,a:L.a,ap:L.ap,sc:pscore(me.pos,L.ap,L.g,L.a,L.rs/L.rn,me.ss.eu.g,L.cs,eurPts(me.cl).pts,me.ovr,eurPts(me.cl).eu?1:.75)});
+  const W=ST.W,me=ST.me,L=me.ss.lg,rows=[],pg=seasonProg(),mn=Math.max(4,Math.floor(38*pg*.5));
+  const live=(pos,ovr,eu,sc)=>{const w=Math.pow(pg,.7);return w*sc+(1-w)*repScore(pos,ovr,eu)};
+  for(const p of W.pl)if(p.cl>=0&&p.ap>=mn&&club(p.cl).lg<NTOP){const e=eurPts(p.cl);rows.push({n:p.n,c:p.cl,pos:p.pos,sd:p.sd,g:p.g,a:p.a,ap:p.ap,id:p.id,sc:live(p.pos,p.ovr,e.eu,pscore(p.pos,p.ap,p.g,p.a,p.rs/p.ap,p.eg,p.cs,e.pts,p.ovr,e.eu?1:.75))})}
+  if(L.ap>=mn&&club(me.cl).lg<NTOP){const e=eurPts(me.cl);rows.push({n:me.name,c:me.cl,me:1,pos:me.pos,sd:me.sd,g:L.g,a:L.a,ap:L.ap,sc:live(me.pos,me.ovr,e.eu,pscore(me.pos,L.ap,L.g,L.a,L.rs/L.rn,me.ss.eu.g,L.cs,e.pts,me.ovr,e.eu?1:.75))})}
   for(const r of rows)r.sc=bdoAdj(r.sc,r.me,r.n);
   return rows.sort((a,b)=>b.sc-a.sc);
 }
