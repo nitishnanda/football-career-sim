@@ -78,10 +78,12 @@ extension Engine {
     func bench() async {
         let clock = ContinuousClock()
         func toKickOff() async throws {
-            while let choice: PendingData = try await view("pending") {
+            for _ in 0..<5 {   // the offers, then the training choice that opens the season
+                guard let choice: PendingData = try await view("pending") else { return }
                 try await answer()
-                if choice.type == "training" { break }
+                if choice.type == "training" { return }
             }
+            throw EngineError.badReply
         }
         func seconds(_ time: Duration) -> String { (time / .seconds(1)).formatted(.number.precision(.fractionLength(2))) }
         do {

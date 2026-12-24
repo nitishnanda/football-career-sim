@@ -23,9 +23,10 @@ jobs:
       fail-fast: false
       matrix:
         mac: [xcode-27, macos-26]   # the newest iOS, and iOS 26, the oldest the app supports
-    name: ${{ matrix.mac }}
+        part: [tests, pictures]     # on separate Macs: the xcode-27 ones have frozen during long runs, and a frozen one loses its log
+    name: ${{ matrix.mac }} ${{ matrix.part }}
     runs-on: ${{ matrix.mac }}
-    timeout-minutes: 45
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
 
@@ -60,22 +61,17 @@ jobs:
           xcrun simctl status_bar "$ID" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
 
       - name: Test (saves, crash recovery, ten matches, every tab)
+        if: matrix.part == 'tests'
         timeout-minutes: 15
         run: |
           set -o pipefail
           xcodebuild test-without-building -project ios/FootballCareer.xcodeproj -scheme FootballCareer -destination "id=$SIM" -derivedDataPath build -parallel-testing-enabled NO | tee xcode.log | xcbeautify --renderer github-actions
 
-      - name: Time a season
-        timeout-minutes: 5
-        run: |
-          xcrun simctl install "$SIM" build/Build/Products/Debug-iphonesimulator/FootballCareer.app
-          xcrun simctl launch --console-pty --terminate-running-process "$SIM" com.footballcareersim.app -demo -bench | tee bench.txt
-          grep SEASON bench.txt >> "$GITHUB_STEP_SUMMARY"
-          ! grep -q failed bench.txt
-
       - name: Take a picture of every tab
+        if: matrix.part == 'pictures'
         timeout-minutes: 10
         run: |
+          xcrun simctl install "$SIM" build/Build/Products/Debug-iphonesimulator/FootballCareer.app
           mkdir shots
           for tab in season team league career search; do
             xcrun simctl launch --console-pty --terminate-running-process "$SIM" com.footballcareersim.app -demo -tab $tab -query Arsenal > demo.txt 2>&1 &
@@ -86,17 +82,31 @@ jobs:
           done
 
       - name: Print the pictures into the log, for places that cannot download the upload
+        if: matrix.part == 'pictures'
         run: |
           for f in shots/*.png; do
             echo "::group::$f"; echo "PICTURE $f"; base64 -i "$f" | tr -d '\n' | fold -w 4000; echo; echo "END PICTURE"; echo "::endgroup::"
           done
 
       - uses: actions/upload-artifact@v4
+        if: matrix.part == 'pictures'
         with:
           name: screenshots-${{ matrix.mac }}
           path: shots/*.png
           if-no-files-found: error
 
+      - name: Time a season
+        if: matrix.part == 'pictures'
+        timeout-minutes: 5
+        run: |
+          xcrun simctl launch --console-pty --terminate-running-process "$SIM" com.footballcareersim.app -demo -bench > bench.txt 2>&1 &
+          for i in $(seq 180); do grep -qE 'SEASON (4|failed)' bench.txt && break; sleep 1; done
+          xcrun simctl terminate "$SIM" com.footballcareersim.app || true
+          cat bench.txt
+          grep SEASON bench.txt >> "$GITHUB_STEP_SUMMARY"
+          grep -q 'SEASON 4' bench.txt
+
       - name: Show the end of the Xcode log
         if: failure()
+        timeout-minutes: 2
         run: tail -80 xcode.log; ps -Ao pid,etime,%cpu,%mem,comm -r | head -20
