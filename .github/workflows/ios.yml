@@ -90,6 +90,9 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild test-without-building -project ios/FootballCareer.xcodeproj -scheme FootballCareer -destination "id=$SIM" -derivedDataPath build -parallel-testing-enabled NO | tee xcode.log | xcbeautify --renderer github-actions
+      - name: What VoiceOver reads on the Season screen, and any test that failed
+        if: matrix.part == 'tests' && !cancelled()
+        run: grep -aE "VOICEOVER|recorded an issue|↳|: error:" xcode.log || true
 
       - name: Take a picture of every tab
         if: matrix.part == 'pictures'

@@ -82,6 +82,7 @@ struct SaveStoreTests {
             try await Task.sleep(for: .milliseconds(100))
             read = items(window)
         }
+        for item in read { print("VOICEOVER \(largestText ? "largest" : "usual"): \(item)") }
         let stats = largestText ? ["Apps, \\d+", "Goals, \\d+", "Assists, \\d+", "Rating, .+"] : ["Apps \\d+, goals \\d+, assists \\d+, average rating [\\d.]+"]
         let match = "(Won|Drew|Lost) \\d+ to \\d+ against .+\\. (Your rating [\\d.]+|No rating)"
         let place = "Number \\d+, .+, \\d+ points, goal difference [+-]?\\d+(\\. Your club)?"
@@ -91,7 +92,8 @@ struct SaveStoreTests {
         let found = Array(read[start...].prefix(expected.count))
         try #require(found.count == expected.count, "\(read)")
         for (item, pattern) in zip(found, expected) { #expect(item.range(of: "^(\(pattern))$", options: .regularExpression) != nil, "\(item) is not \(pattern)") }
-        for item in read[(start + expected.count)...] { Issue.record("one item too many: \(item)") }
+        let bar = ["Season", "Your player and settings"]   // the navigation bar, which comes before or after the rest
+        for item in read[..<start] + read[(start + expected.count)...] where !bar.contains(item) { Issue.record("one item too many: \(item)") }
     }
 }
 
