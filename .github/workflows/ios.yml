@@ -19,7 +19,12 @@ concurrency:
 
 jobs:
   app:
-    runs-on: xcode-27
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [xcode-27, macos-26]   # the newest iOS, and iOS 26, the oldest the app supports
+    name: ${{ matrix.mac }}
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -76,6 +81,6 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.mac }}
           path: shots/*.png
           if-no-files-found: error
