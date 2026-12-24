@@ -42,10 +42,16 @@ final class UITests: XCTestCase {
     }
 
     @MainActor func testEveryTabShowsTheCareer() {
-        let app = demo("-query", "Arsenal")
-        for (tab, text) in [("Team", "Line-up"), ("League", "Table"), ("Career", "When you peak"), ("Season", "Last match"), ("Search", "Clubs")] {
+        let app = demo()
+        for (tab, text) in [("Team", "Line-up"), ("League", "Table"), ("Career", "When you peak"), ("Season", "Last match")] {
             app.tabBars.buttons[tab].firstMatch.tap()
             XCTAssertTrue(app.staticTexts[text].firstMatch.waitForExistence(timeout: 30), tab + " is empty")
         }
+        app.tabBars.buttons["Search"].firstMatch.tap()
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 30), "there is no search field")
+        field.tap()
+        field.typeText("Arsenal")
+        XCTAssertTrue(app.staticTexts["Clubs"].firstMatch.waitForExistence(timeout: 30), "searching finds nothing")
     }
 }

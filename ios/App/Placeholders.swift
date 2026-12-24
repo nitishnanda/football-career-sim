@@ -203,7 +203,12 @@ struct SearchView: View {
                 }
             }
         }
-        .searchable(text: $query, prompt: "Players and clubs")
+        .searchable(text: $query, placement: field, prompt: "Players and clubs")
+    }
+
+    /// iOS 26 puts the field at the bottom, in place of the tab bar. iOS 27 puts it under the title and hides it until you pull down, so keep it open there.
+    private var field: SearchFieldPlacement {
+        if #available(iOS 27, *) { .navigationBarDrawer(displayMode: .always) } else { .automatic }
     }
 }
 
