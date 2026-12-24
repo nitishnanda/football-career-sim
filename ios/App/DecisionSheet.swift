@@ -199,8 +199,11 @@ private struct Offer: View {
                 if offer.canAccept == true { button(offer.kind == "retire" ? "Retire" : "Accept", "acc", quiet: offer.kind == "retire") { accept(offer) } }
                 let more = [("Push the bid", "push", offer.canPush), ("Ask to leave", "ask", offer.canAsk), ("Counter on wages", "ctr", offer.canCounter), ("Reject", "rej", offer.canReject)].filter { $0.2 == true }
                 if !more.isEmpty {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: textSize.isAccessibilitySize ? 1 : 2), spacing: 10) {
-                        ForEach(more, id: \.1) { label, action, _ in button(label, action, quiet: true) { await engine.act(action, offer.index) } }
+                    let across = textSize.isAccessibilitySize ? 1 : 2
+                    Grid(horizontalSpacing: 10, verticalSpacing: 10) {   // not a lazy one, which hides what is off the screen from VoiceOver
+                        ForEach(Array(stride(from: 0, to: more.count, by: across)), id: \.self) { row in
+                            GridRow { ForEach(more[row..<min(row + across, more.count)], id: \.1) { label, action, _ in button(label, action, quiet: true) { await engine.act(action, offer.index) } } }
+                        }
                     }
                 }
             }

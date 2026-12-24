@@ -30,7 +30,7 @@ struct CreateSheet: View {
                 TextField("Name", text: player.name, prompt: Text("Your player").foregroundStyle(Theme.secondary))
                     .textInputAutocapitalization(.words).autocorrectionDisabled().submitLabel(.done)
                     .frame(minHeight: Theme.tap)
-                    .accessibilityIdentifier("name")
+                    .accessibilityLabel("Name").accessibilityIdentifier("name")
             }
             MenuRow(label: "Nationality", options: choices.nations, key: player.nat)
             MenuRow(label: "Position", options: choices.positions.map { .init(key: $0.key, label: $0.label) }, key: Binding { player.wrappedValue.pos } set: { new in

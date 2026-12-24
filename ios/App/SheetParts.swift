@@ -40,9 +40,7 @@ struct SheetFrame<Content: View>: View {
                 }
             }
             .background(Theme.background)
-            .safeAreaBar(edge: .bottom) {
-                if let main { ActionButton(main, action: press).padding(.horizontal, Theme.padding).padding(.vertical, 8) }
-            }
+            .modifier(MainButton(title: main, press: press))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(leave, systemImage: "xmark") { dismiss() } }
             }
@@ -51,6 +49,18 @@ struct SheetFrame<Content: View>: View {
         .presentationBackground(Theme.background)
         .presentationDragIndicator(.visible)
         .modifier(Messages())
+    }
+}
+
+/// The button that stays at the bottom. Without one there is no bar either, because VoiceOver stops at an empty bar.
+private struct MainButton: ViewModifier {
+    let title: String?
+    let press: @MainActor () async -> Void
+
+    func body(content: Content) -> some View {
+        if let title {
+            content.safeAreaBar(edge: .bottom) { ActionButton(title, action: press).padding(.horizontal, Theme.padding).padding(.vertical, 8) }
+        } else { content }
     }
 }
 
