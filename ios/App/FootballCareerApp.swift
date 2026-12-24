@@ -9,8 +9,9 @@ struct FootballCareerApp: App {
             RootView()
                 .environment(engine)
                 .task {
+                    if Launch.career == "none" { await engine.forget() }
                     await engine.boot()
-                    if Launch.demo { await engine.playDemo(); print("DEMO READY"); fflush(stdout) }   // the CI script waits for this line
+                    if Launch.demo, Launch.career == nil { await engine.playDemo(); print("DEMO READY"); fflush(stdout) }   // the CI script waits for this line
                     if Launch.bench { await engine.bench() }
                 }
         }
@@ -18,7 +19,8 @@ struct FootballCareerApp: App {
 }
 
 /// Launch options for screenshots and tests: -demo (a ready-made career that leaves the real one alone), -tab <name>, -query <text>
-/// and -bench (with -demo: time some seasons, print the result and quit).
+/// -until <decision> (with -demo: stop at the first academy, training, review, offers, retire or reinvention), -career none or saved (with -demo:
+/// start with nothing, or with what the last demo left) and -bench (with -demo: time some seasons, print the result and quit).
 enum Launch {
     private static let args = ProcessInfo.processInfo.arguments
     private static func value(_ name: String) -> String? {
@@ -29,24 +31,27 @@ enum Launch {
     static let bench = args.contains("-bench")
     static let tab = value("-tab").flatMap(AppTab.init(rawValue:)) ?? .season
     static let query = value("-query") ?? ""
+    static let until = value("-until")
+    static let career = demo ? value("-career") : nil   // never touches the real career
 }
 
 extension Engine {
     static let demoPlayer: [String: Any] = ["name": "Test Kid", "nat": "England", "pos": "ST", "side": "R", "arch": "Poacher", "foot": "Right",
                                             "ht": 182, "frame": "Athletic", "tier": 3]
 
-    /// The same career every time: from childhood to the first review of his first season in the first team.
-    func playDemo() async {
+    /// The same career every time: from childhood to the first review of his first season in the first team, or to the first decision of the kind asked for.
+    func playDemo(until: String? = Launch.until) async {
         var player = Self.demoPlayer
         player["seed"] = "demo"
         await start(player)
         do {
-            for _ in 0..<80 {
+            for _ in 0..<400 {
                 guard let now: SeasonData = try await view("season") else { return }
+                if let until, now.pending != nil, let choice: PendingData = try await view("pending"), choice.matches(until) { return await catchUp() }
                 if now.pending != nil { try await answer() }
                 else if now.phase == "youth" { try await send("yr") }
-                else if now.player.role == "Youth team" { try await send("ssn") }
-                else { try await send("blk"); break }
+                else if now.player.role == "Youth team" || !["review", nil].contains(until) { try await send("ssn") }
+                else { try await send("blk"); if until == nil { break } }
             }
         } catch { message = error.localizedDescription }
         await act("cont")
@@ -93,5 +98,17 @@ extension Engine {
             }
         } catch { print("SEASON failed: \(error)") }
         exit(0)
+    }
+}
+
+private extension PendingData {
+    /// The decisions -until can stop at. "offers" waits for a summer with a club that wants him.
+    func matches(_ what: String) -> Bool {
+        switch what {
+        case "offers": type == what && options.contains { $0.canPush == true }
+        case "retire": options.contains { $0.kind == what }
+        case "reinvention": reinvention != nil
+        default: type == what
+        }
     }
 }

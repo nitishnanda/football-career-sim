@@ -26,7 +26,7 @@ jobs:
         part: [tests, pictures]     # on separate Macs, so each run is shorter
     name: ${{ matrix.mac }} ${{ matrix.part }}
     runs-on: ${{ matrix.mac }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
@@ -86,7 +86,7 @@ jobs:
 
       - name: Test (saves, crash recovery, ten matches, every tab)
         if: matrix.part == 'tests'
-        timeout-minutes: 15
+        timeout-minutes: 40
         run: |
           set -o pipefail
           xcodebuild test-without-building -project ios/FootballCareer.xcodeproj -scheme FootballCareer -destination "id=$SIM" -derivedDataPath build -parallel-testing-enabled NO | tee xcode.log | xcbeautify --renderer github-actions

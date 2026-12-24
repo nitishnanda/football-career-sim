@@ -1,11 +1,17 @@
+const label=y=>y+'/'+String(y+1).slice(2);
 const HOMEC={England:'England',Scotland:'England',Spain:'Spain',Germany:'Germany',Italy:'Italy',France:'France'};
 const BLK=[8,16,24,31];
 const FIRST_HIST=2013,LAST_HIST=2025,DEFAULT_SEASON=2026;   // the Transfermarkt dump's lineup/appearance detail starts in 2013-14; before that there are only results, no squads
+// what a new player can choose from, for the website's create screen and the app's
+const FRAMES=['Lean Wire','Athletic','Power Solid'],HTR=[160,204];
+const TALENTS=[['random','Random','Most start as grassroots talent. Anything can happen.'],...TIERS.map((t,i)=>[i,t.n,['Journeyman ceiling, a long way up','Top-flight starter potential','Future star','Once-in-a-generation'][i]])];
+const ERAS=[[DEFAULT_SEASON,'Classic · today','Debut in the '+label(DEFAULT_SEASON)+' season. The world is real right now and invents players as it moves forward from here, same as it always has.'],
+  [FIRST_HIST,'Historic · 2013','Debut in the '+label(FIRST_HIST)+' season. Every top-flight squad, manager and market value through '+label(LAST_HIST)+' is the real one: Messi, peak Drogba, teenage Mbappé, all at the right age. Lower divisions still use today\'s snapshot throughout. After '+label(LAST_HIST)+' the world starts inventing players, exactly like a Classic career does from the start.']];
+const SURPRISE=['Surprise me','A hidden style is picked for you. Coaches reveal it when you turn pro at 15.'];
 const INJ=['Hamstring strain','Ankle sprain','Knee ligament','Calf strain','Groin strain','Muscle fatigue','Concussion','Foot fracture'];
 const ROLEN={starter:'Starter',rotation:'Rotation',bench:'Squad player',youth:'Youth team'};
 const PGV={ST:.6,W:.65,AM:.6,CM:.85,DM:1,FB:1.1,CB:1.2,GK:0};
 const z0=()=>({ap:0,st:0,g:0,a:0,mn:0,rs:0,rn:0,cs:0,sh:0,pc:0,pa:0,kp:0,xg:0,xa:0,dr:0,tk:0});
-const label=y=>y+'/'+String(y+1).slice(2);
 const sortT=a=>a.slice().sort((x,y)=>y.t.p-x.t.p||(y.t.gf-y.t.ga)-(x.t.gf-x.t.ga)||y.t.gf-x.t.gf||x.id-y.id);
 const table=lg=>sortT(ST.W.clubs.filter(c=>c.lg===lg));
 

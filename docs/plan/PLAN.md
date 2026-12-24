@@ -157,7 +157,7 @@ Use system fonts and Dynamic Type. Numbers use `.monospacedDigit()`. Every tap t
 **Files:** create `src/56-bridge.js`, `scripts/build_engine.py`, `test/bridge.js`.
 
 - [ ] `src/56-bridge.js` defines `const GAME={start(o),act(name,data),view(name,params),save(),load(text)}`. All return plain JSON values and never HTML.
-  - `start(o)` calls `newCareer(o)`; `o` = `{name,nat,pos,side,arch,foot,ht,frame,tier}`.
+  - `start(o)` calls `newCareer(o)`; `o` = `{name,nat,pos,side,arch,foot,ht,frame,tier,startYear}`; `view('choices')` lists what each can be.
   - `act` allows only these names, mapped to the existing functions in `src/60-main.js`: `yr, next, blk, ssn, cont, acad, sign, focus, acc, rej, ctr, push, ask, cons, rein, reinx`. Anything else throws `Unknown action`.
   - `save()` returns `packSave(JSON.stringify(ST,trimNum))`. `load(text)` returns true or false and runs `migrate` then `upgradeSave`.
 - [ ] `view(name)` returns:
@@ -166,7 +166,9 @@ Use system fonts and Dynamic Type. Numbers use `.monospacedDigit()`. Every tap t
   - `league` with `{lg,tab,round}`: `{leagues:[{id,name,country,tier}], table, matches, leaders:{goals,assists,rating}, cup, race:[{name,club,pct}]}`. `race` uses `bdoOdds`.
   - `career`: `{ovr, peak, style, value, peaks:[{key,label,from,to}], attributes:[{key,label,value,parts:[…]}], curve:[{age,ability}], contract:{until,wage}, trophies:[…], country:{caps,goals}, seasons:[…]}`. `peak` is the best rating so far, `style` is null until the coaches report on a random style, `value` is ready-made text and `peaks` are the age ranges from `peakWindows`. Nothing here may give away the hidden potential (`me.pa`), so `value` leaves out the premium the engine adds for it.
   - `search` with `{q}`: `{players:[…], clubs:[…]}`, at most 20 of each.
-  - `pending`: whatever is waiting for a choice (academy, training, review, offers), with ready-to-show text.
+  - `pending`: whatever is waiting for a choice (academy, training, review, offers), with ready-to-show text. For offers, each option's `canAccept`, `canReject`, `canCounter`, `canPush` and `canAsk`, and `canAdvise`, say which buttons to show.
+  - `choices`: `{nations, positions:[{key,label,sides,styles}], feet, builds, height:{from,to}, talents, eras, defaults}`, each list as `[{key,label,text}]`. The only view that works before a career exists.
+  - `start` and `act` return `{phase,pending,note}`. `note` says what came of the action, or is null.
   - `clubId` is the API-Football id from `REAL.logos`, or null.
 - [ ] `test/bridge.js` plays three seasons through `GAME` only. It asserts every view survives `JSON.parse(JSON.stringify(v))`, contains no `undefined`, `NaN` or `<`, and that save, load and one more match works. Add it to `pages.yml` next to the smoke test.
 - [ ] `scripts/build_engine.py` writes `ios/App/engine.html`: the data plus `src/00` to `src/49`, `54-pack.js`, `55-migrate.js` and the bridge. First move `migrate` (now in `src/50-ui.js`) and `upgradeSave` (now in `src/55-saves.js`) into that new file, so no browser code comes with them. Add `ios/App/engine.html` to `.gitignore`.

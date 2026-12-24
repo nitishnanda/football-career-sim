@@ -5,7 +5,7 @@ const fs=require('fs'),path=require('path'),assert=require('assert/strict'),root
 let js;
 if(process.argv[2]){const h=fs.readFileSync(process.argv[2],'utf8');js=h.slice(h.indexOf('<script>')+8,h.lastIndexOf('</script>'))}
 else{
-  const REAL=JSON.parse(rd('data/world.json'));for(const k of['rating','wages','logos'])REAL[k]=JSON.parse(rd('data/'+k+'.json'));
+  const REAL=JSON.parse(rd('data/world.json'));for(const[k,f]of[['rating','rating'],['wages','wages'],['logos','logos'],['hist','historical']])REAL[k]=JSON.parse(rd('data/'+f+'.json'));
   js='const REAL='+JSON.stringify(REAL)+';\n'+fs.readdirSync(path.join(root,'src')).filter(f=>/^([0-4]\d-.*|54-pack|55-migrate|56-bridge)\.js$/.test(f)).sort().map(f=>rd('src/'+f)).join('\n');
 }
 const engine=()=>new Function(js+'\nreturn GAME')(),unpack=t=>new Function(js+'\nreturn unpackSave')()(t);
@@ -181,6 +181,59 @@ const tests={
       const age=G.view('season').player.age;assert.deepEqual(seen(98),seen(70),'potential shows at '+age);
       while(G.view('season').player.age===age){const p=G.view('pending');if(p)answer(G,p,stay);else G.act('ssn')}
     }
+  },
+  'the choices for a new player work before a career exists, and every one can be started'(){
+    const G=engine(),c=plain(G.view('choices'),'choices'),O=[{key:'s',label:'s',text:'s?'}];
+    shape(c,{nations:O,positions:[{key:'s',label:'s',sides:O,styles:O}],feet:O,builds:O,height:{from:'n',to:'n'},talents:O,eras:O,defaults:{name:'s',nat:'s',pos:'s',side:'s',arch:'s',foot:'s',ht:'n',frame:'s',tier:'s',startYear:'s'}},'choices');
+    const d=c.defaults,has=(l,k)=>l.some(x=>x.key===k),pos=c.positions.find(p=>p.key===d.pos);
+    assert.ok(has(c.nations,d.nat)&&has(c.feet,d.foot)&&has(c.builds,d.frame)&&has(c.talents,d.tier)&&has(c.eras,d.startYear)&&has(pos.styles,d.arch)&&d.ht>=c.height.from&&d.ht<=c.height.to,'a default is not on its own list');
+    assert.deepEqual(c.positions.filter(p=>p.sides.length).map(p=>p.key),['FB','W']);assert.deepEqual(c.eras.map(e=>e.key),['2026','2013']);
+    for(const p of c.positions){
+      assert.deepEqual([p.styles[0].key,p.styles[0].label],['random','Surprise me']);
+      for(const s of p.styles){assert.ok(s.text,s.label);const r=plain(G.start(Object.assign({},d,{pos:p.key,arch:s.key,seed:'c'})),'start');assert.deepEqual(r,{phase:'youth',pending:null,note:null});assert.equal(G.view('career').style,s.key==='random'?null:s.key)}
+    }
+    for(const t of c.talents)for(const f of c.feet)G.start(Object.assign({},d,{tier:t.key,foot:f.key,seed:'t'}));
+    assert.deepEqual(G.view('choices'),c,'the choices change once a career exists');
+  },
+  'a left-footed winger and a goalkeeper turn professional as chosen'(){
+    const G=engine(),d=G.view('choices').defaults;
+    G.start(Object.assign({},d,{name:'Lefty',nat:'Netherlands',pos:'W',side:'L',arch:'Inside Forward',foot:'Left',ht:174,frame:'Lean Wire',tier:'2',seed:'lw'}));toPro(G);
+    const s=JSON.parse(unpack(G.save())).me;assert.deepEqual([s.name,s.nat,s.foot,s.ht,s.frame,s.tier,s.sd],['Lefty','Netherlands','Left',174,'Lean Wire','Wonderkid','L']);
+    assert.equal(G.view('season').player.pos,'LW');assert.equal(G.view('career').style,'Inside Forward');
+    G.start(Object.assign({},d,{name:'Keeper',pos:'GK',arch:'Sweeper Keeper',ht:195,tier:'3',seed:'gk2'}));toPro(G);
+    assert.equal(G.view('season').player.pos,'GK');assert.equal(G.view('career').style,'Sweeper Keeper');
+  },
+  'a 2013 start turns professional in 2013/14 among the real squads'(){
+    const G=engine();G.start(Object.assign({},G.view('choices').defaults,{startYear:'2013',tier:'3',seed:'old'}));toPro(G);
+    assert.match(G.view('season').when,/^2013\/14 · /);assert.match(G.view('pending').title,/^2013\/14/);
+    assert.equal(G.view('search',{q:'Lionel Messi'}).players[0].club,'Barcelona');answer(G,G.view('pending'));G.act('ssn');assert.match(check(G,'2013').title,/^2013\/14/);
+  },
+  'every action says what came of it'(){
+    const G=engine(),seen={},act=(a,v)=>{const b=G.view('pending'),r=plain(G.act(a,{v}),a);if(r.note)(seen[a]=seen[a]||[]).push(r.note);return[r.note,b,G.view('pending')]};
+    for(const[seed,re]of[['n3','rein'],['n6','reinx']]){
+    G.start({name:'Notes',nat:'England',pos:'W',side:'L',tier:2,arch:'random',seed});
+    for(let n=0;n<600&&G.view('season').phase!=='retired';n++){
+      const p=G.view('pending');if(!p){assert.equal(act(G.view('season').phase==='youth'?'yr':'blk')[0],null);continue}
+      if(p.type==='academy'){assert.match(act('sign')[0],/^You joined .+ Academy\.$/);continue}
+      if(p.type!=='offers'){const role=G.view('season').player.role,note=act('cont')[0];assert.equal(!!note,G.view('season').player.role!==role,'role change');continue}
+      if(p.reinvention){assert.ok(act(re,0)[0]);continue}
+      const go=(flag,a)=>{const o=G.view('pending').options.find(x=>x[flag]);if(!o)return;const[note,b,q]=act(a,o.index);assert.ok(note,a);if(a!=='rej')assert.equal(q.decisionsLeft,b.decisionsLeft-1);if(a==='rej'||/walked away|withdrew/.test(note))assert.ok(!q.options.some(x=>x.index===o.index))};
+      go(...[['canPush','push'],['canAsk','ask'],['canCounter','ctr']][n%3]);
+      if(G.view('pending').canAdvise){assert.ok(act('cons')[0]);go('canPush','push')}
+      const left=G.view('pending');assert.equal(left.canAdvise,left.decisionsLeft>0);if(!left.canAdvise){assert.ok(!left.options.some(o=>o.canPush||o.canAsk||o.canCounter));assert.equal(act('cons')[0],null)}
+      go('canReject','rej');
+      const o=G.view('pending').options,to=o.find(x=>x.kind==='retire')||o.find(x=>x.kind==='transfer'&&x.canAccept)||o.find(x=>x.canAccept);assert.match(act('acc',to.index)[0],to.kind==='retire'?/^You retired at \d+\. Your legacy: .+\. \d+ games?, /:/^You .+\. €[\d.]+k a week, \d+ years?/);
+    }
+    assert.equal(G.view('season').phase,'retired');
+    }
+    assert.deepEqual(Object.keys(seen).sort(),['acc','ask','cons','cont','ctr','push','rej','rein','reinx','sign'].sort());
+  },
+  'the last offer a free agent can take cannot be turned down or lost'(){
+    const{G,free}=new Function(js+'\nreturn{G:GAME,free:()=>{const c=ST.W.clubs.filter(x=>x.id!==ST.me.cl).slice(0,2);ST.pend.rein=null;ST.pend.opts=c.map(x=>({k:"transfer",free:1,c:x.id,role:"starter",y:2,w:5,fee:0,sell:"ok"}))}}')();
+    G.start({name:'Free',nat:'England',pos:'ST',tier:1,seed:'free'});toPro(G);G.act('cont');G.act('ssn');assert.equal(G.view('pending').type,'offers');free();
+    assert.deepEqual(G.view('pending').options.map(o=>[o.canReject,o.canCounter]),[[true,true],[true,true]]);G.act('rej',{v:0});
+    const[o]=G.view('pending').options;assert.deepEqual([o.index,o.canAccept,o.canReject,o.canCounter,o.canPush,o.canAsk],[1,true,false,false,false,false]);
+    const s=G.save();for(const a of['rej','ctr','push','ask'])assert.equal(G.act(a,{v:1}).note,null);assert.equal(G.save(),s);G.act('acc',{v:1});assert.equal(G.view('pending').type,'training');
   },
   'a bad save is refused and the career in progress is kept'(){
     const G=engine();G.start({name:'Keep Me',pos:'AM',seed:'k'});const good=G.save();

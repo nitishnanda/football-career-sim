@@ -67,21 +67,59 @@ struct SaveStoreTests {
         unsafeBitCast(set, to: (@convention(c) (Int32) -> Void).self)(1)
     }
 
+    /// Puts a screen in a window of its own and lists what VoiceOver stops at, once the text given is there.
+    private func reading(_ view: some View, largestText: Bool, until text: String) async throws -> [String] {
+        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene), window = UIWindow(windowScene: scene)
+        window.traitOverrides.preferredContentSizeCategory = largestText ? .accessibilityExtraExtraExtraLarge : .large
+        window.rootViewController = UIHostingController(rootView: view)
+        window.isHidden = false
+        defer { window.isHidden = true }
+        var read: [String] = []
+        for _ in 0..<100 where !read.contains(where: { $0.contains(text) }) {
+            try await Task.sleep(for: .milliseconds(100))
+            read = items(window)
+        }
+        return read
+    }
+
+    /// The sheets: the title, then each choice as one item, and buttons that say which offer they belong to.
+    @Test(arguments: ["academy", "training", "review", "offers", "reinvention", "create"], [false, true]) func readsTheSheets(what: String, largestText: Bool) async throws {
+        try turnAccessibilityOn()
+        let engine = Engine(store: SaveStore(folder: folder()))
+        await engine.boot()
+        let read: [String]
+        if what == "create" {
+            read = try await reading(CreateSheet().environment(engine), largestText: largestText, until: "Era")
+            for item in ["Create your player", "Name", "Nationality", "Position", "Foot", "Height", "Build", "Start career"] { #expect(read.contains(item), "\(item) is missing from \(read)") }
+            #expect(read.contains { $0.hasPrefix("Surprise me, A hidden style") })
+        } else {
+            await engine.playDemo(until: what)
+            let choice = try #require(try await engine.view("pending") as PendingData?)
+            let last = what == "academy" ? choice.options.last!.title : what == "training" || what == "review" ? "Physical" : "Ballon d'Or"
+            read = try await reading(DecisionSheet().environment(engine), largestText: largestText, until: last)
+            #expect(read.contains(choice.title))
+            #expect(read.contains(choice.text))
+            #expect(read.contains("Decide later"))
+            if what == "academy" { for option in choice.options { #expect(read.contains("\(option.title), \(option.text)")) } }
+            for stat in choice.stats ?? [] { #expect(read.contains("\(stat.label), \(stat.value)")) }
+            if choice.type == "offers" {
+                for offer in choice.options {
+                    #expect(read.filter { $0.hasPrefix(offer.title) && $0.hasSuffix(offer.text) }.count == 1, "\(offer.title) is not one item")
+                    #expect(read.contains("Reject: " + offer.title) == (offer.canReject == true))
+                    #expect(read.contains("Push the bid: " + offer.title) == (offer.canPush == true))
+                }
+            }
+        }
+        for item in read { print("VOICEOVER \(what) \(largestText ? "largest" : "usual"): \(item)") }
+        #expect(!read.contains(""), "something has no name")
+    }
+
     @Test(arguments: [false, true]) func readsEachRowAsOneItem(largestText: Bool) async throws {
         try turnAccessibilityOn()
         let engine = Engine(store: SaveStore(folder: folder()))
         await engine.boot()
         await engine.playDemo()
-        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene), window = UIWindow(windowScene: scene)
-        window.traitOverrides.preferredContentSizeCategory = largestText ? .accessibilityExtraExtraExtraLarge : .large
-        window.rootViewController = UIHostingController(rootView: SeasonView().environment(engine))
-        window.isHidden = false
-        defer { window.isHidden = true }
-        var read: [String] = []
-        for _ in 0..<100 where !read.contains("Recent matches") {
-            try await Task.sleep(for: .milliseconds(100))
-            read = items(window)
-        }
+        let read = try await reading(SeasonView().environment(engine), largestText: largestText, until: "Recent matches")
         for item in read { print("VOICEOVER \(largestText ? "largest" : "usual"): \(item)") }
         let stats = largestText ? ["Apps, \\d+", "Goals, \\d+", "Assists, \\d+", "Rating, .+"] : ["Apps \\d+, goals \\d+, assists \\d+, average rating [\\d.]+"]
         let match = "(Won|Drew|Lost) \\d+ to \\d+ against .+\\. (Your rating [\\d.]+|No rating)"
@@ -236,5 +274,134 @@ struct SaveStoreTests {
         #expect(engine.season?.pending == "offers")
         #expect(engine.progress == nil)
         #expect(!engine.busy)
+    }
+}
+
+/// Creating a player and answering every kind of decision, through the same calls the sheets make.
+@MainActor struct DecisionTests {
+    private func opened(_ store: SaveStore = SaveStore(folder: folder())) async -> Engine {
+        let engine = Engine(store: store)
+        await engine.boot()
+        return engine
+    }
+
+    private func stopped(at what: String) async throws -> (Engine, PendingData) {
+        let engine = await opened()
+        await engine.playDemo(until: what)
+        return (engine, try #require(try await engine.view("pending") as PendingData?))
+    }
+
+    private func pending(_ engine: Engine) async throws -> PendingData? { try await engine.view("pending") }
+
+    /// Creates a player from the engine's own lists, changed by the test, and plays on to the first professional season.
+    private func create(_ change: (inout ChoicesData.Player) -> Void) async throws -> (Engine, CareerData) {
+        let engine = await opened()
+        let choices = try #require(try await engine.view("choices") as ChoicesData?)
+        var player = choices.defaults
+        change(&player)
+        let position = try #require(choices.positions.first { $0.key == player.pos })
+        #expect(position.styles.contains { $0.key == player.arch })
+        engine.sheet = .create
+        await engine.start(player.arguments)
+        #expect(engine.sheet == nil)
+        #expect(engine.season?.player.age == 7)
+        for _ in 0..<12 where engine.season?.phase == "youth" { await engine.act(engine.season?.pending == "academy" ? "sign" : "yr") }
+        #expect(engine.season?.pending == "training")
+        return (engine, try #require(try await engine.view("career") as CareerData?))
+    }
+
+    @Test func aLeftFootedWinger() async throws {
+        let (engine, career) = try await create { $0.name = "Lefty"; $0.pos = "W"; $0.side = "L"; $0.foot = "Left"; $0.arch = "Inside Forward"; $0.ht = 174 }
+        #expect(engine.season?.player.name == "Lefty")
+        #expect(engine.season?.player.pos == "LW")
+        #expect(career.style == "Inside Forward")
+    }
+
+    @Test func aGoalkeeperTrainsSixGroups() async throws {
+        let (engine, career) = try await create { $0.pos = "GK"; $0.arch = "random"; $0.ht = 195 }
+        #expect(engine.season?.player.pos == "GK")
+        #expect(career.style != nil, "the coaches have not said what his style is")
+        let choice = try #require(try await pending(engine))
+        #expect(choice.options.count == 6)
+        #expect(Set(choice.options.compactMap(\.group)).count == 6)
+        await engine.act("focus", choice.options[2].key)
+        #expect(try await pending(engine)?.focus == choice.options[2].key)
+    }
+
+    @Test func aStartIn2013() async throws {
+        let (engine, _) = try await create { $0.startYear = "2013"; $0.tier = "3" }
+        #expect(engine.season?.when.hasPrefix("2013/14") == true)
+    }
+
+    @Test func anAcademyIsPickedAndJoined() async throws {
+        let (engine, choice) = try await stopped(at: "academy")
+        #expect(engine.sheet == .decision)
+        await engine.act("acad", 1)
+        #expect(try await pending(engine)?.selected == 1)
+        await engine.act("sign")
+        #expect(engine.note == "You joined \(choice.options[1].title).")
+        #expect(engine.sheet == nil)
+    }
+
+    @Test(arguments: ["push", "ask", "ctr", "rej", "cons"]) func eachOfferActionSaysWhatHappened(action: String) async throws {
+        let (engine, before) = try await stopped(at: "offers")
+        #expect(before.decisionsLeft == 2)
+        let allowed: [String: KeyPath<PendingData.Option, Bool?>] = ["push": \.canPush, "ask": \.canAsk, "ctr": \.canCounter, "rej": \.canReject]
+        let index = try allowed[action].map { can in try #require(before.options.first { $0[keyPath: can] == true }?.index) }
+        await engine.act(action, index)
+        #expect(engine.note?.isEmpty == false)
+        let after = try #require(try await pending(engine))
+        #expect(after.decisionsLeft == (action == "rej" ? 2 : 1))
+        if action == "rej" { #expect(!after.options.contains { $0.index == index }) }
+        #expect(engine.sheet == .decision)
+        await engine.act("focus", "junk")
+        #expect(engine.note == nil, "an old note stays")
+    }
+
+    @Test func acceptingAMoveOpensTheNextSeason() async throws {
+        let (engine, choice) = try await stopped(at: "offers")
+        let move = try #require(choice.options.first { $0.kind == "transfer" && $0.canAccept == true })
+        await engine.act("acc", move.index)
+        #expect(engine.note?.hasPrefix("You joined \(move.club ?? "?").") == true)
+        #expect(engine.season?.player.club == move.club)
+        #expect(engine.season?.pending == "training")
+        #expect(engine.sheet == .decision, "the sheet goes on to the training choice")
+    }
+
+    @Test func retiringEndsTheCareer() async throws {
+        let (engine, choice) = try await stopped(at: "retire")
+        await engine.act("acc", choice.options.first { $0.kind == "retire" }?.index)
+        #expect(engine.season?.phase == "retired")
+        #expect(engine.note?.contains("Your legacy") == true)
+        #expect(engine.sheet == nil)
+    }
+
+    @Test(arguments: ["rein", "reinx"]) func reinvention(action: String) async throws {
+        let (engine, choice) = try await stopped(at: "reinvention")
+        #expect(choice.reinvention?.options.isEmpty == false)
+        await engine.act(action, 0)
+        #expect(engine.note?.isEmpty == false)
+        #expect(try await pending(engine)?.reinvention == nil)
+    }
+
+    /// Swiped away or closed with the app, a decision is still there afterwards, with everything done so far.
+    @Test(arguments: ["academy", "training", "review", "offers"]) func aDecisionSurvivesClosingTheApp(what: String) async throws {
+        let store = SaveStore(folder: folder()), engine = await opened(store)
+        await engine.playDemo(until: what)
+        if what == "offers" { await engine.act("cons") }
+        if what == "academy" { await engine.act("acad", 2) }
+        let before = try #require(try await pending(engine))
+        engine.sheet = nil   // swiped away
+        #expect(engine.season?.pending == what)
+        await engine.act("next")   // playing on is not possible
+        #expect(engine.season?.pending == what)
+        await engine.settle()
+
+        let again = await opened(store), after = try #require(try await pending(again))
+        #expect(again.sheet == .decision)
+        #expect(after.title == before.title)
+        #expect(after.options.map(\.title) == before.options.map(\.title))
+        #expect(after.selected == before.selected)
+        #expect(after.decisionsLeft == before.decisionsLeft)
     }
 }

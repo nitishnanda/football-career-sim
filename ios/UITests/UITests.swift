@@ -105,4 +105,222 @@ final class UITests: XCTestCase {
         field.typeText("Arsenal")
         XCTAssertTrue(app.staticTexts["Clubs"].firstMatch.waitForExistence(timeout: 30), "searching finds nothing")
     }
+
+    // MARK: - Creating a player and decisions
+
+    private static let usual = "UICTContentSizeCategoryL", largest = "UICTContentSizeCategoryAccessibilityXXXL"
+
+    /// The demo with other options, once the sheet or button named is there.
+    @MainActor private func launch(_ options: [String], size: String = usual, waitFor button: String) -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo", "-UIPreferredContentSizeCategoryName", size] + options
+        app.launch()
+        XCTAssertTrue(app.buttons[button].firstMatch.waitForExistence(timeout: 180), "no \(button)")
+        return app
+    }
+
+    @MainActor private func any(_ app: XCUIApplication, _ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+
+    /// Scrolls the open sheet until the element can be pressed.
+    @MainActor private func reach(_ app: XCUIApplication, _ element: XCUIElement) {
+        for _ in 0..<60 {
+            // what is behind the bars counts as hittable, so its middle must be between them
+            let middle = element.exists ? element.frame.midY : .infinity
+            if (130...app.frame.maxY - 160).contains(middle), element.isHittable { return }
+            drag(app, (middle < app.frame.midY ? -1 : 1) * ((0...app.frame.maxY).contains(middle) ? 130 : 350))
+        }
+        XCTFail("cannot reach \(element)")
+    }
+
+    @MainActor private func toTop(_ app: XCUIApplication) {
+        let title = any(app, "sheet-title")
+        for _ in 0..<60 where title.frame.minY < 60 { drag(app, -480) }
+    }
+
+    @MainActor private func drag(_ app: XCUIApplication, _ points: CGFloat) {
+        let from = app.coordinate(withNormalizedOffset: .init(dx: 0.03, dy: points > 0 ? 0.8 : 0.3))   // the edge, away from sliders and buttons
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(.init(dx: 0, dy: -points)), withVelocity: 900, thenHoldForDuration: 0.2)
+    }
+
+    /// With SHOTS set to a folder: pictures of the whole sheet, a screen at a time, and what Apple's accessibility check says.
+    @MainActor private func shoot(_ app: XCUIApplication, _ name: String) throws {
+        guard let folder = ProcessInfo.processInfo.environment["SHOTS"].flatMap({ $0.isEmpty ? nil : URL(filePath: $0) }) else { return }
+        RunLoop.current.run(until: .now + 3)   // the club logos arrive
+        for page in 1...30 {
+            try XCUIScreen.main.screenshot().pngRepresentation.write(to: folder.appending(path: name + String(format: "-%02d.png", page)))
+            let before = any(app, "sheet-title").frame.minY
+            drag(app, 480)
+            RunLoop.current.run(until: .now + 1)
+            if abs(any(app, "sheet-title").frame.minY - before) < 2 { break }
+        }
+        do {
+            try app.performAccessibilityAudit { issue in print("AUDIT \(name): \(issue.compactDescription) | \(issue.element?.label ?? "-")"); return true }
+        } catch { print("AUDIT \(name): did not finish, \(error.localizedDescription)") }   // it gives up on the longest sheet
+    }
+
+    @MainActor private func choose(_ app: XCUIApplication, _ menu: String, _ option: String) {
+        let row = any(app, "menu-" + menu)
+        reach(app, row)
+        row.tap()
+        let item = app.buttons[option].firstMatch
+        for _ in 0..<8 where !(item.waitForExistence(timeout: 1) && item.isHittable) {   // a long menu scrolls
+            let from = app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.6))
+            from.press(forDuration: 0.02, thenDragTo: from.withOffset(.init(dx: 0, dy: -200)), withVelocity: 900, thenHoldForDuration: 0.1)
+        }
+        XCTAssertTrue(item.exists, "\(menu) has no \(option)")
+        item.tap()
+        wait(for: [expectation(for: NSPredicate(format: "value == %@", option), evaluatedWith: row)], timeout: 5)
+    }
+
+    @MainActor func testCreatingALeftFootedWingerIn2013() throws { try create("create", size: Self.usual) }
+    @MainActor func testCreatingAPlayerAtTheLargestTextSize() throws { try create("create-largest", size: Self.largest) }
+
+    @MainActor private func create(_ name: String, size: String) throws {
+        let app = launch(["-career", "none"], size: size, waitFor: "Create your player")
+        app.buttons["Create your player"].firstMatch.tap()
+        let field = app.textFields["name"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 20))
+        XCTAssertFalse(any(app, "menu-Side").exists, "a striker has no side")
+        reach(app, field)
+        field.tap()
+        field.typeText("Lefty Jones\n")
+        choose(app, "Position", "Winger")
+        choose(app, "Side", "Left")
+        choose(app, "Foot", "Left")
+        for option in ["Inside Forward", "Wonderkid", "Historic · 2013"] {
+            let row = any(app, "choice-" + option)
+            reach(app, row)
+            row.tap()
+            XCTAssertTrue(row.isSelected, option)
+        }
+        toTop(app)
+        try shoot(app, name)
+        app.buttons["Start career"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Next year"].firstMatch.waitForExistence(timeout: 30))
+        XCTAssertTrue(app.staticTexts["Lefty Jones"].firstMatch.exists)
+    }
+
+    @MainActor func testANewCareerWarnsFirst() {
+        let app = demo()
+        func open() {
+            app.buttons["Your player and settings"].firstMatch.tap()
+            app.buttons["New career"].firstMatch.tap()
+            XCTAssertTrue(app.alerts["Start a new career?"].waitForExistence(timeout: 5))
+        }
+        open()
+        XCTAssertTrue(app.alerts.buttons["Export this career first"].exists)
+        app.alerts.buttons["Cancel"].tap()
+        XCTAssertTrue(canPlay(app))
+        open()
+        app.alerts.buttons["Replace this career"].tap()
+        XCTAssertTrue(app.buttons["Replace and start"].waitForExistence(timeout: 20))
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Replace and start"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(canPlay(app), "looking at the new career lost the old one")
+    }
+
+    @MainActor func testTheAcademySheet() throws { try sheet("academy", main: "Join this academy") }
+    @MainActor func testTheTrainingSheet() throws { try sheet("training", main: "Continue") }
+    @MainActor func testTheReviewSheet() throws { try sheet("review", main: "Continue") }
+    @MainActor func testTheEndOfSeasonSheet() throws { try sheet("offers", main: nil) }
+    @MainActor func testTheReinventionSheet() throws { try sheet("reinvention", main: nil) }
+
+    /// Swiped away, a sheet comes back from the Season screen and from the bar, on any tab.
+    @MainActor private func sheet(_ what: String, main: String?) throws {
+        for (name, size) in [(what, Self.usual), (what + "-largest", Self.largest)] {
+            let app = launch(["-until", what], size: size, waitFor: "Decide later"), close = app.buttons["Decide later"].firstMatch
+            if let main { XCTAssertTrue(app.buttons[main].firstMatch.waitForExistence(timeout: 10)) }
+            if what == "training" {
+                let group = app.buttons["Shooting"].firstMatch
+                reach(app, group)
+                group.tap()
+                let row = any(app, "choice-Finishing")
+                reach(app, row)
+                row.tap()
+                wait(for: [expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: row)], timeout: 10)
+                toTop(app)
+            }
+            try shoot(app, name)
+
+            toTop(app)
+            let top = app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.08))
+            top.press(forDuration: 0.05, thenDragTo: top.withOffset(.init(dx: 0, dy: 600)), withVelocity: 1500, thenHoldForDuration: 0)
+            XCTAssertTrue(close.waitForNonExistence(timeout: 5), "the sheet cannot be swiped away")
+            XCTAssertTrue(app.staticTexts["Decision waiting"].firstMatch.waitForExistence(timeout: 10))
+            XCTAssertFalse(app.buttons["next"].firstMatch.exists, "the game can go on without the decision")
+            if let folder = ProcessInfo.processInfo.environment["SHOTS"], !folder.isEmpty { try XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(filePath: folder).appending(path: name + "-waiting.png")) }
+            app.tabBars.buttons["Career"].firstMatch.tap()
+            app.buttons["choose"].firstMatch.tap()
+            XCTAssertTrue(close.waitForExistence(timeout: 10), "the bar does not bring it back")
+            close.tap()
+            XCTAssertTrue(close.waitForNonExistence(timeout: 5))
+            app.tabBars.buttons["Season"].firstMatch.tap()
+            let again = app.buttons["Choose now"].firstMatch
+            XCTAssertTrue(again.waitForExistence(timeout: 10))
+            reach(app, again)
+            again.tap()
+            XCTAssertTrue(close.waitForExistence(timeout: 10), "the Season screen does not bring it back")
+        }
+    }
+
+    /// Presses the real buttons: advice, a counter, a rejection, then a move, with the outcome shown each time.
+    @MainActor func testTheOffersSayWhatHappened() throws {
+        let app = launch(["-until", "offers"], waitFor: "Decide later"), note = any(app, "note")
+        func press(_ action: String) -> XCUIElement {
+            let button = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", action)).firstMatch
+            reach(app, button)
+            button.tap()
+            return button
+        }
+        func said(_ pattern: String) {
+            wait(for: [expectation(for: NSPredicate(format: "exists == true AND label MATCHES %@", pattern), evaluatedWith: note)], timeout: 10)
+            XCTAssertTrue(note.isHittable, "the outcome is out of sight")
+        }
+        _ = press("cons")
+        said(".+ sees you as .+")
+        _ = press("ctr-")
+        said(".+ (withdrew their offer|refused to improve their terms|agreed to pay more: .+)\\.")
+        XCTAssertFalse(app.buttons["cons"].exists, "there are no decisions left")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'push-' OR identifier BEGINSWITH 'ask-' OR identifier BEGINSWITH 'ctr-'")).firstMatch.exists)
+        let gone = press("rej-").identifier
+        said("You turned down .+\\.")
+        XCTAssertFalse(gone.isEmpty)
+        _ = press("acc-")
+        XCTAssertTrue(app.alerts.buttons["Accept"].waitForExistence(timeout: 5), "accepting is not confirmed")
+        app.alerts.buttons["Cancel"].tap()
+        XCTAssertFalse(app.buttons["Continue"].exists)
+        _ = press("acc-")
+        app.alerts.buttons["Accept"].tap()
+        said("You .+ a week, .+")
+        app.buttons["Continue"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Decide later"].waitForNonExistence(timeout: 10))
+        XCTAssertTrue(canPlay(app))
+    }
+
+    @MainActor func testRetiringIsConfirmed() throws {
+        let app = launch(["-until", "retire"], waitFor: "Decide later"), retire = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Retire'")).firstMatch
+        reach(app, retire)
+        retire.tap()
+        XCTAssertTrue(app.alerts["Retire from football?"].waitForExistence(timeout: 5))
+        app.alerts.buttons["Retire"].tap()
+        XCTAssertTrue(app.buttons["Decide later"].waitForNonExistence(timeout: 10))
+        XCTAssertTrue(any(app, "note").waitForExistence(timeout: 10))
+        XCTAssertTrue(any(app, "note").label.contains("Your legacy"))
+    }
+
+    @MainActor func testClosingTheAppInTheMiddleOfADecision() {
+        let app = launch(["-until", "offers"], waitFor: "Decide later")
+        let advice = app.buttons["cons"].firstMatch
+        reach(app, advice)
+        advice.tap()
+        XCTAssertTrue(any(app, "note").waitForExistence(timeout: 10))
+        XCUIDevice.shared.press(.home)
+        RunLoop.current.run(until: .now + 4)   // it saves on the way out
+        app.terminate()
+        let again = launch(["-career", "saved"], waitFor: "Decide later")
+        XCTAssertTrue(again.staticTexts["2026/27 season review"].waitForExistence(timeout: 10))
+        XCTAssertTrue(any(again, "decisions-left").waitForExistence(timeout: 10))
+        XCTAssertEqual(any(again, "decisions-left").label, "Decisions left, 1")
+    }
 }

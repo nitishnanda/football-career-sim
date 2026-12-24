@@ -8,7 +8,8 @@ struct SeasonView: View {
     var body: some View {
         Screen(title: "Season", subtitle: engine.season?.when, titleMode: .inlineLarge) {
             if let season = engine.season {
-                if season.pending != nil { Loaded(name: "pending") { (choice: PendingData) in Decision(choice: choice) } }
+                if engine.sheet == nil { NoteCard() }
+                if season.pending != nil { WaitingCard() }
                 if season.phase != "play" { Outside(season: season) }
                 if let last = season.last { LastMatch(last: last) }
                 if season.phase == "play" { YourSeason(season: season) }
@@ -179,16 +180,7 @@ private struct FocusMenu: View {
                 if let name = group.name { Menu(name) { choices(group) } } else { choices(group) }
             }
         } label: {
-            Pair {
-                Text("Training focus").foregroundStyle(.white)
-            } trailing: {
-                HStack(spacing: 6) {
-                    Text(chosen).multilineTextAlignment(.leading)
-                    Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.semibold))
-                }
-                .foregroundStyle(Theme.accent)
-            }
-            .contentShape(.rect)
+            MenuLabel(label: "Training focus", value: chosen)
         }
         .menuOrder(.fixed)
         .disabled(engine.busy)
@@ -329,20 +321,4 @@ private struct LeagueTable: View {
         .accessibilityLabel("Number \(place.pos), \(place.club), \(place.pts) points, goal difference \(difference)" + (place.me ? ". Your club" : ""))
         .accessibilityIdentifier("table-row")
     }
-}
-
-/// A match rating in a grey box, or a dash for a match he did not play in.
-private struct RatingPill: View {
-    let rating: Double?
-
-    var body: some View {
-        Text(rating?.rating ?? "–").font(.subheadline.bold()).monospacedDigit().lineLimit(1).fixedSize()
-            .padding(.horizontal, 8).padding(.vertical, 3)
-            .frame(minWidth: 40)
-            .background(Theme.fill, in: .rect(cornerRadius: 9))
-    }
-}
-
-private extension Double {
-    var rating: String { formatted(.number.precision(.fractionLength(1))) }
 }

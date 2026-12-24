@@ -1,11 +1,11 @@
 /* The one door between the engine and the iPhone app. Swift calls GAME and draws what comes back; it never touches ST.
    Everything returned is plain JSON (numbers, text, true/false, null, lists): never HTML, never undefined. No browser code, and nothing from the
    website's 50-54 and 60 files, because scripts/build_engine.py leaves those out.
-     GAME.start(o)          new career; o = {name,nat,pos,side,arch,foot,ht,frame,tier}, plus an optional seed
+     GAME.start(o)          new career; o = {name,nat,pos,side,arch,foot,ht,frame,tier,startYear}, plus an optional seed. view('choices') lists what each can be
      GAME.act(name,data)    a button press; data = {v} where the button needs a value. One that does not fit the moment does nothing, as on the website
-     GAME.view(name,params) what a screen shows; null before a career exists
+     GAME.view(name,params) what a screen shows; null before a career exists, except 'choices'
      GAME.save() / load(t)  the career as text; load also takes the file the website exports. A bad file returns false and changes nothing
-   start and act return {phase,pending}. clubId and oppId are API-Football ids for the badge, or null. pos is the label shown (LW, RB, ST).
+   start and act return {phase,pending,note}; note says what came of the action, or is null when there is nothing to say. clubId and oppId are API-Football ids for the badge, or null. pos is the label shown (LW, RB, ST).
    Money is in thousands of euros a week (wage) or ready-made text. */
 const GAME=(()=>{
   const PEND={academy:'academy',train:'training',block:'review',season:'offers'};
@@ -15,7 +15,8 @@ const GAME=(()=>{
   // my own match log files league games under a short name ("PL · Matchday 3"); the app always gets the full one
   const comp=c=>{const m=/^(.+)( · Matchday \d+)$/.exec(c),l=m&&LGN.find(x=>x.s===m[1]);return l?l.n+m[2]:c};
   const pend=()=>ST&&ST.pend?PEND[ST.pend.t]:null;
-  const state=()=>({phase:ST?ST.phase:null,pending:pend()});
+  let note=null;
+  const state=()=>({phase:ST?ST.phase:null,pending:pend(),note});
   const mine=()=>ST.me.cl>=0?club(ST.me.cl):null;
   const senior=()=>ST.phase!=='youth'&&ST.me.role!=='youth';
   const clubName=()=>mine()?mine().name:'Local club';
@@ -29,27 +30,55 @@ const GAME=(()=>{
   /* ---------- actions ---------- */
   const offerAt=v=>{const o=pend()==='offers'&&v!=null?ST.pend.opts[+v]:null;return o&&!o.rej?o:null};   // a rejected offer is gone
   const free=()=>ST&&!ST.pend;
+  const may=(v,what)=>{const o=offerAt(v);return o&&offerOut(o,+v)[what]?o:null};   // only what the offer's own can... fields say
+  const cname=o=>club(o.c).name,home=()=>club(ST.me.parent>=0?ST.me.parent:ST.me.cl).name;
+  const DONE={stay:'You signed a new contract at ',keep:'You stayed on your current deal at ',loan:'You joined on loan: ',return:'You are back at ',transfer:'You joined '};
+  function accept(v){
+    const o=may(v,'canAccept');if(!o)return;applyOffer(+v);
+    if(o.k!=='retire'){note=DONE[o.k]+cname(o)+'. €'+o.w+'k a week, '+plural(o.y,'year')+(o.cur?' left.':'.');return}
+    const s=ST.sum;note='You retired at '+ST.me.age+'. Your legacy: '+s.tier+'. '+plural(s.ap,'game')+', '+plural(s.g,'goal')+' and '+plural(s.a,'assist')+'.';
+  }
+  function reject(v){const o=may(v,'canReject');if(o){rejectOffer(+v);note='You turned down '+cname(o)+'.'}}
+  function counter(v){
+    const o=may(v,'canCounter');if(!o)return;const w=o.w;counterOffer(+v);
+    note=cname(o)+(o.rej?' withdrew their offer.':o.w>w?' agreed to pay more: €'+o.w+'k a week.':' refused to improve their terms.');
+  }
+  function push(v){
+    const o=may(v,'canPush');if(!o)return;pushBid(+v);
+    note=cname(o)+(o.rej?' walked away from the deal.':' raised their bid to '+fmtM(o.fee)+'. '+home()+(o.sell==='ok'?' have agreed to sell you.':o.sell==='ask'?' are still reluctant to sell.':' still say you are not for sale.'));
+  }
+  function ask(v){const o=may(v,'canAsk');if(o){askLeave(+v);note=o.sell==='ok'?home()+' accepted your transfer request. You can join '+cname(o)+' now.':home()+' refused your transfer request. They will not sell you to '+cname(o)+'.'}}
+  function carryOn(){
+    if(!['training','review'].includes(pend()))return;
+    const old=ST.me.role;closePend();if(ST.me.role!==old)note='Your squad role changed from '+ROLEN[old]+' to '+ROLEN[ST.me.role]+'.';
+  }
   const ACTS={
     yr:()=>{if(free()&&ST.phase==='youth')youthYear()},
     next:()=>{if(free())step()},
     blk:()=>{if(free())simTo(false)},
     ssn:()=>{if(free())simTo(true)},
-    cont:()=>{if(['training','review'].includes(pend()))closePend()},
+    cont:carryOn,
     acad:v=>{if(pend()==='academy'&&v!=null&&ST.pend.opts[+v]!=null)ST.pend.sel=+v},
-    sign:()=>{if(pend()==='academy')pickAcademy(ST.pend.sel||0)},
+    sign:()=>{if(pend()==='academy'){pickAcademy(ST.pend.sel||0);note='You joined '+clubName()+' Academy.'}},
     focus:v=>{if(ST&&ST.phase==='play'&&focusKeys().includes(v))ST.me.focus=v},
-    acc:v=>{if(offerAt(v))applyOffer(+v)},
-    rej:v=>{if(offerAt(v))rejectOffer(+v)},
-    ctr:v=>{if(offerAt(v))counterOffer(+v)},
-    push:v=>{if(offerAt(v))pushBid(+v)},
-    ask:v=>{if(offerAt(v))askLeave(+v)},
-    cons:()=>{if(pend()==='offers')consult()},
-    rein:v=>{if(pend()==='offers'&&v!=null)reinvent(+v)},
-    reinx:()=>{if(pend()==='offers')reinventDecline()}
+    acc:accept,rej:reject,ctr:counter,push,ask,
+    cons:()=>{if(pend()==='offers'&&ST.bud>=1){consult();note=ST.inbox[0].body}},
+    rein:v=>{const r=pend()==='offers'&&v!=null&&ST.pend.rein;if(r&&r.opts[+v]){reinvent(+v);note=ST.inbox.find(m=>m.title.startsWith('Reinvention: ')).body+' Your offers have changed to match.'}},
+    reinx:()=>{if(pend()==='offers'&&ST.pend.rein){reinventDecline();note='You are sticking with your game as it is.'}}
   };
   function act(name,data){
     if(!Object.prototype.hasOwnProperty.call(ACTS,name))throw new Error('Unknown action: '+name);
-    ACTS[name](data?data.v:undefined);return state();
+    note=null;ACTS[name](data?data.v:undefined);return state();
+  }
+
+  /* ---------- creating a player ---------- */
+  // everything start() takes, with ready-to-show text. The keys go back into start() as they are
+  function choices(){
+    const opt=(key,label,text)=>({key:String(key),label,text:text||null}),same=x=>opt(x,x);
+    return{nations:NATS.map(n=>same(n[0])),
+      positions:Object.keys(POSN).map(p=>({key:p,label:POSN[p],sides:SIDED[p]?[opt('L','Left'),opt('R','Right')]:[],styles:[opt('random',...SURPRISE)].concat(Object.entries(ARX[p]).map(([n,x])=>opt(n,n,x.blurb)))})),
+      feet:['Left','Right','Both'].map(same),builds:FRAMES.map(same),height:{from:HTR[0],to:HTR[1]},talents:TALENTS.map(t=>opt(...t)),eras:ERAS.map(e=>opt(...e)),
+      defaults:{name:'',nat:'England',pos:'ST',side:'R',arch:'random',foot:'Right',ht:182,frame:'Athletic',tier:'random',startYear:String(DEFAULT_SEASON)}};
   }
 
   /* ---------- fixtures ---------- */
@@ -260,8 +289,10 @@ const GAME=(()=>{
     if(move&&o.free)text+=' Your contract has run out, so there is no fee.';
     else if(move)text+=' Bid: '+fmtM(o.fee)+'. '+(ok?from+' have agreed to sell you':o.sell==='ask'?from+' are reluctant to sell':from+' say you are not for sale')+': '+sellWhy(o,worth(me))+'.';
     else if(o.k==='keep'&&o.y===1)text+=' Next summer you can leave for free.';
+    // a free agent can run out of offers, and the career could not go on: the last one he can take cannot be turned down or put at risk
+    const spare=ST.pend.opts.some(x=>x!==o&&!x.rej&&(x.k!=='transfer'||!x.sell||x.sell==='ok'));
     return Object.assign(base,{title,text,club:c.name,clubId:logo(c.name),league:LGN[c.lg].n,role:ROLEN[o.role],wage:o.w,years:o.y,fee:o.fee?fmtM(o.fee):null,
-      canAccept:ok,canReject:move||o.k==='loan',canCounter:talk&&!o.cnt&&!o.cur,canPush:!!(talk&&move&&o.bids&&!o.maxed&&o.bi<o.bids.length-1),canAsk:talk&&move&&!ok&&!o.asked});
+      canAccept:ok,canReject:(move||o.k==='loan')&&spare,canCounter:talk&&!o.cnt&&!o.cur&&(!move||spare),canPush:!!(talk&&move&&spare&&o.bids&&!o.maxed&&o.bi<o.bids.length-1),canAsk:talk&&move&&!ok&&!o.asked});
   }
   function pending(){
     const p=ST.pend,me=ST.me,type=pend();if(!type)return null;
@@ -273,21 +304,21 @@ const GAME=(()=>{
       return Object.assign({type,title:'Block '+p.n+' complete',text:plural(S('ap'),'game')+', '+plural(S('g'),'goal')+' and '+plural(S('a'),'assist')+' so far. Change your training focus or carry on.',
         stats:statList([['Apps',S('ap')],['Goals',S('g')],['Assists',S('a')],['Form',f.length?(f.reduce((x,y)=>x+y,0)/f.length).toFixed(1):'–'],['Overall this season',(me.o0||me.ovr)+' → '+me.ovr]])},training());
     }
-    const r=p.row,u18=!r.ap&&r.y,g=u18?r.y:r,n=p.rein;
+    const r=p.row,u18=!r.ap&&r.y,g=u18?r.y:r,n=p.rein,agent=ST.inbox.find(m=>m.t==='agent'&&m.s.startsWith(p.s));
     return{type,title:p.s+' season review',text:p.rank&&p.rank<=30?"You finished "+ordE(p.rank)+" in the Ballon d'Or. Choose what happens next.":'The season is over. Choose what happens next.',
       stats:statList([['Apps',g.ap],['Goals',g.g],['Assists',g.a],['Rating',r.avg?r.avg.toFixed(2):'–']]),honours:p.hon.slice(),awards:p.aw.slice(),
       champions:LGN.slice(0,NTOP).map((l,i)=>({name:l.n,club:p.H.champs[i]})).concat([{name:'Champions League',club:p.H.ucl},{name:'Europa League',club:p.H.uel}]),
-      ballonDor:p.bdo.map(x=>({name:x.n,club:x.c,me:!!x.me})),decisionsLeft:ST.bud,
+      ballonDor:p.bdo.map(x=>({name:x.n,club:x.c,me:!!x.me})),decisionsLeft:ST.bud,canAdvise:ST.bud>=1,agent:agent?agent.body:null,
       reinvention:n?{title:n.title,text:n.body,options:n.opts.map((o,index)=>({index,title:o.arch+' ('+plab({pos:o.pos,sd:me.sd})+')',text:'Overall now '+o.ovr+', about '+o.p3+' in three years (about '+n.stay+' if you stay as you are). '+o.why}))}:null,
       options:p.opts.map((o,i)=>o.rej?null:offerOut(o,i)).filter(Boolean)};
   }
 
-  const VIEWS={season,team,league,career,search,pending};
+  const VIEWS={season,team,league,career,search,pending,choices};
   function view(name,params){
     if(!Object.prototype.hasOwnProperty.call(VIEWS,name))throw new Error('Unknown view: '+name);
-    return ST?VIEWS[name](params||{}):null;
+    return ST||name==='choices'?VIEWS[name](params||{}):null;
   }
-  function start(o){newCareer(Object.assign({},o,{name:String((o&&o.name)||'').trim()||'Player'}));return state()}
+  function start(o){note=null;newCareer(Object.assign({},o,{name:String((o&&o.name)||'').trim()||'Player'}));return state()}
   const save=()=>ST?packSave(JSON.stringify(ST,trimNum)):null;
   function load(text){
     const old=ST;
