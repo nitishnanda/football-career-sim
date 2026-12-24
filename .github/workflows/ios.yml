@@ -79,6 +79,12 @@ jobs:
             xcrun simctl io "$SIM" screenshot shots/$tab.png
           done
 
+      - name: Print the pictures into the log, for places that cannot download the upload
+        run: |
+          for f in shots/*.png; do
+            echo "::group::$f"; echo "PICTURE $f"; base64 -i "$f" | tr -d '\n' | fold -w 4000; echo; echo "END PICTURE"; echo "::endgroup::"
+          done
+
       - uses: actions/upload-artifact@v4
         with:
           name: screenshots-${{ matrix.mac }}

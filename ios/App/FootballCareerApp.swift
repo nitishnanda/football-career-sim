@@ -74,7 +74,7 @@ extension Engine {
         }
     }
 
-    /// Prints how long a season takes: the engine alone in one go, then the way the app plays it, with screens updated and a save after each block.
+    /// Prints how long a season takes: the engine alone in one go, then the way the app plays it, then the save after it. Also one match.
     func bench() async {
         let clock = ContinuousClock()
         func toKickOff() async throws {
@@ -90,8 +90,13 @@ extension Engine {
                 try await toKickOff()
                 let engineOnly = try await clock.measure { try await send("ssn") }
                 try await toKickOff()
-                let inApp = await clock.measure { await playSeason(); await settle() }
-                print("SEASON \(run): engine only \(seconds(engineOnly)) s, in the app with screens and saves \(seconds(inApp)) s")
+                await act("next")
+                await settle()
+                let match = await clock.measure { await act("next") }
+                await settle()
+                let inApp = await clock.measure { await playSeason() }
+                let save = await clock.measure { await settle() }
+                print("SEASON \(run): engine only \(seconds(engineOnly)) s, in the app \(seconds(inApp)) s, then saving \(seconds(save)) s. One match \(seconds(match)) s")
             }
         } catch { print("SEASON failed: \(error)") }
         exit(0)

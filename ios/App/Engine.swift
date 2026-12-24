@@ -150,6 +150,7 @@ final class Engine: NSObject {
     }
 
     /// Plays to the end of the season one block at a time, so the screens and the progress bar move along.
+    /// It saves once, at the end: a save takes about as long as the whole season does to play.
     func playSeason() async {
         await work {
             let blocks = 5.0   // four reviews, then the run-in
@@ -158,9 +159,10 @@ final class Engine: NSObject {
                 let review = try await self.send("blk").pending == "review"
                 if review { try await self.send("cont") }
                 self.progress = min(1, Double(done) / blocks)
-                try await self.changed()
+                try await self.refresh()
                 if !review { break }
             }
+            self.saveSoon()
         }
     }
 
