@@ -23,12 +23,23 @@ jobs:
       fail-fast: false
       matrix:
         mac: [xcode-27, macos-26]   # the newest iOS, and iOS 26, the oldest the app supports
-        part: [tests, pictures]     # on separate Macs: the xcode-27 ones have frozen during long runs, and a frozen one loses its log
+        part: [tests, pictures]     # on separate Macs, so each run is shorter
     name: ${{ matrix.mac }} ${{ matrix.part }}
     runs-on: ${{ matrix.mac }}
-    timeout-minutes: 35
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+
+      # a booted iOS 27.0 simulator overloads the xcode-27 Macs until they freeze, and 27.2 does not:
+      # https://github.com/actions/runner-images/issues/15553 and https://github.com/actions/runner-images/issues/15374
+      - name: Use Xcode 27.2
+        if: matrix.mac == 'xcode-27'
+        run: |
+          APP=$(ls -d /Applications/Xcode_27.2*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$APP" ]; then echo "::error::Xcode 27.2 is not on this Mac. It has: $(ls -d /Applications/Xcode*.app | xargs)"; exit 1; fi
+          echo "DEVELOPER_DIR=$APP/Contents/Developer" >> "$GITHUB_ENV"
+          echo "NEED_IOS=27.2" >> "$GITHUB_ENV"
+          echo "using $APP"
 
       - name: Make the engine page and the Xcode project
         run: |
@@ -45,27 +56,33 @@ jobs:
           xcodebuild build-for-testing -project ios/FootballCareer.xcodeproj -scheme FootballCareer -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO | tee xcode.log | xcbeautify --quieter --renderer github-actions
 
       - name: Start a simulator
-        timeout-minutes: 10
+        timeout-minutes: 20
         run: |
           sudo mdutil -a -i off >/dev/null || true   # file indexing competes with the simulator
-          # the lightest iPhone (17e and later) on the newest iOS that this Xcode can build for: the Pro froze the xcode-27 Macs
+          # the newest iOS that this Xcode can build for (NEED_IOS when it is set), on the lightest iPhone it has (17e and later)
           SDK=$(xcrun --sdk iphonesimulator --show-sdk-version)
           ID=$(xcrun simctl list devices available --json | SDK=$SDK python3 -c '
           import json, os, re, sys
           ver = lambda s: tuple(int(x) for x in re.findall(r"\d+", s))
-          found = [(ver(rt.split("iOS-")[1]), ver(d["name"]), d["udid"], d["name"]) for rt, ds in json.load(sys.stdin)["devices"].items() if "iOS-" in rt for d in ds if re.fullmatch(r"iPhone \d+e", d["name"])]
-          best = max(x for x in found if x[0] <= ver(os.environ["SDK"]))
-          print(best, file=sys.stderr); print(best[2])')
+          found = [(ver(rt.split("iOS-")[1]), d["name"].endswith("e"), ver(d["name"]), d["udid"], d["name"]) for rt, ds in json.load(sys.stdin)["devices"].items() if "iOS-" in rt for d in ds if re.match(r"iPhone \d", d["name"])]
+          need = os.environ.get("NEED_IOS")
+          fits = [x for x in found if (x[0][:2] == ver(need) if need else x[0][:2] <= ver(os.environ["SDK"])[:2])]
+          if not fits: sys.exit("::error::There is no iOS %s simulator on this Mac. It has: %s" % (need or os.environ["SDK"], sorted({".".join(map(str, x[0])) for x in found})))
+          best = max(fits)
+          print(best, file=sys.stderr); print(best[3])')
           echo "SIM=$ID" >> "$GITHUB_ENV"
           nohup bash ios/ci-watchdog.sh > watchdog.txt 2>&1 &
           xcrun simctl boot "$ID"
           xcrun simctl bootstatus "$ID" -b
           xcrun simctl status_bar "$ID" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
-          # a new simulator is busy for a while after it boots, so wait for that to die down (two minutes at most)
-          for i in $(seq 12); do
-            uptime; memory_pressure -Q | tail -1
-            [ "$(sysctl -n vm.loadavg | awk '{print ($2 < 4)}')" = 1 ] && break; sleep 10
+          # a new simulator is busy after it boots, over 10 minutes on iOS 27.2: wait up to 15 minutes, but leave before this step runs out of time
+          for i in $(seq 90); do
+            [ $((i % 3)) = 1 ] && { uptime; memory_pressure -Q | tail -1; }
+            [ "$(sysctl -n vm.loadavg | awk '{print ($2 < 4)}')" = 1 ] && break
+            [ $SECONDS -gt 1140 ] && break
+            sleep 10
           done
+          echo "ready after $SECONDS seconds, load $(sysctl -n vm.loadavg)"
 
       - name: Test (saves, crash recovery, ten matches, every tab)
         if: matrix.part == 'tests'
