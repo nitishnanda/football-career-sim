@@ -66,6 +66,7 @@ final class UITests: XCTestCase {
         if let shots { try app.scrollViews.firstMatch.debugDescription.write(to: shots.appending(path: "\(name).txt"), atomically: true, encoding: .utf8) }
         RunLoop.current.run(until: .now + 5)   // the club logos arrive
         try shoot("top")
+        if shots != nil { try app.audit(name + "-top") }
         func scroll(_ points: CGFloat) {
             let from = app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.75))
             from.press(forDuration: 0.05, thenDragTo: from.withOffset(.init(dx: 0, dy: -points)), withVelocity: 300, thenHoldForDuration: 0.4)
@@ -324,10 +325,18 @@ final class UITests: XCTestCase {
 }
 
 extension XCUIApplication {
-    /// Prints what Apple's accessibility check says. Only running out of time is forgiven: a slow Mac or a long sheet can cause that.
+    /// Prints what Apple's accessibility check says. The text of the header and of the bar above the tabs must pass; the rest is only printed,
+    /// because the check also reports rows that are out of sight behind them. Running out of time is forgiven: a slow Mac or a long sheet can cause that.
     @MainActor func audit(_ name: String) throws {
+        let bar = descendants(matching: .any)["next-match"].firstMatch, match = bar.exists ? bar.label : ""
         do {
-            try performAccessibilityAudit { issue in print("AUDIT \(name): \(issue.compactDescription) | \(issue.element?.label ?? "-")"); return true }
+            try performAccessibilityAudit { issue in
+                let text = issue.element?.label ?? "-"
+                print("AUDIT \(name): \(issue.compactDescription) | \(text) | \(issue.element?.frame.integral ?? .zero)")
+                let ours = ["TK", "Choose"].contains(text) || text.wholeMatch(of: /\d{4}\/\d\d · .+/) != nil || (text.count > 3 && (match.hasPrefix(text) || match.hasSuffix(text)))
+                if ours, [.contrast, .dynamicType, .textClipped].contains(issue.auditType) { XCTFail("\(name): \(issue.compactDescription): \(text)") }
+                return true
+            }
         } catch let error as NSError where error.domain == "com.apple.xcode.xctest.accessibilityAudit" && error.code == -56 {
             print("AUDIT \(name): timed out")
         }

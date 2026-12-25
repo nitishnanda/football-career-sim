@@ -14,8 +14,9 @@ struct Screen<Content: View>: View {
         NavigationStack {
             ScrollView {
                 if let subtitle {
-                    Text(subtitle.stacked(textSize)).accessibilityLabel(subtitle).font(.subheadline).foregroundStyle(Theme.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.padding).padding(.top, -6).padding(.bottom, 10)
+                    Text(subtitle.stacked(textSize)).font(.subheadline).foregroundStyle(Theme.secondary)
+                        .accessibilityElement(children: .ignore).accessibilityLabel(subtitle).accessibilityAddTraits(.isStaticText)   // one line to VoiceOver
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.padding).padding(.bottom, 10)
                 }
                 VStack(alignment: .leading, spacing: 28) {
                     switch engine.status {
@@ -36,7 +37,9 @@ struct Screen<Content: View>: View {
             .background(Theme.background)
             .navigationTitle(title)
             .toolbarTitleDisplayMode(titleMode)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { CareerMenu() } }
+            .toolbarBackground(Theme.background, for: .navigationBar)
+            .toolbarBackgroundVisibility(.visible, for: .navigationBar)   // solid, or the rows behind it stay half visible
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { CareerMenu(textSize: textSize) } }
             .navigationDestination(for: Page.self) { PageView(page: $0) }
         }
     }
@@ -95,6 +98,7 @@ struct ActionButton: View {
 /// The player's initials at the top right: the whole season in one go, and import and export so a career from the website can be moved over.
 struct CareerMenu: View {
     @Environment(Engine.self) private var engine
+    let textSize: DynamicTypeSize   // from outside the toolbar, which limits it
     @State private var file: CareerFile?
     @State private var exporting = false
     @State private var importing = false
@@ -115,10 +119,12 @@ struct CareerMenu: View {
         } label: {
             if let name = engine.season?.player.name {
                 Text(String(name.split(separator: " ").prefix(2).compactMap(\.first)).uppercased()).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
-                    .fixedSize().frame(width: 12)   // the system adds 16 on both sides, so this makes its glass a 44 point circle
+                    .lineLimit(1).minimumScaleFactor(0.3).dynamicTypeSize(textSize)   // grows until the circle is full
+                    .frame(width: 32, height: 32).frame(width: 12)   // the system adds 16 on both sides, so this makes its glass a 44 point circle
             } else { Image(systemName: "ellipsis") }
         }
         .accessibilityLabel("Your player and settings")
+        .accessibilityShowsLargeContentViewer { Label("Your player and settings", systemImage: "person.crop.circle") }
         .disabled(engine.status != .ready || engine.busy)
         .alert("Replace your career?", isPresented: $confirming) {
             Button("Choose a file", role: .destructive) { importing = true }
