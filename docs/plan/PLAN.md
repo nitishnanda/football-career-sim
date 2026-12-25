@@ -226,7 +226,7 @@ One PR each, in this order. Each view reads one `view(...)` and sends `act(...)`
 
 ### Task 9: onto the phone
 
-- [ ] Needs a Mac with Xcode 27. Free Apple ID: works, but the app stops after 7 days until it is installed again. TestFlight or the App Store: 99 USD a year.
+- [x] Needs a Mac with Xcode 27. Free Apple ID: works, but the app stops after 7 days until it is installed again. TestFlight or the App Store: 99 USD a year.
 - [ ] Before any App Store build: `ShowLogos` off, and get proper advice on using real player and club names.
 
 ---
@@ -278,4 +278,4 @@ One branch and one PR per task, in this order. Stop after each PR and wait for N
 - The realism test covers the top five leagues. Lower divisions are not checked.
 - La Liga champions can still go past 100 points in a rare season (highest seen: 106).
 - The iPhone spec's Swift is unbuilt, so expect small API fixes in Task 2.
-- Season time on a real iPhone is unknown. Measure it in Task 2; if a season takes over 5 seconds, sim the lower divisions with scores only.
+- Season time on a real iPhone 16: about 0.3 seconds, and 0.2 to save (`-demo -bench`, 25 December 2026). The limit was 5 seconds, so nothing needs to be simmed with scores only.

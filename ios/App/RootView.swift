@@ -4,6 +4,7 @@ enum AppTab: String { case season, team, league, career, search }
 
 struct RootView: View {
     @Environment(Engine.self) private var engine
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var tab = Launch.tab
 
     var body: some View {
@@ -18,7 +19,7 @@ struct RootView: View {
                 Tab(value: .search, role: .search) { SearchView() }
             }
             .tabBarMinimizeBehavior(.onScrollDown)
-            .tabViewBottomAccessory { NextMatchBar() }
+            .tabViewBottomAccessory { NextMatchBar(textSize: textSize) }
         }
         .tint(Theme.accent)
         .preferredColorScheme(.dark)
@@ -33,17 +34,19 @@ struct RootView: View {
 struct NextMatchBar: View {
     @Environment(Engine.self) private var engine
     @Environment(\.tabViewBottomAccessoryPlacement) private var placement
+    let textSize: DynamicTypeSize   // from outside the bar, because iOS 26 limits it in here
 
     var body: some View {
         HStack(spacing: 10) {
             HStack(spacing: 10) {
-                if let next, next.oppId != nil { ClubBadge(name: next.opp, clubId: next.oppId, size: 34) }
+                if let next, next.oppId != nil, !textSize.isAccessibilitySize { ClubBadge(name: next.opp, clubId: next.oppId, size: 34) }
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(title).font(.subheadline.weight(.semibold)).minimumScaleFactor(0.75)   // so "away" is not cut off in the small bar
-                    Text(detail).font(.footnote).foregroundStyle(.white.opacity(0.88))
+                    Text(title).font(.subheadline.weight(.semibold)).lineLimit(roomy ? 1 : 2)
+                    if roomy { Text(detail).font(.footnote).lineLimit(1) }
                 }
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .foregroundStyle(.white)
+                .minimumScaleFactor(0.2)   // the bar has a fixed height: the text grows until it is full, and is never cut off
+                .frame(maxWidth: .infinity, maxHeight: Theme.tap, alignment: .leading)
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(title + ", " + detail)
@@ -54,8 +57,8 @@ struct NextMatchBar: View {
                     ProgressView().frame(width: Theme.tap, height: Theme.tap)
                 } else if engine.season?.pending != nil {
                     Button { engine.sheet = .decision } label: {
-                        Text("Choose").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.onAccent).fixedSize()
-                            .padding(.horizontal, 14).frame(height: 36).background(Theme.accent, in: .capsule)
+                        Text("Choose").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.onAccent).lineLimit(1).minimumScaleFactor(0.3)
+                            .frame(width: textSize.isAccessibilitySize ? 80 : nil).padding(.horizontal, 14).frame(height: 36).background(Theme.accent, in: .capsule)
                             .frame(minHeight: Theme.tap).contentShape(.rect)
                     }
                     .buttonStyle(.plain)
@@ -72,8 +75,12 @@ struct NextMatchBar: View {
         }
         .padding(.leading, 10)
         .padding(.trailing, 4)
-        .dynamicTypeSize(...DynamicTypeSize.xLarge)   // the bar has a fixed height; holding a finger on it shows the text large
+        .dynamicTypeSize(textSize)
+        .background(Theme.card, in: .capsule)   // or the list shows through the glass, behind the text
     }
+
+    /// Whether there is room for the second line.
+    private var roomy: Bool { placement != .inline && !textSize.isAccessibilitySize }
 
     private var canPlay: Bool { engine.status == .ready && !engine.busy && engine.season?.phase == "play" && engine.season?.pending == nil }
 
@@ -98,7 +105,7 @@ struct NextMatchBar: View {
 
     private func button(_ label: String, _ icon: String, _ action: String, look: (Image) -> some View) -> some View {
         Button { Task { await engine.act(action) } } label: {
-            look(Image(systemName: icon)).frame(width: Theme.tap, height: Theme.tap).contentShape(.rect)
+            look(Image(systemName: icon)).dynamicTypeSize(...DynamicTypeSize.xLarge).frame(width: Theme.tap, height: Theme.tap).contentShape(.rect)
         }
         .buttonStyle(.plain)
         .disabled(!canPlay)
