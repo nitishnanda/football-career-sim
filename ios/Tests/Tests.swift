@@ -67,15 +67,15 @@ struct SaveStoreTests {
         unsafeBitCast(set, to: (@convention(c) (Int32) -> Void).self)(1)
     }
 
-    /// Puts a screen in a window of its own and lists what VoiceOver stops at, once the text given is there.
-    private func reading(_ view: some View, largestText: Bool, until text: String) async throws -> [String] {
+    /// Puts a screen in a window of its own and lists what VoiceOver stops at, once all the texts given are there. The bars can come later than the rest.
+    private func reading(_ view: some View, largestText: Bool, until texts: [String]) async throws -> [String] {
         let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene), window = UIWindow(windowScene: scene)
         window.traitOverrides.preferredContentSizeCategory = largestText ? .accessibilityExtraExtraExtraLarge : .large
         window.rootViewController = UIHostingController(rootView: view)
         window.isHidden = false
         defer { window.isHidden = true }
         var read: [String] = []
-        for _ in 0..<100 where !read.contains(where: { $0.contains(text) }) {
+        for _ in 0..<100 where !texts.allSatisfy({ text in read.contains { $0.contains(text) } }) {
             try await Task.sleep(for: .milliseconds(100))
             read = items(window)
         }
@@ -89,14 +89,14 @@ struct SaveStoreTests {
         await engine.boot()
         let read: [String]
         if what == "create" {
-            read = try await reading(CreateSheet().environment(engine), largestText: largestText, until: "Era")
+            read = try await reading(CreateSheet().environment(engine), largestText: largestText, until: ["Era", "Start career"])
             for item in ["Create your player", "Name", "Nationality", "Position", "Foot", "Height", "Build", "Start career"] { #expect(read.contains(item), "\(item) is missing from \(read)") }
             #expect(read.contains { $0.hasPrefix("Surprise me, A hidden style") })
         } else {
             await engine.playDemo(until: what)
             let choice = try #require(try await engine.view("pending") as PendingData?)
             let last = what == "academy" ? choice.options.last!.title : what == "training" || what == "review" ? "Physical" : "Ballon d'Or"
-            read = try await reading(DecisionSheet().environment(engine), largestText: largestText, until: last)
+            read = try await reading(DecisionSheet().environment(engine), largestText: largestText, until: [last, "Decide later"])
             #expect(read.contains(choice.title))
             #expect(read.contains(choice.text))
             #expect(read.contains("Decide later"))
@@ -119,7 +119,7 @@ struct SaveStoreTests {
         let engine = Engine(store: SaveStore(folder: folder()))
         await engine.boot()
         await engine.playDemo()
-        let read = try await reading(SeasonView().environment(engine), largestText: largestText, until: "Recent matches")
+        let read = try await reading(SeasonView().environment(engine), largestText: largestText, until: ["Recent matches"])
         for item in read { print("VOICEOVER \(largestText ? "largest" : "usual"): \(item)") }
         let stats = largestText ? ["Apps, \\d+", "Goals, \\d+", "Assists, \\d+", "Rating, .+"] : ["Apps \\d+, goals \\d+, assists \\d+, average rating [\\d.]+"]
         let match = "(Won|Drew|Lost) \\d+ to \\d+ against .+\\. (Your rating [\\d.]+|No rating)"
@@ -344,7 +344,7 @@ struct SaveStoreTests {
     }
 
     @Test(arguments: ["push", "ask", "ctr", "rej", "cons"]) func eachOfferActionSaysWhatHappened(action: String) async throws {
-        let (engine, before) = try await stopped(at: "offers")
+        let (engine, before) = try await stopped(at: action == "ask" ? "retire" : "offers")   // his first offers have no club left to ask
         #expect(before.decisionsLeft == 2)
         let allowed: [String: KeyPath<PendingData.Option, Bool?>] = ["push": \.canPush, "ask": \.canAsk, "ctr": \.canCounter, "rej": \.canReject]
         let index = try allowed[action].map { can in try #require(before.options.first { $0[keyPath: can] == true }?.index) }
