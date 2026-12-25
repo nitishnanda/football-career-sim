@@ -1,0 +1,235 @@
+import SwiftUI
+
+/// The pages that open from a name anywhere in the app: NavigationLink(value: Page...) or a LinkRow, inside a Screen.
+enum Page: Hashable {
+    /// Without an id it is the player himself. The name goes along because the game gives the number of a player who stops to a new one.
+    case player(id: Int?, name: String)
+    case club(id: Int, name: String)
+    /// A country, or a European competition.
+    case place(key: String, name: String)
+}
+
+struct PageView: View {
+    let page: Page
+
+    var body: some View {
+        ScrollView {
+            Group {
+                switch page {
+                case .player(let id, let name):
+                    Loaded(name: "player", params: ["name": name].merging(id.map { ["id": "\($0)"] } ?? [:]) { $1 }, missing: "\(name) is no longer in the game.") { PlayerPage(player: $0) }
+                case .club(let id, let name):
+                    Loaded(name: "club", params: ["id": "\(id)"], missing: "\(name) is not in this game.") { ClubPage(club: $0) }
+                case .place(let key, let name):
+                    Loaded(name: "place", params: ["key": key], missing: "\(name) has not started yet.") { PlacePage(place: $0) }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Theme.padding)
+            .padding(.bottom, 24)
+        }
+        .background(Theme.background)
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(removing: .title)   // the page starts with it, where a long name has room at every text size
+    }
+
+    private var title: String { switch page { case .player(_, let name), .club(_, let name), .place(_, let name): name } }
+}
+
+// MARK: - The pages. Every text comes ready-made from GAME.view('player'), 'club' and 'place'
+
+private struct PlayerPage: View {
+    let player: PlayerData
+
+    var body: some View {
+        PageTitle(title: player.name, note: player.summary)
+        Card(inset: .rows) {
+            LinkRow(page: .club(id: player.club.id, name: player.club.name), title: player.club.name, note: player.club.text, first: true) { ClubBadge(name: player.club.name, clubId: player.club.clubId, size: 40) }
+            ForEach(player.facts, id: \.label) { Row(label: $0.label, value: $0.value) }
+        }
+        Card(title: "This season", inset: .rows) { Tiles(facts: player.stats); ForEach(player.more, id: \.label) { Row(label: $0.label, value: $0.value) } }
+        Card(title: "Attributes", inset: .rows) { ForEach(player.attributes, id: \.label) { Row(label: $0.label, value: $0.value, first: $0.label == player.attributes.first?.label) } }
+    }
+}
+
+private struct ClubPage: View {
+    let club: ClubData
+
+    var body: some View {
+        PageTitle(title: club.name, note: club.summary, badge: club)
+        Card(inset: .rows) { Tiles(facts: club.stats); ForEach(club.facts, id: \.label) { Row(label: $0.label, value: $0.value) } }
+        if !club.next.isEmpty { ClubCard(title: "Next in the league", clubs: club.next) }
+        if !club.results.isEmpty {
+            Card(title: "League results", inset: .rows) {
+                ForEach(Array(club.results.enumerated()), id: \.offset) { index, match in
+                    LinkRow(page: .club(id: match.id, name: match.name), title: match.name, note: match.text, value: "\(match.gf)–\(match.ga)", first: index == 0,
+                            spoken: "\(["W": "Won", "L": "Lost"][match.result] ?? "Drew") \(match.gf) to \(match.ga) against \(match.name), \(match.text.replacing(" · ", with: ", "))") {
+                        Mark(text: match.result, size: 28, style: .footnote, light: match.result == "W")
+                    }
+                }
+            }
+        }
+        Card(title: "Squad", inset: .rows) {
+            ForEach(Array(club.squad.enumerated()), id: \.offset) { index, man in
+                LinkRow(page: .player(id: man.id, name: man.name), title: man.name.orYou(man.me), note: man.text, value: "\(man.ovr)", strong: man.me, first: index == 0,
+                        spoken: "\(man.name.orYou(man.me)), \(man.job), \(man.text), overall \(man.ovr)") { Mark(text: man.pos, size: 36, style: .caption) }
+            }
+        }
+    }
+}
+
+private struct PlacePage: View {
+    let place: PlaceData
+
+    var body: some View {
+        PageTitle(title: place.name)
+        ForEach(Array(place.groups.enumerated()), id: \.offset) { ClubCard(title: $1.name, clubs: $1.clubs) }
+    }
+}
+
+// MARK: - Parts
+
+/// The name at the top of a page, with a line about it. VoiceOver reads them as one heading.
+private struct PageTitle: View {
+    @Environment(\.dynamicTypeSize) private var textSize
+    let title: String
+    var note: String?
+    var badge: ClubData?
+
+    var body: some View {
+        let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 14))
+        layout {
+            if let badge { ClubBadge(name: badge.name, clubId: badge.clubId, size: 60) }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.largeTitle.bold())
+                if let note { Text(note.stacked(textSize)).font(.subheadline).foregroundStyle(Theme.secondary) }
+            }
+        }
+        .padding(.horizontal, 4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([title, note?.replacing(" · ", with: ", ")].compactMap(\.self).joined(separator: ", "))
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier("page-title")
+    }
+}
+
+/// Clubs with their logos, each a way to its page.
+struct ClubCard: View {
+    var title: String?
+    let clubs: [ClubLink]
+
+    var body: some View {
+        Card(title: title, inset: .rows) {
+            ForEach(Array(clubs.enumerated()), id: \.offset) { index, club in
+                LinkRow(page: .club(id: club.id, name: club.name), title: club.name, note: club.text, first: index == 0) { ClubBadge(name: club.name, clubId: club.clubId, size: 36) }
+            }
+        }
+    }
+}
+
+/// A line of a list that opens a page: a badge or mark, a name with a note under it, a value, and an arrow. VoiceOver reads it as one item.
+struct LinkRow<Leading: View>: View {
+    @Environment(\.dynamicTypeSize) private var textSize
+    let page: Page
+    let title: String
+    let note: String
+    var value: String?
+    var strong = false
+    var first = false
+    /// What VoiceOver says when it is more than the title and the note.
+    var spoken: String?
+    @ViewBuilder var leading: Leading
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if !first { Line() }
+            NavigationLink(value: page) {
+                Group {
+                    if textSize.isAccessibilitySize {
+                        VStack(alignment: .leading, spacing: 8) {
+                            if Leading.self != EmptyView.self || value != nil {
+                                HStack(spacing: 12) { leading; number; Spacer(); arrow }   // not beside the name, which needs the whole width
+                                names
+                            } else { HStack(spacing: 12) { names; arrow } }
+                        }
+                        .padding(.vertical, 14)
+                    } else {
+                        HStack(spacing: 12) { leading; names; number; arrow }.padding(.vertical, 8).frame(minHeight: 60)
+                    }
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(spoken ?? "\(title), \(note.replacing(" · ", with: ", "))")
+            .accessibilityInputLabels([title])
+            .accessibilityIdentifier("link-" + title)
+        }
+    }
+
+    private var names: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title).fontWeight(strong ? .bold : .regular)
+            Text(note.stacked(textSize)).font(.footnote).foregroundStyle(Theme.secondary)
+        }
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private var number: some View { if let value { Text(value).fontWeight(.semibold).monospacedDigit().fixedSize() } }
+
+    private var arrow: some View { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.dash) }
+}
+
+extension LinkRow where Leading == EmptyView {
+    init(page: Page, title: String, note: String, first: Bool) { self.init(page: page, title: title, note: note, first: first) { EmptyView() } }
+}
+
+/// Three or four numbers side by side, or a row each when the text is very large.
+struct Tiles: View {
+    @Environment(\.dynamicTypeSize) private var textSize
+    let facts: [Fact]
+
+    var body: some View {
+        if textSize.isAccessibilitySize {
+            ForEach(facts, id: \.label) { Row(label: $0.label, value: $0.value, first: $0.label == facts.first?.label) }
+        } else {
+            HStack(spacing: 0) {
+                ForEach(facts, id: \.label) { fact in
+                    VStack(spacing: 0) {
+                        Text(fact.value).font(.title.bold()).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                        Text(fact.label).font(.footnote).foregroundStyle(Theme.secondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            .padding(.top, 16)
+            .padding(.bottom, 14)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(facts.map { "\($0.label) \($0.value == "–" ? "none yet" : $0.value)" }.joined(separator: ", "))
+        }
+    }
+}
+
+/// A position or a result in a circle, which grows with the text.
+struct Mark: View {
+    let text: String
+    @ScaledMetric private var size: CGFloat
+    let style: Font.TextStyle
+    let light: Bool
+
+    init(text: String, size: CGFloat, style: Font.TextStyle, light: Bool = false) {
+        self.text = text; self.style = style; self.light = light
+        _size = ScaledMetric(wrappedValue: size, relativeTo: style)
+    }
+
+    var body: some View {
+        Text(text).font(.system(style).bold()).foregroundStyle(light ? .black : .white).lineLimit(1).minimumScaleFactor(0.7)
+            .frame(width: size, height: size)
+            .background(light ? Theme.win : Theme.fill, in: .circle)
+    }
+}
+
+extension String {
+    func orYou(_ me: Bool) -> String { me ? self + " (you)" : self }
+}

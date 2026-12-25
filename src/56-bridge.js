@@ -267,13 +267,53 @@ const GAME=(()=>{
       trophies:trophies(),country:{caps:me.caps,goals:me.ig},seasons:seasons()};
   }
 
-  /* ---------- search ---------- */
+  /* ---------- search, and the pages behind it ---------- */
+  const active=()=>ST.me.cl>=0&&ST.phase!=='retired';
+  const kv=a=>a.map(([label,v])=>({label,value:String(v)}));
+  const clubOut=(c,text)=>({id:c.id,name:c.name,clubId:logo(c.name),text});
+  const place1=(i,t)=>played(t)?ordE(i+1)+' · '+plural(t.p,'point'):'Pre-season';   // "3rd · 25 points"
   function search(o){
     const q=norm0(o.q==null?'':o.q).trim(),me=ST.me;if(!q)return{players:[],clubs:[]};
     const hit=n=>norm0(n).includes(q),L=ST.W.pl.filter(p=>p&&p.cl>=0&&hit(p.n)).map(p=>({id:p.id,p,name:p.n,cl:p.cl}));
-    if(me.cl>=0&&hit(me.name))L.push({id:null,p:me,name:me.name,cl:me.cl,me:1});
-    return{players:L.sort((a,b)=>b.p.ovr-a.p.ovr).slice(0,20).map(x=>({id:x.id,name:x.name,pos:plab(x.p),age:x.p.age,club:club(x.cl).name,clubId:logo(club(x.cl).name),ovr:x.p.ovr,me:!!x.me})),
-      clubs:ST.W.clubs.filter(c=>hit(c.name)).sort((a,b)=>b.base-a.base).slice(0,20).map(c=>({id:c.id,name:c.name,clubId:logo(c.name),league:LGN[c.lg].n,pts:c.t.p}))};
+    if(active()&&hit(me.name))L.push({id:null,p:me,name:me.name,cl:me.cl,me:1});
+    return{players:L.sort((a,b)=>b.p.ovr-a.p.ovr).slice(0,20).map(x=>{const c=club(x.cl).name,pos=plab(x.p);return{id:x.id,name:x.name,pos,job:pname(x.p),age:x.p.age,club:c,clubId:logo(c),ovr:x.p.ovr,text:pos+' · '+c+' · Age '+x.p.age,me:!!x.me}}),
+      clubs:ST.W.clubs.filter(c=>hit(c.name)).sort((a,b)=>b.base-a.base).slice(0,20).map(c=>Object.assign(clubOut(c,LGN[c.lg].n+' · '+plural(c.t.p,'point')),{league:LGN[c.lg].n,pts:c.t.p}))};
+  }
+  function browse(){
+    const say=n=>{const L=[...new Set(LGN.filter(l=>l.country===n).sort((a,b)=>a.tier-b.tier).map(l=>l.n.replace(/ G\d$/,'')))];return L.length>3?L[0]+' down to '+L[L.length-1]:L.join(', ')};
+    return{summary:ST.W.clubs.length+' clubs across '+LGN.length+' divisions',countries:CO.map(n=>({key:n,name:n,text:say(n)})),
+      europe:ST.eu?Object.keys(EUN).map(k=>({key:k,name:EUN[k],text:euStage(k)})):[]};
+  }
+  // the clubs of a country, a division at a time, or of a European competition, in the order of the table
+  function place({key}){
+    const row=(c,i,t)=>Object.assign(clubOut(c,place1(i,t)),{me:c.id===ST.me.cl});
+    if(CO.includes(key))return{name:key,groups:LGN.map((l,lg)=>({l,lg})).filter(x=>x.l.country===key).sort((a,b)=>a.l.tier-b.l.tier).map(({l,lg})=>({name:l.n,clubs:table(lg).map((c,i)=>row(c,i,c.t))}))};
+    const e=ST.eu&&Object.keys(EUN).includes(key)?ST.eu[key]:null;
+    return e?{name:EUN[key],groups:[{name:null,clubs:(e.rank||euRank(key)).map((id,i)=>row(club(id),i,e.lp.tab[id]))}]}:null;
+  }
+  // without an id it is me. name guards an open page: the engine gives the number of a player who stops to a new one
+  function player(o){
+    const self=o.id==null,me=ST.me,p=self?me:ST.W.pl[+o.id];if(!p||p.cl<0||(self&&!active()))return null;
+    const name=self?me.name:p.n;if(o.name!=null&&o.name!==name)return null;
+    const c=club(p.cl),gk=p.pos==='GK',k=x=>self?my(x):p[x]||0,mean=avg(k('rs'),k(self?'rn':'ap'));
+    // attributes and value lean on the hidden potential for the young: without it (null), or with his rating in its place, they do not
+    const a=self?{gd:me.gd||me.attr,arch:style(me)||'Not known yet',ht:me.ht}:attrsFor(Object.assign({},p,{pa:null})),A=a.gd||a.A;
+    return{id:self?null:p.id,name,me:self,summary:pname(p)+' · Age '+p.age+' · '+p.nat,club:clubOut(c,LGN[c.lg].n),
+      stats:kv([['Apps',k('ap')]].concat(gk?[['Clean sheets',k('cs')]]:[['Goals',k('g')],['Assists',k('a')]],[['Rating',mean?mean.toFixed(2):'–']])),more:kv([['Starts',k('st')],['Minutes',Math.round(k('mn'))]]),
+      facts:kv([['Overall',p.ovr],['Market value',fmtM(self?worth(me):valueFor(p.ovr,p.age,p.ovr,c))],['Playing style',a.arch],['Height',a.ht+' cm']]),
+      attributes:kv((gk?GKK:OUTK).map(x=>[KL[x],Math.round(A[x])]))};
+  }
+  // league matches only: the engine keeps no other results for clubs that are not mine
+  function clubView(o){
+    const c=o.id==null?null:club(+o.id);if(!c)return null;
+    const me=ST.me,t=c.t,own=c.id===me.cl&&active(),res=(ST.res&&ST.res[c.lg])||{},fx=fixtures(c.lg),done=Object.keys(res).length,find=(L,w)=>L.find(x=>x[0]===c.id||x[1]===c.id);
+    const line=(m,w)=>{const home=m[0]===c.id;return Object.assign(clubOut(club(home?m[1]:m[0]),(home?'Home':'Away')+' · Matchday '+w),{home})},next=[],results=[];
+    for(let w=done+1;w<=LGN[c.lg].md&&next.length<3;w++)next.push(line(find(fx[w-1],w),w));
+    for(let w=done;w>0&&results.length<5;w--){const m=find(res[w],w),l=line(m,w),gf=l.home?m[2]:m[3],ga=l.home?m[3]:m[2];results.push(Object.assign(l,{gf,ga,result:wdl(gf,ga)}))}
+    const man=(p,self)=>({id:self?null:p.id,name:self?p.name:p.n,pos:plab(p),job:pname(p),ovr:p.ovr,text:'Age '+p.age,me:self});
+    return{id:c.id,name:c.name,clubId:logo(c.name),summary:LGN[c.lg].n+' · '+place1(posOf(c)-1,t),me:own,
+      stats:kv([['Won',t.w],['Drawn',t.d],['Lost',t.l],['Points',t.p]]),facts:kv([['Manager',mgr(c)],['Ground',c.gd||'–'],['Board expects',boardGoal(c).t]]),next,results,
+      squad:c.sq.map(id=>man(ST.W.pl[id],false)).concat(own&&senior()?[man(me,true)]:[]).sort((a,b)=>b.ovr-a.ovr)};
   }
 
   /* ---------- whatever is waiting for a choice ---------- */
@@ -313,7 +353,7 @@ const GAME=(()=>{
       options:p.opts.map((o,i)=>o.rej?null:offerOut(o,i)).filter(Boolean)};
   }
 
-  const VIEWS={season,team,league,career,search,pending,choices};
+  const VIEWS={season,team,league,career,search,browse,place,player,club:clubView,pending,choices};
   function view(name,params){
     if(!Object.prototype.hasOwnProperty.call(VIEWS,name))throw new Error('Unknown view: '+name);
     return ST||name==='choices'?VIEWS[name](params||{}):null;

@@ -26,11 +26,16 @@ const SHAPE={
     cup:['?',{name:'s',status:'s',round:'s?',winner:'s?',ties:[{home:'s',homeId:'n?',away:'s',awayId:'n?',hg:'n?',ag:'n?',pens:'b',winner:'s?',me:'b'}]}],race:[{name:'s',club:'s',pct:'n'}]},
   career:{ovr:'n',peak:'n',style:'s?',value:'s',peaks:[{key:'s',label:'s',from:'n',to:'n'}],attributes:[{key:'s',label:'s',value:'n',parts:[{key:'s',label:'s',value:'n'}]}],curve:[{age:'n',ability:'n'}],contract:{until:'n?',wage:'n?'},
     trophies:[{name:'s',kind:'s',count:'n',seasons:['s']}],country:{caps:'n',goals:'n'},seasons:[{season:'s',age:'n',club:'s',clubId:'n?',apps:'n',goals:'n',assists:'n',avg:'n?',ovr:'n?',youth:'b',loan:'b'}]},
-  search:{players:[{id:'n?',name:'s',pos:'s',age:'n',club:'s',clubId:'n?',ovr:'n',me:'b'}],clubs:[{id:'n',name:'s',clubId:'n?',league:'s',pts:'n'}]}
+  search:{players:[{id:'n?',name:'s',pos:'s',job:'s',age:'n',club:'s',clubId:'n?',ovr:'n',text:'s',me:'b'}],clubs:[{id:'n',name:'s',clubId:'n?',league:'s',pts:'n',text:'s'}]},
+  browse:{summary:'s',countries:[{key:'s',name:'s',text:'s'}],europe:[{key:'s',name:'s',text:'s'}]},
+  place:{name:'s',groups:[{name:'s?',clubs:[{id:'n',name:'s',clubId:'n?',text:'s',me:'b'}]}]},
+  player:{id:'n?',name:'s',me:'b',summary:'s',club:{id:'n',name:'s',clubId:'n?',text:'s'},stats:'K',more:'K',facts:'K',attributes:'K'},
+  club:{id:'n',name:'s',clubId:'n?',summary:'s',me:'b',stats:'K',facts:'K',next:[{id:'n',name:'s',clubId:'n?',home:'b',text:'s'}],
+    results:[{id:'n',name:'s',clubId:'n?',home:'b',gf:'n',ga:'n',result:'s',text:'s'}],squad:[{id:'n?',name:'s',pos:'s',job:'s',ovr:'n',text:'s',me:'b'}]}
 };
-const LEAD=[{name:'s',club:'s',clubId:'n?',value:'n',me:'b'}],TY={n:'number',s:'string',b:'boolean'};
+const LEAD=[{name:'s',club:'s',clubId:'n?',value:'n',me:'b'}],KV=[{label:'s',value:'s'}],TY={n:'number',s:'string',b:'boolean'};
 function shape(v,t,at){
-  if(t==='L')t=LEAD;
+  if(t==='L')t=LEAD;if(t==='K')t=KV;
   if(typeof t==='string'){if(v===null&&t[1]==='?')return;assert.equal(typeof v,TY[t[0]],at+' is '+v);return}
   if(Array.isArray(t)){if(t[0]==='?'){if(v!==null)shape(v,t[1],at);return}assert.ok(Array.isArray(v),at+' is not a list');v.forEach((x,i)=>shape(x,t[0],at+'['+i+']'));return}
   assert.ok(v&&typeof v==='object',at+' is '+v);assert.deepEqual(Object.keys(v).sort(),Object.keys(t).sort(),at+' fields');for(const k in t)shape(v[k],t[k],at+'.'+k);
@@ -49,6 +54,14 @@ function checkPending(G,at){
   const place=/finished (\d+)/.exec(p.text);assert.ok(!place||+place[1]<=30,p.text);   // the published Ballon d'Or list has 30 names
   return p;
 }
+// Search, the lists behind it, and the page of everyone and everything it finds
+function checkPages(G,at){
+  const see=(n,o)=>{const v=plain(G.view(n,o),at+' '+n+' '+JSON.stringify(o));shape(v,SHAPE[n],n);return v},b=see('browse');
+  for(const{key,name}of b.countries.concat(b.europe)){const v=see('place',{key});assert.equal(v.name,name);assert.ok(v.groups.length&&v.groups.every(g=>g.clubs.length),name+' is empty')}
+  const f=G.view('search',{q:'ars'}),me=G.view('search',{q:G.view('season').player.name}).players.find(x=>x.me);
+  for(const x of f.players.slice(0,5).concat(me||[])){const v=see('player',{id:x.id,name:x.name});assert.deepEqual([v.name,v.club.name,v.me],[x.name,x.club,x.me]);assert.ok(v.summary.includes('Age '+x.age))}
+  for(const x of f.clubs){const v=see('club',{id:x.id});assert.equal(v.name,x.name);assert.ok(v.squad.length>10)}
+}
 const all={};
 function check(G,at,deep){
   const s=plain(G.view('season'),at+' season');shape(s,SHAPE.season,'season');
@@ -58,6 +71,7 @@ function check(G,at,deep){
     for(const{id}of l.leagues)for(const tab of['table','matches','leaders','cups'])shape(plain(G.view('league',{lg:id,tab}),at+' league '+id+' '+tab),SHAPE.league,'league '+id+' '+tab);
     for(const lg of[0,3,100,101])for(const round of[1,7,13,999])shape(plain(G.view('league',{lg,tab:'matches',round}),at+' round '+round),SHAPE.league,'league round');
     for(const q of['','a','ars','müll','zzzzz',s.player.name]){const r=plain(G.view('search',{q}),at+' search '+q);shape(r,SHAPE.search,'search');assert.ok(r.players.length<=20&&r.clubs.length<=20)}
+    checkPages(G,at);
   }
   if(s.table.length&&s.table.some(x=>x.me)){const me=s.table.find(x=>x.me);assert.equal(me.club,s.player.club)}
   all[s.phase]=(all[s.phase]||0)+1;
@@ -181,6 +195,42 @@ const tests={
       const age=G.view('season').player.age;assert.deepEqual(seen(98),seen(70),'potential shows at '+age);
       while(G.view('season').player.age===age){const p=G.view('pending');if(p)answer(G,p,stay);else G.act('ssn')}
     }
+  },
+  'every club can be reached by browsing, and every player from his club'(){
+    const G=engine();assert.equal(G.view('browse'),null);G.start({name:'Browser',nat:'England',pos:'W',side:'L',tier:3,seed:'bridge'});toPro(G);G.act('cont');for(let i=0;i<9;i++)if(G.view('pending'))answer(G,G.view('pending'),stay);else G.act('next');
+    const b=G.view('browse');assert.equal(b.summary,'324 clubs across 16 divisions');
+    assert.deepEqual(b.countries.map(x=>[x.key,x.text]),[['England','Premier League down to League Two'],['Spain','La Liga, La Liga 2, Primera Federación'],['Germany','Bundesliga, 2. Bundesliga, 3. Liga'],['Italy','Serie A, Serie B'],['France','Ligue 1, Ligue 2, Ligue 3']]);
+    assert.deepEqual(b.europe.map(x=>[x.name,x.text]),[['Champions League','League phase'],['Europa League','League phase']]);
+    const seen=new Set(),men=new Set();
+    for(const{key}of b.countries)for(const g of G.view('place',{key}).groups)for(const c of g.clubs){
+      const v=G.view('club',{id:c.id});seen.add(c.id);assert.equal(v.name,c.name);assert.ok(v.summary.startsWith(g.name),v.summary);
+      assert.match(c.text,/^\d+(st|nd|rd|th) · \d+ points?$/);assert.ok(v.summary.endsWith(c.text),v.summary+' / '+c.text);
+      for(const m of v.squad)if(!m.me)men.add(m.id);
+      for(const m of v.squad.slice(0,2)){const p=G.view('player',{id:m.id,name:m.name});assert.equal(p.club.id,c.id);assert.equal(p.facts.find(x=>x.label==='Overall').value,String(m.ovr))}
+      assert.ok(v.results.length&&v.next.length===3);
+      const r=v.results[0],o=G.view('club',{id:r.id}).results[0];assert.deepEqual([o.id,o.gf,o.ga,o.home],[c.id,r.ga,r.gf,!r.home],'both clubs tell the same story');
+    }
+    assert.equal(seen.size,324);assert.ok(men.size>7000,men.size+' players');
+    for(const x of['ucl','uel'])for(const c of G.view('place',{key:x}).groups[0].clubs)assert.ok(seen.has(c.id));
+    // my own row leads to my own page, and only my club has me
+    const me=G.view('search',{q:'browser'}).players.find(x=>x.me);assert.equal(me.id,null);assert.equal(me.job,'Left winger');
+    const mine=G.view('player',{name:'Browser'});assert.equal(mine.me,true);const c=G.view('club',{id:mine.club.id});assert.equal(c.me,true);
+    assert.equal(c.squad.filter(x=>x.me).length,G.view('season').player.role==='Youth team'?0:1);
+    // somebody who is not there
+    for(const o of[{id:1e6},{id:-1},{id:'x'},{id:3,name:'Nobody'},{name:'Nobody'}])assert.equal(G.view('player',o),null,JSON.stringify(o));
+    for(const o of[{},{id:1e6},{id:'x'}])assert.equal(G.view('club',o),null);for(const o of[{},{key:'Mars'},{key:'toString'}])assert.equal(G.view('place',o),null);
+  },
+  "nobody's page, and nothing else on Search, gives away a hidden potential"(){
+    const{G,pots,kids}=new Function(js+'\nreturn{G:GAME,pots:f=>{const L=ST.W.pl.filter(p=>p&&p.cl>=0).concat(ST.me),o=L.map(p=>p.pa);L.forEach(p=>p.pa=f);return()=>L.forEach((p,i)=>p.pa=o[i])},kids:()=>ST.W.pl.filter(p=>p&&p.cl>=0&&p.age<22).slice(0,400).map(p=>p.id)}')();
+    G.start({name:'Secret',nat:'England',pos:'W',side:'L',arch:'random',tier:2,seed:'pot'});toPro(G);G.act('cont');G.act('blk');
+    const ids=kids();assert.ok(ids.length>300);
+    const seen=pa=>{const back=pots(pa),v=ids.map(id=>G.view('player',{id})).concat([G.view('player',{}),G.view('search',{q:'a'}),G.view('browse'),G.view('place',{key:'England'})],[0,50,200].map(id=>G.view('club',{id})));back();return v};
+    assert.deepEqual(seen(98),seen(60));assert.ok(!/potential|ceiling|wonderkid|prospect/i.test(JSON.stringify(seen(98))));
+  },
+  "a page left open does not turn into somebody else's when its player stops"(){
+    const{G,swap}=new Function(js+'\nreturn{G:GAME,swap:id=>{ST.W.pl[id].n="New Man"}}')();G.start({name:'Old',pos:'ST',tier:3,seed:'x'});toPro(G);
+    const p=G.view('search',{q:'saka'}).players[0];assert.ok(G.view('player',{id:p.id,name:p.name}));swap(p.id);
+    assert.equal(G.view('player',{id:p.id,name:p.name}),null);assert.equal(G.view('player',{id:p.id}).name,'New Man');
   },
   'the choices for a new player work before a career exists, and every one can be started'(){
     const G=engine(),c=plain(G.view('choices'),'choices'),O=[{key:'s',label:'s',text:'s?'}];
