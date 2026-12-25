@@ -1,9 +1,10 @@
 import Foundation
 
 struct LeagueData: Decodable, Sendable {
+    // clubNo, homeNo and awayNo open the page of a club, the id of a player opens his; without one it is the player himself.
     struct League: Decodable, Sendable { var id: Int; var name: String; var country: String }
     struct Place: Decodable, Sendable {
-        var pos: Int; var club: String; var clubId: Int?; var w: Int; var d: Int; var l: Int; var gd: Int; var pts: Int; var me: Bool
+        var pos: Int; var club: String; var clubId: Int?; var clubNo: Int; var w: Int; var d: Int; var l: Int; var gd: Int; var pts: Int; var me: Bool
         /// What the place leads to, such as "Champions League place". A line goes where it changes.
         var zone: String?
     }
@@ -11,12 +12,14 @@ struct LeagueData: Decodable, Sendable {
     /// A league match, or a cup tie, which has no round of its own.
     struct Match: Decodable, Sendable {
         var round: Int?; var name: String?
-        var home: String; var homeId: Int?; var away: String; var awayId: Int?; var hg: Int?; var ag: Int?; var note: String?; var played: Bool; var me: Bool
+        var home: String; var homeId: Int?; var homeNo: Int; var away: String; var awayId: Int?; var awayNo: Int; var hg: Int?; var ag: Int?; var note: String?; var played: Bool; var me: Bool
     }
-    struct Leader: Decodable, Sendable { var name: String; var club: String; var clubId: Int?; var value: Double; var me: Bool }
+    struct Leader: Decodable, Sendable { var id: Int?; var name: String; var club: String; var clubId: Int?; var value: Double; var me: Bool }
     struct Leaders: Decodable, Sendable { var goals: [Leader]; var assists: [Leader]; var rating: [Leader] }
-    struct Runner: Decodable, Sendable { var name: String; var club: String; var clubId: Int?; var pct: Int; var me: Bool }
-    struct Line: Decodable, Sendable { var title: String; var text: String?; var value: String }
+    struct Runner: Decodable, Sendable { var id: Int?; var name: String; var club: String; var clubId: Int?; var pct: Int; var me: Bool }
+    struct Club: Decodable, Sendable { var id: Int; var name: String }
+    /// club is the one the line names, if it names one.
+    struct Line: Decodable, Sendable { var title: String; var text: String?; var value: String; var club: Club? }
     struct Cup: Decodable, Sendable { var name: String; var rows: [Line] }
     struct Draw: Decodable, Sendable { var name: String; var round: String?; var ties: [Match] }
 

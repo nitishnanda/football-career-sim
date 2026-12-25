@@ -128,49 +128,66 @@ struct ClubCard: View {
     }
 }
 
+/// Something to tap that opens a page, or just shows what is inside when there is none. VoiceOver reads it as one item.
+struct PageLink<Label: View>: View {
+    let page: Page?
+    let spoken: String
+    let identifier: String
+    @ViewBuilder var label: Label
+
+    var body: some View {
+        if let page {
+            NavigationLink(value: page) { label.contentShape(.rect) }.buttonStyle(.plain).accessibilityLabel(spoken).accessibilityIdentifier(identifier)
+        } else {
+            label.accessibilityElement(children: .ignore).accessibilityLabel(spoken).accessibilityIdentifier(identifier)
+        }
+    }
+}
+
+/// What shows that a line opens a page.
+struct Arrow: View {
+    var body: some View { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.dash).accessibilityHidden(true) }
+}
+
 /// A line of a list that opens a page: a badge or mark, a name with a note under it, a value, and an arrow. VoiceOver reads it as one item.
 struct LinkRow<Leading: View>: View {
     @Environment(\.dynamicTypeSize) private var textSize
-    let page: Page
+    let page: Page?
     let title: String
-    let note: String
+    var note: String?
     var value: String?
     var strong = false
     var first = false
     /// What VoiceOver says when it is more than the title and the note.
     var spoken: String?
+    /// What the tests find it by, when it is not the title.
+    var identifier: String?
     @ViewBuilder var leading: Leading
 
     var body: some View {
         VStack(spacing: 0) {
             if !first { Line() }
-            NavigationLink(value: page) {
-                Group {
-                    if textSize.isAccessibilitySize {
-                        VStack(alignment: .leading, spacing: 8) {
-                            if Leading.self != EmptyView.self || value != nil {
-                                HStack(spacing: 12) { leading; number; Spacer(); arrow }   // not beside the name, which needs the whole width
-                                names
-                            } else { HStack(spacing: 12) { names; arrow } }
-                        }
-                        .padding(.vertical, 14)
-                    } else {
-                        HStack(spacing: 12) { leading; names; number; arrow }.padding(.vertical, 8).frame(minHeight: 60)
+            PageLink(page: page, spoken: spoken ?? [title, note?.replacing(" · ", with: ", ")].compactMap(\.self).joined(separator: ", "), identifier: identifier ?? "link-" + title) {
+                if textSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 8) {
+                        if Leading.self != EmptyView.self || value != nil {
+                            HStack(spacing: 12) { leading; number; Spacer(); arrow }   // not beside the name, which needs the whole width
+                            names
+                        } else { HStack(spacing: 12) { names; arrow } }
                     }
+                    .padding(.vertical, 14)
+                } else {
+                    HStack(spacing: 12) { leading; names; number; arrow }.padding(.vertical, 8).frame(minHeight: 60)
                 }
-                .contentShape(.rect)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(spoken ?? "\(title), \(note.replacing(" · ", with: ", "))")
             .accessibilityInputLabels([title])
-            .accessibilityIdentifier("link-" + title)
         }
     }
 
     private var names: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(title).fontWeight(strong ? .bold : .regular)
-            Text(note.stacked(textSize)).font(.footnote).foregroundStyle(Theme.secondary)
+            if let note { Text(note.stacked(textSize)).font(.footnote).foregroundStyle(Theme.secondary) }
         }
         .multilineTextAlignment(.leading)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -178,11 +195,13 @@ struct LinkRow<Leading: View>: View {
 
     @ViewBuilder private var number: some View { if let value { Text(value).fontWeight(.semibold).monospacedDigit().fixedSize() } }
 
-    private var arrow: some View { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.dash) }
+    @ViewBuilder private var arrow: some View { if page != nil { Arrow() } }
 }
 
 extension LinkRow where Leading == EmptyView {
-    init(page: Page, title: String, note: String, first: Bool) { self.init(page: page, title: title, note: note, first: first) { EmptyView() } }
+    init(page: Page?, title: String, note: String? = nil, value: String? = nil, strong: Bool = false, first: Bool, spoken: String? = nil, identifier: String? = nil) {
+        self.init(page: page, title: title, note: note, value: value, strong: strong, first: first, spoken: spoken, identifier: identifier) { EmptyView() }
+    }
 }
 
 /// Three or four numbers side by side, or a row each when the text is very large.
@@ -211,7 +230,7 @@ struct Tiles: View {
     }
 }
 
-/// A position or a result in a circle, which grows with the text.
+/// A position, a result or a number in a circle, which grows with the text.
 struct Mark: View {
     let text: String
     @ScaledMetric private var size: CGFloat
@@ -224,7 +243,7 @@ struct Mark: View {
     }
 
     var body: some View {
-        Text(text).font(.system(style).bold()).foregroundStyle(light ? .black : .white).lineLimit(1).minimumScaleFactor(0.7)
+        Text(text).font(.system(style).bold()).monospacedDigit().foregroundStyle(light ? .black : .white).lineLimit(1).minimumScaleFactor(0.7)
             .frame(width: size, height: size)
             .background(light ? Theme.win : Theme.fill, in: .circle)
     }

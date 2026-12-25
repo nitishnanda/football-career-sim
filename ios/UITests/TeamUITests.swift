@@ -32,6 +32,15 @@ final class TeamUITests: XCTestCase {
         check("line-up", 11...11, "[A-Z][a-z -]+, .+, overall \\d+")
         check("squad-row", 7...7, ".+, [A-Z][a-z -]+, age \\d+, overall \\d+")
         try shoot(app, name + "-squad")
+        let spot = app.descendants(matching: .any)["spot"].firstMatch, tall = name.hasSuffix("largest"), men = spot.label.components(separatedBy: spot.label.contains(" starts ahead of ") ? " starts ahead of " : " start ahead of ")
+        for (man, along) in zip(men, [0.15, 0.85]) {
+            let title = app.page(behind: spot, at: tall ? .init(dx: 0.2, dy: along) : .init(dx: along, dy: 0.5))
+            XCTAssertTrue(title.contains(man.lowercased() == "you" ? "Test Kid" : man), "\(title) is not \(man)")
+        }
+        for id in ["line-up", "squad-row"] {
+            let row = app.buttons[id].firstMatch, parts = row.label.components(separatedBy: ", "), man = parts[id == "line-up" ? 1 : 0].replacing(" (you)", with: "")
+            XCTAssertTrue(app.page(behind: row).hasPrefix(man + ", "), row.label)
+        }
         let more = app.buttons["more-Squad"].firstMatch
         for _ in 0..<40 where more.frame.midY > app.frame.maxY - 160 { drag(app, 300) }
         let all = try XCTUnwrap(Int(more.label.filter(\.isNumber)), more.label)
@@ -46,12 +55,18 @@ final class TeamUITests: XCTestCase {
         show("Stats")
         for text in ["Top scorers", "Most assists", "The club"] { XCTAssertTrue(app.staticTexts[text].firstMatch.waitForExistence(timeout: 5), text) }
         try shoot(app, name + "-stats")
+        let scorer = app.buttons["top-row"].firstMatch, club = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'link-'")).firstMatch
+        XCTAssertTrue(app.page(behind: scorer).hasPrefix(scorer.label.components(separatedBy: ", ")[0].replacing(" (you)", with: "")), scorer.label)
+        XCTAssertTrue(app.page(behind: club).hasPrefix(club.identifier.dropFirst(5) + ", "), club.label)
 
         show("Fixtures")
         XCTAssertTrue(app.staticTexts["Coming up"].firstMatch.waitForExistence(timeout: 5))
         check("coming-row", 5...5, ".+, (home|away)\\. .+")
         check("result-row", 1...7, "(Won|Drew|Lost) \\d+ to \\d+ against .+\\. (Home|Away), .+")
         try shoot(app, name + "-fixtures")
+        let coming = app.buttons["coming-row"].firstMatch, result = app.buttons["result-row"].firstMatch
+        XCTAssertTrue(app.page(behind: coming).hasPrefix(coming.label.components(separatedBy: ", ")[0] + ", "), coming.label)
+        XCTAssertTrue(result.label.contains("against " + app.page(behind: result).components(separatedBy: ", ")[0]), result.label)
     }
 
     @MainActor private func drag(_ app: XCUIApplication, _ points: CGFloat, speed: CGFloat = 900) {

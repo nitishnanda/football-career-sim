@@ -17,15 +17,15 @@ const SHAPE={
   season:{phase:'s',pending:'s?',when:'s',league:'s?',fitness:'s',focuses:[{name:'s?',options:[{key:'s',label:'s'}]}],player:{name:'s',club:'s',clubId:'n?',pos:'s',age:'n',ovr:'n',role:'s'},
     last:['?',{home:'s',homeId:'n?',away:'s',awayId:'n?',comp:'s',hg:'n',ag:'n',rating:'n?',goals:'n',assists:'n',minutes:'n',title:'s',status:'s',scorers:[{home:'b',text:'s'}],you:'s'}],stats:{apps:'n',goals:'n',assists:'n',avg:'n?'},focus:['?',{key:'s',label:'s'}],
     recent:[{opp:'s',oppId:'n?',comp:'s',home:'b',gf:'n',ga:'n',result:'s',rating:'n?',note:'s'}],table:[{pos:'n',club:'s',clubId:'n?',p:'n',gd:'n',pts:'n',me:'b'}],next:['?',FIX]},
-  team:{club:'s',summary:'s?',manager:'s?',board:'s?',ground:'s?',spot:['?',{verb:'s',men:[{name:'s',me:'b',ovr:'n',avg:'n?',goals:'n',starts:'n'}]}],
-    formation:'s?',xi:[{name:'s',short:'s',pos:'s',job:'s',side:'s?',line:'n',ovr:'n',me:'b'}],
-    squad:[{id:'n?',name:'s',pos:'s',job:'s',age:'n',ovr:'n',apps:'n',goals:'n',assists:'n',avg:'n?',me:'b'}],stats:[{label:'s',value:'s'}],scorers:[{name:'s',value:'n',me:'b'}],assists:[{name:'s',value:'n',me:'b'}],
-    fixtures:[Object.assign({gf:'n?',ga:'n?',result:'s?',rating:'n?',note:'s'},FIX)]},
-  league:{id:'n',name:'s',when:'s',leagues:[{id:'n',name:'s',country:'s',tier:'n'}],table:[{pos:'n',club:'s',clubId:'n?',p:'n',w:'n',d:'n',l:'n',gd:'n',pts:'n',me:'b',zone:'s?'}],tableNote:'s?',
-    rounds:[{round:'n',name:'s'}],matches:[{round:'n',name:'s',date:'s',home:'s',homeId:'n?',away:'s',awayId:'n?',hg:'n?',ag:'n?',pens:'b',note:'s?',played:'b',me:'b'}],matchNote:'s?',
+  team:{club:'s',clubNo:'n?',clubId:'n?',summary:'s?',manager:'s?',board:'s?',ground:'s?',spot:['?',{verb:'s',men:[{id:'n?',name:'s',full:'s',me:'b',ovr:'n',avg:'n?',goals:'n',starts:'n'}]}],
+    formation:'s?',xi:[{id:'n?',name:'s',short:'s',pos:'s',job:'s',side:'s?',line:'n',ovr:'n',me:'b'}],
+    squad:[{id:'n?',name:'s',pos:'s',job:'s',age:'n',ovr:'n',apps:'n',goals:'n',assists:'n',avg:'n?',me:'b'}],stats:[{label:'s',value:'s'}],scorers:[{id:'n?',name:'s',value:'n',me:'b'}],assists:[{id:'n?',name:'s',value:'n',me:'b'}],
+    fixtures:[Object.assign({gf:'n?',ga:'n?',result:'s?',rating:'n?',note:'s',oppNo:'n?'},FIX)]},
+  league:{id:'n',name:'s',when:'s',leagues:[{id:'n',name:'s',country:'s',tier:'n'}],table:[{pos:'n',club:'s',clubId:'n?',p:'n',w:'n',d:'n',l:'n',gd:'n',pts:'n',me:'b',zone:'s?',clubNo:'n'}],tableNote:'s?',
+    rounds:[{round:'n',name:'s'}],matches:[{round:'n',name:'s',date:'s',home:'s',homeId:'n?',homeNo:'n',away:'s',awayId:'n?',awayNo:'n',hg:'n?',ag:'n?',pens:'b',note:'s?',played:'b',me:'b'}],matchNote:'s?',
     leaders:{goals:'L',assists:'L',rating:'L'},
-    cup:['?',{name:'s',status:'s',round:'s?',winner:'s?',ties:[{home:'s',homeId:'n?',away:'s',awayId:'n?',hg:'n?',ag:'n?',pens:'b',note:'s?',played:'b',winner:'s?',me:'b'}]}],
-    cups:[{name:'s',rows:[{title:'s',text:'s?',value:'s'}]}],race:[{name:'s',club:'s',clubId:'n?',pct:'n',me:'b'}]},
+    cup:['?',{name:'s',status:'s',round:'s?',winner:'s?',ties:[{home:'s',homeId:'n?',homeNo:'n',away:'s',awayId:'n?',awayNo:'n',hg:'n?',ag:'n?',pens:'b',note:'s?',played:'b',winner:'s?',me:'b'}]}],
+    cups:[{name:'s',rows:[{title:'s',text:'s?',value:'s',club:['?',{id:'n',name:'s'}]}]}],race:[{id:'n?',name:'s',club:'s',clubId:'n?',pct:'n',me:'b'}]},
   career:{when:'s',name:'s',about:'s',ovr:'n',peak:'n',style:'s?',value:'s',peaks:[{key:'s',label:'s',from:'n',to:'n'}],attributes:[{key:'s',label:'s',value:'n',parts:[{key:'s',label:'s',value:'n'}]}],curve:[{age:'n',ability:'n'}],contract:{until:'n?',wage:'n?'},
     trophies:[{name:'s',kind:'s',count:'n',seasons:['s']}],country:{name:'s',caps:'n',goals:'n',assists:'n',avg:'n?'},seasons:[{season:'s',age:'n',club:'s',clubId:'n?',apps:'n',goals:'n',assists:'n',avg:'n?',ovr:'n?',youth:'b',loan:'b'}]},
   search:{players:[{id:'n?',name:'s',pos:'s',job:'s',age:'n',club:'s',clubId:'n?',ovr:'n',text:'s',me:'b'}],clubs:[{id:'n',name:'s',clubId:'n?',league:'s',pts:'n',text:'s'}]},
@@ -35,7 +35,7 @@ const SHAPE={
   club:{id:'n',name:'s',clubId:'n?',summary:'s',me:'b',stats:'K',facts:'K',next:[{id:'n',name:'s',clubId:'n?',home:'b',text:'s'}],
     results:[{id:'n',name:'s',clubId:'n?',home:'b',gf:'n',ga:'n',result:'s',text:'s'}],squad:[{id:'n?',name:'s',pos:'s',job:'s',ovr:'n',text:'s',me:'b'}]}
 };
-const LEAD=[{name:'s',club:'s',clubId:'n?',value:'n',me:'b'}],KV=[{label:'s',value:'s'}],TY={n:'number',s:'string',b:'boolean'};
+const LEAD=[{id:'n?',name:'s',club:'s',clubId:'n?',value:'n',me:'b'}],KV=[{label:'s',value:'s'}],TY={n:'number',s:'string',b:'boolean'};
 function shape(v,t,at){
   if(t==='L')t=LEAD;if(t==='K')t=KV;
   if(typeof t==='string'){if(v===null&&t[1]==='?')return;assert.equal(typeof v,TY[t[0]],at+' is '+v);return}
@@ -64,6 +64,18 @@ function checkPages(G,at){
   for(const x of f.players.slice(0,5).concat(me||[])){const v=see('player',{id:x.id,name:x.name});assert.deepEqual([v.name,v.club.name,v.me],[x.name,x.club,x.me]);assert.ok(v.summary.includes('Age '+x.age))}
   for(const x of f.clubs){const v=see('club',{id:x.id});assert.equal(v.name,x.name);assert.ok(v.squad.length>10)}
 }
+// every player and club named on Team and League opens the page of that name
+function checkLinks(G,at,t,l){
+  const man=(id,name,me)=>{assert.equal(id===null,!!me,at+' '+name);const v=G.view('player',Object.assign({name},id===null?{}:{id}));assert.ok(v&&v.name===name,at+' no page for '+name)},team=(id,name)=>{const v=G.view('club',{id});assert.ok(v&&v.name===name,at+' no page for '+name)};
+  if(t.clubNo!==null)team(t.clubNo,t.club);
+  for(const x of t.xi.concat(t.squad,t.scorers,t.assists))man(x.id,x.name,x.me);
+  for(const x of t.spot?t.spot.men:[])if(!x.me||t.squad.some(y=>y.me))man(x.id,x.full,x.me);
+  for(const x of t.fixtures)if(x.opp!=='Opponent TBC')team(x.oppNo,x.opp.replace(/ U18$/,''));
+  for(const x of l.table)team(x.clubNo,x.club);
+  for(const x of l.matches.concat(l.cup?l.cup.ties:[])){team(x.homeNo,x.home);team(x.awayNo,x.away)}
+  for(const x of [].concat(...Object.values(l.leaders),l.race))man(x.id,x.name,x.me);
+  for(const c of l.cups)for(const x of c.rows){if(x.club){team(x.club.id,x.club.name);assert.ok([x.title,x.value].includes(x.club.name))}else assert.ok(!G.view('search',{q:x.value}).clubs.some(y=>y.name===x.value)&&!G.view('search',{q:x.title}).clubs.some(y=>y.name===x.title),at+' '+x.title+' has no link')}
+}
 const all={};
 function check(G,at,deep){
   const s=plain(G.view('season'),at+' season');shape(s,SHAPE.season,'season');
@@ -72,6 +84,7 @@ function check(G,at,deep){
   if(deep){
     for(const{id}of l.leagues)for(const tab of['table','matches','leaders','cups'])shape(plain(G.view('league',{lg:id,tab}),at+' league '+id+' '+tab),SHAPE.league,'league '+id+' '+tab);
     for(const lg of[0,3,100,101])for(const round of[1,7,13,999])shape(plain(G.view('league',{lg,tab:'matches',round}),at+' round '+round),SHAPE.league,'league round');
+    const t=G.view('team');for(const lg of[null,3,100,101])checkLinks(G,at,t,G.view('league',lg===null?{}:{lg}));
     for(const q of['','a','ars','müll','zzzzz',s.player.name]){const r=plain(G.view('search',{q}),at+' search '+q);shape(r,SHAPE.search,'search');assert.ok(r.players.length<=20&&r.clubs.length<=20)}
     checkPages(G,at);
   }

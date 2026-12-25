@@ -40,10 +40,9 @@ private struct SquadPart: View {
     var body: some View {
         if let spot = team.spot { YourSpot(spot: spot) }
         LineUp(formation: team.formation, men: team.xi)
-        ShortList(title: "Squad", items: team.squad, limit: 7, all: "Show all \(team.squad.count) players") { man in
-            Entry(disc: Disc(text: man.pos, size: 36, style: .caption), title: man.name.orYou(man.me), note: "Age \(man.age)", value: "\(man.ovr)", strong: man.me,
-                  spoken: "\(man.name.orYou(man.me)), \(man.job), age \(man.age), overall \(man.ovr)")
-                .accessibilityIdentifier("squad-row")
+        ShortList(title: "Squad", items: team.squad, limit: 7, all: "Show all \(team.squad.count) players") { man, first in
+            LinkRow(page: .player(id: man.id, name: man.name), title: man.name.orYou(man.me), note: "Age \(man.age)", value: "\(man.ovr)", strong: man.me, first: first,
+                    spoken: "\(man.name.orYou(man.me)), \(man.job), age \(man.age), overall \(man.ovr)", identifier: "squad-row") { Mark(text: man.pos, size: 36, style: .caption) }
         }
     }
 }
@@ -70,12 +69,12 @@ private struct YourSpot: View {
         Card(title: "Your spot", inset: .rows) {
             Group {
                 if tall {
-                    Text(sentence).fontWeight(.bold).padding(.vertical, 12)
+                    VStack(alignment: .leading, spacing: 0) { name(0, .leading); Text(spot.verb).foregroundStyle(Theme.secondary); name(1, .leading) }.padding(.vertical, 8)
                 } else {
-                    columns(Text(names[0]).fontWeight(.bold), Text(spot.verb).font(.footnote), Text(names[1]).fontWeight(.bold)).padding(.top, 14).padding(.bottom, 12)
+                    columns(name(0, .center), Text(spot.verb).font(.footnote), name(1, .center))
                 }
             }
-            .accessibilityElement(children: .ignore)
+            .accessibilityElement(children: .combine)   // VoiceOver offers the two pages as actions
             .accessibilityLabel(sentence)
             .accessibilityIdentifier("spot")
             ForEach(lines, id: \.label) { line in
@@ -100,6 +99,14 @@ private struct YourSpot: View {
         }
     }
 
+    private func name(_ side: Int, _ alignment: Alignment) -> some View {
+        let man = spot.men[side]
+        return NavigationLink(value: Page.player(id: man.id, name: man.full)) {
+            Text(man.name).fontWeight(.bold).padding(.vertical, 4).frame(maxWidth: .infinity, minHeight: 48, alignment: alignment).contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+
     private func number(_ line: Measure, _ side: Int) -> Text {
         let better = line.numbers[side] >= line.numbers[1 - side]
         return Text(line.shown[side]).fontWeight(better ? .bold : .regular).foregroundStyle(better ? .white : Theme.secondary).monospacedDigit()
@@ -107,7 +114,7 @@ private struct YourSpot: View {
 
     private func spoken(_ line: Measure, _ side: Int) -> String { line.shown[side] == "–" ? "none yet" : line.shown[side] }
 
-    private func columns(_ left: Text, _ middle: Text, _ right: Text) -> some View {
+    private func columns(_ left: some View, _ middle: Text, _ right: some View) -> some View {
         HStack(spacing: 8) {
             left.frame(width: side)
             middle.foregroundStyle(Theme.secondary).frame(maxWidth: .infinity)
@@ -134,9 +141,7 @@ private struct LineUp: View {
             if tall {
                 Card(inset: .rows) {
                     ForEach(Array(men.enumerated()), id: \.offset) { index, man in
-                        if index > 0 { Line() }
-                        Pair { Text(man.name.orYou(man.me)).fontWeight(man.me ? .bold : .regular) } trailing: { Text("\(man.pos)  \(man.ovr)").foregroundStyle(Theme.secondary).monospacedDigit() }
-                            .modifier(Spoken(man: man))
+                        LinkRow(page: page(man), title: man.name.orYou(man.me), value: "\(man.pos)  \(man.ovr)", strong: man.me, first: index == 0, spoken: spoken(man), identifier: "line-up")
                     }
                 }
             } else {
@@ -153,13 +158,14 @@ private struct LineUp: View {
                 HStack(spacing: 0) {
                     ForEach(Array(row.enumerated()), id: \.offset) { index, man in
                         if index > 0, row.count > 2 { Spacer(minLength: 0) }
-                        VStack(spacing: 4) {
-                            Disc(text: "\(man.ovr)", size: 40, style: .subheadline, light: true)
-                            Text(man.short).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
-                                .padding(.horizontal, man.me ? 8 : 0).background(man.me ? Theme.fill : .clear, in: .capsule)
+                        PageLink(page: page(man), spoken: spoken(man), identifier: "line-up") {
+                            VStack(spacing: 4) {
+                                Mark(text: "\(man.ovr)", size: 40, style: .subheadline, light: true)
+                                Text(man.short).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                                    .padding(.horizontal, man.me ? 8 : 0).background(man.me ? Theme.fill : .clear, in: .capsule)
+                            }
+                            .frame(width: 78)
                         }
-                        .frame(width: 78)
-                        .modifier(Spoken(man: man))
                     }
                 }
                 .padding(.horizontal, row.count > 3 ? 2 : 14)
@@ -170,12 +176,9 @@ private struct LineUp: View {
         .background { Markings().stroke(Theme.divider, lineWidth: 1.5) }
     }
 
-    private struct Spoken: ViewModifier {
-        let man: TeamData.Man
-        func body(content: Content) -> some View {
-            content.accessibilityElement(children: .ignore).accessibilityLabel("\(man.job), \(man.name.orYou(man.me)), overall \(man.ovr)").accessibilityIdentifier("line-up")
-        }
-    }
+    private func page(_ man: TeamData.Man) -> Page { .player(id: man.id, name: man.name) }
+
+    private func spoken(_ man: TeamData.Man) -> String { "\(man.job), \(man.name.orYou(man.me)), overall \(man.ovr)" }
 }
 
 /// The lines of a pitch: the outside, halfway, the circle and both penalty areas.
@@ -223,7 +226,8 @@ private struct StatsPart: View {
         leaders("Top scorers", team.scorers, none: "No goals yet")
         leaders("Most assists", team.assists, none: "No assists yet")
         Card(title: "The club", inset: .rows) {
-            Row(label: "Manager", value: team.manager ?? "–", first: true)
+            LinkRow(page: team.clubNo.map { .club(id: $0, name: team.club) }, title: team.club, note: team.summary, first: true) { ClubBadge(name: team.club, clubId: team.clubId, size: 40) }
+            Row(label: "Manager", value: team.manager ?? "–")
             Row(label: "Board expects", value: team.board ?? "–")
             Row(label: "Ground", value: team.ground ?? "–")
         }
@@ -238,7 +242,10 @@ private struct StatsPart: View {
     private func leaders(_ title: String, _ men: [TeamData.Leader], none: String) -> some View {
         Card(title: title, inset: .rows) {
             if men.isEmpty { Text(none).foregroundStyle(Theme.secondary).frame(minHeight: 48) }
-            ForEach(Array(men.enumerated()), id: \.offset) { Row(label: $1.name.orYou($1.me), value: "\($1.value)", strong: $1.me, first: $0 == 0) }
+            ForEach(Array(men.enumerated()), id: \.offset) { index, man in
+                LinkRow(page: .player(id: man.id, name: man.name), title: man.name.orYou(man.me), value: "\(man.value)", strong: man.me, first: index == 0,
+                        spoken: "\(man.name.orYou(man.me)), \(man.value)", identifier: "top-row")
+            }
         }
     }
 }
@@ -253,21 +260,24 @@ private struct FixturesPart: View {
         if coming.isEmpty {
             Card(title: "Coming up") { Text("No matches left this season.").foregroundStyle(Theme.secondary) }
         } else {
-            ShortList(title: "Coming up", items: coming, limit: 5, all: "Show all \(coming.count) matches") { match in
+            ShortList(title: "Coming up", items: coming, limit: 5, all: "Show all \(coming.count) matches") { match, first in
                 let place = match.home ? "Home" : "Away"
-                Entry(title: match.opp, note: match.note, value: place, spoken: "\(match.opp), \(place.lowercased()). \(match.note.replacing(" · ", with: ", "))")
-                    .accessibilityIdentifier("coming-row")
+                LinkRow(page: page(match), title: match.opp, note: match.note, value: place, first: first, spoken: "\(match.opp), \(place.lowercased()). \(match.note.replacing(" · ", with: ", "))", identifier: "coming-row")
             }
         }
         if !results.isEmpty {
-            ShortList(title: "Results", items: results, limit: 7, all: "Show all \(results.count) results") { match in
+            ShortList(title: "Results", items: results, limit: 7, all: "Show all \(results.count) results") { match, first in
                 let score = "\(match.gf ?? 0)–\(match.ga ?? 0)", how = ["W": "Won", "L": "Lost"][match.result ?? ""] ?? "Drew"
-                Entry(disc: Disc(text: match.result ?? "", size: 28, style: .footnote, light: match.result == "W"), title: match.opp, note: match.note, value: score,
-                      spoken: "\(how) \(match.gf ?? 0) to \(match.ga ?? 0) against \(match.opp). \(match.note.replacing(" · ", with: ", "))")
-                    .accessibilityIdentifier("result-row")
+                LinkRow(page: page(match), title: match.opp, note: match.note, value: score, first: first,
+                        spoken: "\(how) \(match.gf ?? 0) to \(match.ga ?? 0) against \(match.opp). \(match.note.replacing(" · ", with: ", "))", identifier: "result-row") {
+                    Mark(text: match.result ?? "", size: 28, style: .footnote, light: match.result == "W")
+                }
             }
         }
     }
+
+    /// An opponent who is not drawn yet has none.
+    private func page(_ match: TeamData.Match) -> Page? { match.oppNo.map { .club(id: $0, name: match.opp) } }
 }
 
 // MARK: - Parts
@@ -278,14 +288,13 @@ private struct ShortList<Item, RowView: View>: View {
     let items: [Item]
     let limit: Int
     let all: String
-    @ViewBuilder let row: (Item) -> RowView
+    @ViewBuilder let row: (Item, Bool) -> RowView
     @State private var open = false
 
     var body: some View {
         Card(title: title, inset: .rows) {
             ForEach(Array(items.prefix(open ? items.count : limit).enumerated()), id: \.offset) { index, item in
-                if index > 0 { Line() }
-                row(item)
+                row(item, index == 0)
             }
             if items.count > limit {
                 Line()
@@ -297,61 +306,5 @@ private struct ShortList<Item, RowView: View>: View {
                 .accessibilityIdentifier("more-" + title)
             }
         }
-    }
-}
-
-/// A line of a list: a circle, a name with a note under it, and a value. VoiceOver reads it as one item.
-private struct Entry: View {
-    @Environment(\.dynamicTypeSize) private var textSize
-    var disc: Disc?
-    let title: String
-    let note: String
-    let value: String
-    var strong = false
-    let spoken: String
-
-    var body: some View {
-        Group {
-            if textSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: 8) {
-                    if let disc { HStack(spacing: 12) { disc; number } }
-                    names
-                    if disc == nil { number }
-                }
-                .padding(.vertical, 14)
-            } else {
-                HStack(spacing: 12) { disc; names.frame(maxWidth: .infinity, alignment: .leading); number }.padding(.vertical, 6).frame(minHeight: 60)
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(spoken)
-    }
-
-    private var names: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(title).fontWeight(strong ? .bold : .regular)
-            Text(note.stacked(textSize)).font(.footnote).foregroundStyle(Theme.secondary)
-        }
-    }
-
-    private var number: some View { Text(value).fontWeight(.semibold).monospacedDigit().fixedSize() }
-}
-
-/// A few letters or a number in a circle, which grows with the text.
-private struct Disc: View {
-    let text: String
-    @ScaledMetric private var size: CGFloat
-    let style: Font.TextStyle
-    let light: Bool
-
-    init(text: String, size: CGFloat, style: Font.TextStyle, light: Bool = false) {
-        self.text = text; self.style = style; self.light = light
-        _size = ScaledMetric(wrappedValue: size, relativeTo: style)
-    }
-
-    var body: some View {
-        Text(text).font(.system(style).bold()).monospacedDigit().foregroundStyle(light ? .black : .white).lineLimit(1).minimumScaleFactor(0.7)
-            .frame(width: size, height: size)
-            .background(light ? Theme.win : Theme.fill, in: .circle)
     }
 }
