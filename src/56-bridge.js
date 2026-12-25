@@ -245,7 +245,8 @@ const GAME=(()=>{
   function trophies(){
     const by={},out=[],add=(kind,t,s)=>{const k=kind+t;if(!by[k])out.push(by[k]={name:t,kind,count:0,seasons:[]});by[k].count++;by[k].seasons.push(s)};
     for(const h of ST.me.hon)add('trophy',h.t,h.s);
-    for(const a of ST.me.aw)if(!/: #\d+$/.test(a.t))add('award',a.t,a.s);   // a place on the Ballon d'Or list is not a prize
+    const full=t=>{const m=/^(.+)( Golden Boot| Player of the Season)$/.exec(t),l=m&&LGN.find(x=>x.s===m[1]);return l?l.n+m[2]:t};   // stored as "PL Golden Boot"
+    for(const a of ST.me.aw)if(!/: #\d+$/.test(a.t))add('award',full(a.t),a.s);   // a place on the Ballon d'Or list is not a prize
     return out;
   }
   function seasons(){
@@ -259,12 +260,14 @@ const GAME=(()=>{
   // the ages at which each side of his game is within 1% of its best. These depend on his style and personal timing, never on how good he can get
   const peaks=me=>{const w=peakWindows(me);return[['ph','Physical'],['st','Output'],['te','Technical'],['iq','Football IQ']].map(([key,label])=>({key,label,from:w[key][0],to:w[key][1]}))};
   function career(){
-    const me=ST.me,A=me.gd||me.attr,ages=[];for(let a=16;a<=40;a++)ages.push([a,fOf(me,a)*archAge(me,a)]);const top=Math.max(...ages.map(x=>x[1]));
-    return{ovr:me.ovr,peak:me.peak,style:style(me),value:fmtM(worth(me)),peaks:peaks(me),   // peak is the best rating so far
+    const me=ST.me,rows=seasons(),A=me.gd||me.attr,ages=[];for(let a=16;a<=40;a++)ages.push([a,fOf(me,a)*archAge(me,a)]);const top=Math.max(...ages.map(x=>x[1]));
+    // the seasons count from the U18 team on: before that he has no rating
+    return{when:ST.phase==='play'?label(ST.season)+' · Season '+rows.filter(r=>r.ovr!==null).length:when(),name:me.name,about:[pname(me),style(me),'Age '+me.age].filter(Boolean).join(' · '),
+      ovr:me.ovr,peak:me.peak,style:style(me),value:fmtM(worth(me)),peaks:peaks(me),   // peak is the best rating so far
       attributes:groups().map(([k,l])=>({key:k,label:KL[k],value:A[k],parts:l.map(j=>({key:j,label:SL[j],value:me.sub[j]}))})),
       curve:ages.map(([age,x])=>({age,ability:Math.round(x/top*100)})),   // per cent of his own best, so it does not give away his hidden potential
       contract:me.ct?{until:me.ct.exp,wage:me.ct.w}:{until:null,wage:null},
-      trophies:trophies(),country:{caps:me.caps,goals:me.ig},seasons:seasons()};
+      trophies:trophies(),country:{name:me.nat,caps:me.caps,goals:me.ig,assists:me.ina||0,avg:avg(me.natRs||0,me.natRn)},seasons:rows};
   }
 
   /* ---------- search ---------- */
