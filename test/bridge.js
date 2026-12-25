@@ -72,6 +72,22 @@ function answer(G,p,pick){
 const stay=p=>(p.options.find(o=>['keep','stay','return'].includes(o.kind))||p.options.find(o=>o.canAccept)).index;
 function toPro(G){for(let i=0;i<12&&G.view('season').phase==='youth';i++){const p=check(G,'youth '+i,i%4===0);if(p)answer(G,p);else G.act('yr')}assert.equal(G.view('season').phase,'play')}
 
+// saves keep 3 decimals, so an average may move by 0.01 after loading. Nothing else may differ
+function sameButAverages(a,b){
+  const split=v=>{const avgs=[],rest=JSON.parse(JSON.stringify(v,(k,x)=>k==='avg'&&x!==null?(avgs.push(x),'avg'):x));return{avgs,rest}},x=split(a),y=split(b);
+  assert.deepEqual(x.rest,y.rest);x.avgs.forEach((n,i)=>assert.ok(Math.abs(n-y.avgs[i])<.011,'average '+n+', was '+y.avgs[i]));
+}
+// the engine with every league's fixtures: all()[league][round] is a list of [home id, away id]
+const schedule=()=>new Function(js+'\nreturn{G:GAME,st:()=>ST,all:()=>LGN.map((_,lg)=>fixtures(lg))}')();
+function balanced(all){
+  all.forEach((L,lg)=>{
+    const run={},met=new Set(),ids=new Set(L[0].flat());assert.ok(ids.size>=18,'league '+lg+' has '+ids.size+' clubs');
+    L.forEach((ms,r)=>{assert.equal(new Set(ms.flat()).size,ids.size,'league '+lg+' round '+(r+1)+': a club plays twice');
+      for(const[h,a]of ms){met.add(h+'-'+a);for(const[id,at]of[[h,'home'],[a,'away']]){const x=run[id];run[id]=x&&x.at===at?{at,n:x.n+1}:{at,n:1};assert.ok(run[id].n<=3,'league '+lg+' round '+(r+1)+': '+run[id].n+' '+at+' games in a row')}}});
+    assert.equal(L.flat().length,ids.size*(ids.size-1));assert.equal(met.size,ids.size*(ids.size-1),'league '+lg+': a pair does not meet once at each ground');
+  });
+}
+
 const tests={
   'three seasons, with a save and load in the middle'(){
     const G=engine();assert.equal(G.view('season'),null);assert.equal(G.view('pending'),null);assert.equal(G.save(),null);
@@ -85,7 +101,7 @@ const tests={
       if(p){if(p.type==='offers')seasons++;answer(G,p,stay);continue}
       if(!saved&&seasons===1&&s.stats.apps>3){
         saved=1;const text=G.save(),names=['season','team','career','league','pending'],before=names.map(x=>G.view(x)),H=engine();
-        assert.equal(typeof text,'string');assert.equal(H.load(text),true);assert.deepEqual(names.map(x=>H.view(x)),before);
+        assert.equal(typeof text,'string');assert.equal(H.load(text),true);sameButAverages(names.map(x=>H.view(x)),before);
         const b=before[0],games=x=>x.recent.length&&JSON.stringify([x.last,x.stats,x.table]);H.act('next');const a=check(H,'after load')===null&&H.view('season');
         assert.ok(a,'a match, not a decision');assert.notEqual(games(a),games(b),'no match was played after loading');
       }
@@ -156,7 +172,7 @@ const tests={
       G.act('next');const s=G.view('season'),l=s.last,me=s.table.find(x=>x.me);if(!l)continue;
       if(s.player.role!=='Youth team'&&me.p)assert.match(s.when,new RegExp('^20\\d\\d/\\d\\d · Matchday '+me.p+' of (38|34|46)$'));
       assert.match(s.fitness,/^(\d\d%|Injured, \d+ matchdays? out|Suspended)$/);assert.ok(s.league);
-      const goals=h=>l.scorers.filter(x=>x.home===h).reduce((t,x)=>t+x.text.split("'").length-1,0);
+      const goals=h=>l.scorers.filter(x=>x.home===h).reduce((t,x)=>t+x.text.match(/\d+(\+\d+)?'/g).length,0);   // minutes, because O'Neill has an apostrophe too
       if(!/ U18$/.test(l.home))assert.deepEqual([goals(true),goals(false)],[l.hg,l.ag],l.comp+' '+JSON.stringify(l.scorers));
       for(const x of l.scorers)assert.match(x.text,/^\S.* \d+(\+\d+)?'(, \d+(\+\d+)?')*$/);
       assert.ok(!/Matchday|^PL/.test(l.title),l.title);assert.match(l.status,/^(Full time|After extra time|.+ won on penalties)$/);
@@ -210,7 +226,7 @@ const tests={
   },
   'every action says what came of it'(){
     const G=engine(),seen={},act=(a,v)=>{const b=G.view('pending'),r=plain(G.act(a,{v}),a);if(r.note)(seen[a]=seen[a]||[]).push(r.note);return[r.note,b,G.view('pending')]};
-    for(const[seed,re]of[['n3','rein'],['n6','reinx']]){
+    for(const[seed,re]of[['n7','rein'],['n6','reinx']]){
     G.start({name:'Notes',nat:'England',pos:'W',side:'L',tier:2,arch:'random',seed});
     for(let n=0;n<600&&G.view('season').phase!=='retired';n++){
       const p=G.view('pending');if(!p){assert.equal(act(G.view('season').phase==='youth'?'yr':'blk')[0],null);continue}
@@ -243,6 +259,22 @@ const H=engine();assert.equal(H.load(unpack(good)),true,'the plain JSON file the
   },
   'looking at the views does not change the career'(){
     const G=engine();G.start({name:'Look',pos:'FB',side:'R',tier:3,seed:'l'});toPro(G);G.act('cont');G.act('blk');const s=G.save();check(G,'look',true);assert.equal(G.save(),s);
+  },
+  'no club plays more than three league games in a row at home or away, and every pair meets once at each ground'(){
+    const{G,all}=schedule();G.start({name:'Fair',nat:'England',pos:'ST',tier:3,seed:'fair'});toPro(G);
+    for(let y=0;y<3;y++){balanced(all());const at=G.view('season').player.age;while(G.view('season').player.age===at){const p=G.view('pending');if(p)answer(G,p,stay);else G.act('ssn')}}
+  },
+  'a season saved before the fixtures were balanced keeps its fixtures until it ends'(){
+    const{G,all,st}=schedule();G.start({name:'Old Save',nat:'England',pos:'ST',tier:3,seed:'oldfix'});toPro(G);
+    const now=all();delete st().fxv;st()._fxs=null;const old=all();   // from here on this is a career from before fxv
+    assert.deepEqual(old,now.map(L=>L.map(m=>m.map(([h,a],i)=>i%2?[a,h]:[h,a]))),'the old rule changed');
+    for(let i=0;Object.keys(st().res[0]||{}).length<10;i++){assert.ok(i<200,'stuck');const p=G.view('pending');if(p)answer(G,p,stay);else G.act('next')}
+    const text=G.save();assert.ok(!('fxv' in JSON.parse(unpack(text))));
+    const H=schedule();assert.equal(H.G.load(text),true);assert.deepEqual(H.all(),old);
+    const played=Object.entries(H.st().res[0]);assert.equal(played.length,10);
+    for(const[w,ms]of played)assert.deepEqual(ms.map(m=>[m[0],m[1]]),old[0][w-1],'round '+w);
+    const y=H.st().season;while(H.st().season===y){const p=H.G.view('pending');if(p)answer(H.G,p,stay);else{assert.deepEqual(H.all(),old);H.G.act('ssn')}}
+    const next=H.all();balanced(next);const K=schedule();assert.equal(K.G.load(H.G.save()),true);assert.deepEqual(K.all(),next,'the new fixtures changed after a save and load');
   },
   'only the next cup round is listed, because later ones are not drawn'(){
     const G=engine();G.start({name:'Cup',pos:'ST',tier:1,seed:'cup'});toPro(G);let n=0,seen=0;

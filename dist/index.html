@@ -2398,7 +2398,7 @@ function startSenior(){ST.phase='play';revealArch();setupSeason();ST.me.role=cal
 function setupSeason(){
   const W=ST.W;
   for(const c of W.clubs)c.t={p:0,w:0,d:0,l:0,gf:0,ga:0};
-  ST.res={};ST.news=ST.news||[];
+  ST.res={};ST.news=ST.news||[];ST.fxv=1;ST._fxs=null;   // fxv: seasons saved without it keep their old home and away order until they end
   for(const p of W.pl){p.g=p.a=p.ap=p.rs=p.eg=p.cs=p.mn=p.st=0;p.x=[];p.zp=0;p.o0=p.ovr;p.ovf=null}
   ST.me.zp=0;ST.me.o0=ST.me.ovr;
   const cand=[];
@@ -2436,7 +2436,7 @@ function fixtures(lg){
   const g=R(ST.seed+'|L|fix|'+ST.season+'|'+lg),arr=g.shuffle(ST.W.clubs.filter(c=>c.lg===lg).map(c=>c.id)),n=arr.length,rounds=[];
   for(let r=0;r<n-1;r++){
     const m=[];
-    for(let i=0;i<n/2;i++){let h=arr[i],a=arr[n-1-i];if(r%2&&i===0)[h,a]=[a,h];m.push([h,a])}
+    for(let i=0;i<n/2;i++){let h=arr[i],a=arr[n-1-i];if(i?ST.fxv&&i%2:r%2)[h,a]=[a,h];m.push([h,a])}
     rounds.push(m);arr.splice(1,0,arr.pop());
   }
   return ST._fx[lg]=rounds.concat(rounds.map(m=>m.map(([h,a])=>[a,h])));
