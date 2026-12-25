@@ -89,14 +89,14 @@ final class UITests: XCTestCase {
             try shoot("page\(page)")
         }
         XCTAssertLessThan(last.frame.maxY, app.frame.maxY - 60, "the end of the table cannot be reached")
-        try app.performAccessibilityAudit { issue in print("AUDIT \(name): \(issue.compactDescription) | \(issue.element?.label ?? "-")"); return true }
+        try app.audit(name)
     }
 
     @MainActor func testEveryTabShowsTheCareer() {
         let app = demo()
-        for (tab, text) in [("Team", "Line-up"), ("League", "Table"), ("Career", "When you peak"), ("Season", "Recent matches")] {
+        for (tab, text) in [("Team", "Likely line-up"), ("League", "Table"), ("Career", "When you peak"), ("Season", "Recent matches")] {
             app.tabBars.buttons[tab].firstMatch.tap()
-            XCTAssertTrue(app.staticTexts[text].firstMatch.waitForExistence(timeout: 30), tab + " is empty")
+            XCTAssertTrue(any(app, text).waitForExistence(timeout: 30), tab + " is empty")
         }
         app.tabBars.buttons["Search"].firstMatch.tap()
         let field = app.searchFields.firstMatch
@@ -154,9 +154,7 @@ final class UITests: XCTestCase {
             RunLoop.current.run(until: .now + 1)
             if abs(any(app, "sheet-title").frame.minY - before) < 2 { break }
         }
-        do {
-            try app.performAccessibilityAudit { issue in print("AUDIT \(name): \(issue.compactDescription) | \(issue.element?.label ?? "-")"); return true }
-        } catch { print("AUDIT \(name): did not finish, \(error.localizedDescription)") }   // it gives up on the longest sheet
+        try app.audit(name)
     }
 
     @MainActor private func choose(_ app: XCUIApplication, _ menu: String, _ option: String) {
@@ -322,5 +320,16 @@ final class UITests: XCTestCase {
         XCTAssertTrue(again.staticTexts["2026/27 season review"].waitForExistence(timeout: 10))
         XCTAssertTrue(any(again, "decisions-left").waitForExistence(timeout: 10))
         XCTAssertEqual(any(again, "decisions-left").label, "Decisions left, 1")
+    }
+}
+
+extension XCUIApplication {
+    /// Prints what Apple's accessibility check says. Only running out of time is forgiven: a slow Mac or a long sheet can cause that.
+    @MainActor func audit(_ name: String) throws {
+        do {
+            try performAccessibilityAudit { issue in print("AUDIT \(name): \(issue.compactDescription) | \(issue.element?.label ?? "-")"); return true }
+        } catch let error as NSError where error.domain == "com.apple.xcode.xctest.accessibilityAudit" && error.code == -56 {
+            print("AUDIT \(name): timed out")
+        }
     }
 }
