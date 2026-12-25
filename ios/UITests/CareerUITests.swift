@@ -68,7 +68,7 @@ final class CareerUITests: XCTestCase {
         for page in 1...30 {
             try picture(name + String(format: "-%02d", page))
             if end.frame.maxY < app.frame.maxY - 100 { break }
-            drag(app, 480)
+            drag(app, 400)
         }
         for _ in 0..<40 where app.descendants(matching: .any)["player"].firstMatch.frame.minY < 60 { drag(app, -480) }
     }
@@ -76,8 +76,8 @@ final class CareerUITests: XCTestCase {
     /// Scrolls until the element is between the bars.
     @MainActor private func reach(_ app: XCUIApplication, _ element: XCUIElement) {
         for _ in 0..<60 {
-            let middle = element.frame.midY
-            if (150...app.frame.maxY - 190).contains(middle), element.isHittable { return }
+            let middle = element.frame.midY, bar = app.buttons.matching(NSPredicate(format: "identifier IN {'next', 'choose'}")).firstMatch.frame.minY
+            if middle > 150, middle < bar - 20, element.isHittable { return }
             drag(app, (middle < app.frame.midY ? -1 : 1) * ((0...app.frame.maxY).contains(middle) ? 130 : 400))
         }
         XCTFail("cannot reach \(element)")

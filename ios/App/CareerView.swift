@@ -87,8 +87,8 @@ private struct Attributes: View {
         let label = Text(group.label), value = Text("\(group.value)").fontWeight(.semibold).monospacedDigit()
         if textSize.isAccessibilitySize {
             VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 12) { label.frame(maxWidth: .infinity, alignment: .leading); value; if !group.parts.isEmpty { arrow(group) } }
-                bar(group.value)
+                HStack(spacing: 12) { label.frame(maxWidth: .infinity, alignment: .leading); value }
+                HStack(spacing: 12) { bar(group.value); if !group.parts.isEmpty { arrow(group) } }   // next to a long name there is no room for the arrow
             }
             .padding(.vertical, 14)
         } else {
@@ -96,14 +96,14 @@ private struct Attributes: View {
                 label.lineLimit(1).frame(width: name, alignment: .leading)
                 bar(group.value)
                 value.frame(width: number, alignment: .trailing)
-                if !group.parts.isEmpty { arrow(group) }
+                if !group.parts.isEmpty { arrow(group).frame(width: 14) }
             }
             .frame(minHeight: 48)
         }
     }
 
     private func arrow(_ group: CareerData.Attribute) -> some View {
-        Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent).rotationEffect(.degrees(open == group.key ? 180 : 0)).frame(width: 14)
+        Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent).rotationEffect(.degrees(open == group.key ? 180 : 0))
     }
 
     private func bar(_ value: Int) -> some View {
@@ -133,6 +133,8 @@ private struct Attributes: View {
 private struct Peaks: View {
     @Environment(\.dynamicTypeSize) private var textSize
     @ScaledMetric(relativeTo: .subheadline) private var height = 38.0
+    @ScaledMetric(relativeTo: .subheadline) private var name = 84.0
+    @ScaledMetric(relativeTo: .subheadline) private var years = 54.0
     let peaks: [CareerData.Peak]
     let age: Int
 
@@ -145,7 +147,7 @@ private struct Peaks: View {
                         VStack(alignment: .leading, spacing: 6) {
                             Text(peak.label)
                             Text(range(peak)).foregroundStyle(Theme.secondary).monospacedDigit()
-                            chart([peak]).chartYAxis(.hidden).frame(height: 24)
+                            chart([peak]).frame(height: 24)
                         }
                         .font(.subheadline)
                         .accessibilityElement(children: .ignore)
@@ -155,21 +157,19 @@ private struct Peaks: View {
                 }
                 .padding(.vertical, 16)
             } else {
-                chart(peaks)
-                    .chartYAxis {
-                        AxisMarks(position: .leading) { mark in
-                            AxisValueLabel(horizontalSpacing: 10) { if let peak = peak(mark) { Text(peak.label).font(.subheadline).foregroundStyle(.white) } }
-                        }
-                        AxisMarks(position: .trailing) { mark in
-                            AxisValueLabel(horizontalSpacing: 10) { if let peak = peak(mark) { Text(range(peak)).font(.subheadline).monospacedDigit().foregroundStyle(Theme.secondary) } }
-                        }
-                    }
-                    .frame(height: height * Double(peaks.count))
-                    .padding(.top, 34)
-                    .padding(.bottom, 10)
-                    .accessibilityChildren {
-                        VStack(spacing: 0) { ForEach(peaks, id: \.key) { Rectangle().accessibilityLabel(spoken($0)).accessibilityIdentifier("peak") } }
-                    }
+                HStack(spacing: 0) {   // the chart's own axis labels lie on top of the bars
+                    VStack(spacing: 0) { ForEach(peaks, id: \.key) { Text($0.label).frame(width: name, height: height, alignment: .leading) } }
+                    chart(peaks).frame(height: height * Double(peaks.count))
+                    VStack(spacing: 0) { ForEach(peaks, id: \.key) { Text(range($0)).monospacedDigit().foregroundStyle(Theme.secondary).frame(width: years, height: height, alignment: .trailing) } }
+                }
+                .font(.subheadline)
+                .lineLimit(1)
+                .accessibilityElement(children: .ignore)
+                .accessibilityChildren {
+                    VStack(spacing: 0) { ForEach(peaks, id: \.key) { Rectangle().accessibilityLabel(spoken($0)).accessibilityIdentifier("peak") } }
+                }
+                .padding(.top, 34)
+                .padding(.bottom, 10)
             }
         }
     }
@@ -190,13 +190,13 @@ private struct Peaks: View {
         }
         .chartXScale(domain: ages)
         .chartXAxis(.hidden)
+        .chartYAxis(.hidden)
         .chartYScale(domain: peaks.map(\.key))
     }
 
     /// 16 to 40, or longer for somebody who peaks or plays later. A child is not on it yet.
     private var ages: ClosedRange<Int> { 16...max(40, age + 1, (peaks.map(\.to).max() ?? 0) + 1) }
     private var you: String { "You, \(age)" }
-    private func peak(_ mark: AxisValue) -> CareerData.Peak? { mark.as(String.self).flatMap { key in peaks.first { $0.key == key } } }
     private func range(_ peak: CareerData.Peak) -> String { "\(peak.from)–\(peak.to)" }
     private func spoken(_ peak: CareerData.Peak) -> String {
         "\(peak.label), best from age \(peak.from) to \(peak.to). " + (age < peak.from ? "Still to come" : age > peak.to ? "Behind you" : "You are there now, at \(age)")
@@ -212,7 +212,7 @@ private struct Trophies: View {
             if trophies.isEmpty { Text("Nothing won yet").foregroundStyle(Theme.secondary).frame(minHeight: 48) }
             ForEach(trophies, id: \.name) { trophy in
                 if trophy.name != trophies.first?.name { Line() }
-                HStack(spacing: 12) {
+                HStack(alignment: textSize.isAccessibilitySize ? .firstTextBaseline : .center, spacing: 12) {
                     if !textSize.isAccessibilitySize {
                         Image(systemName: trophy.kind == "award" ? "medal.fill" : "trophy.fill").frame(width: 40, height: 40).background(Theme.fill, in: .circle)
                     }
@@ -314,7 +314,7 @@ private struct Seasons: View {
 
     private func row(_ season: CareerData.Season) -> some View {
         let average = season.avg?.formatted(.number.precision(.fractionLength(2))), club = season.club + (season.loan ? " (loan)" : "")
-        let numbers = ["\(season.apps) apps", "\(season.goals) goals", "\(season.assists) assists"]
+        let numbers = [(season.apps, "app"), (season.goals, "goal"), (season.assists, "assist")].map { "\($0) \($1)" + ($0 == 1 ? "" : "s") }
         return Group {
             if tall {
                 VStack(alignment: .leading, spacing: 4) {

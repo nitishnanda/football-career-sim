@@ -50,7 +50,7 @@ import UIKit
         let read = try await reading(engine, largestText: largestText)
         for item in read { print("VOICEOVER career \(largestText ? "largest" : "usual"): \(item)") }
         #expect(career.trophies.isEmpty == (until == nil))
-        let one = "[\\d.,]+", season = "20\\d\\d/\\d\\d, .+, \\d+ apps, \\d+ goals, \\d+ assists, (average rating [\\d.]+|no rating)"
+        let one = "[\\d.,]+", season = "20\\d\\d/\\d\\d, .+, (1 app|(?!1 )\\d+ apps), (1 goal|(?!1 )\\d+ goals), (1 assist|(?!1 )\\d+ assists), (average rating [\\d.]+|no rating)"
         let country = largestText ? ["Caps, \\d+", "Goals, \\d+", "Assists, \\d+", "Rating, .+"] : ["Caps \\d+, goals \\d+, assists \\d+, (average rating [\\d.]+|no rating yet)"]
         let expected = ["20\\d\\d/\\d\\d · Season \\d+", "Test Kid, overall \\d\\d\\. .+, Age \\d\\d, England", "Attributes"] + career.attributes.map { "\($0.label): \\d+, collapsed" }
             + ["When you peak"] + (largestText && (engine.season?.player.age ?? 0) >= 16 ? ["You, \\d\\d"] : [])
