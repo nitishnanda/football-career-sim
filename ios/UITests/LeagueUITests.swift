@@ -139,9 +139,7 @@ final class LeagueUITests: XCTestCase {
         try app.scrollViews.firstMatch.debugDescription.write(to: folder.appending(path: name + ".txt"), atomically: true, encoding: .utf8)
         RunLoop.current.run(until: .now + 3)   // the club logos arrive
         let parts = app.segmentedControls.firstMatch
-        do {
-            try app.performAccessibilityAudit { issue in print("AUDIT \(name): \(issue.compactDescription) | \(issue.element?.label ?? "-")"); return true }
-        } catch { print("AUDIT \(name): did not finish, \(error.localizedDescription)") }
+        try app.audit(name)
         for page in 1...40 {
             if page < 5 { try picture(name + String(format: "-%02d", page)) }   // a long table goes on in the same way
             let before = parts.frame.minY

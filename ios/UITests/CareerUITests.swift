@@ -52,7 +52,7 @@ final class CareerUITests: XCTestCase {
         XCTAssertTrue(more.waitForNonExistence(timeout: 5))
         XCTAssertEqual(all("season-row").count, before + 8, "the years from 7 to 14")
         for row in ["peak", "season-row"] { XCTAssertGreaterThan(all(row).firstMatch.frame.height, 37, "\(row) is too small to find with a finger") }
-        if folder != nil { try app.performAccessibilityAudit { issue in print("AUDIT \(name): \(issue.compactDescription) | \(issue.element?.label ?? "-")"); return true } }
+        if folder != nil { try app.audit(name) }
     }
 
     private var folder: URL? { ProcessInfo.processInfo.environment["SHOTS"].flatMap { $0.isEmpty ? nil : URL(filePath: $0) } }

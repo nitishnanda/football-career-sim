@@ -62,7 +62,7 @@ final class TeamUITests: XCTestCase {
     @MainActor private func shoot(_ app: XCUIApplication, _ name: String) throws {
         guard let folder = ProcessInfo.processInfo.environment["SHOTS"].flatMap({ $0.isEmpty ? nil : URL(filePath: $0) }) else { return }
         RunLoop.current.run(until: .now + 1)
-        try app.performAccessibilityAudit { issue in print("AUDIT \(name): \(issue.compactDescription) | \(issue.element?.label ?? "-")"); return true }
+        try app.audit(name)
         let heading = app.scrollViews.firstMatch.staticTexts.firstMatch
         for page in 1...20 {
             try XCUIScreen.main.screenshot().pngRepresentation.write(to: folder.appending(path: name + String(format: "-%02d.png", page)))
