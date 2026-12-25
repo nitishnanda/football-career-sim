@@ -36,7 +36,7 @@ function initComps(cand){
   ST.eu={};
   [['ucl',0],['uel',32]].forEach(([k,o])=>{
     const teams=cand.slice(o,o+32).map(x=>x.id),g=R(ST.seed+'|L|eulp|'+ST.season+'|'+k),arr=g.shuffle(teams.slice()),n=arr.length,fx=[];
-    for(let r=0;r<8;r++){const m=[];for(let i=0;i<n/2;i++){let h=arr[i],a=arr[n-1-i];if((i+r)%2)[h,a]=[a,h];m.push([h,a])}fx.push(m);arr.splice(1,0,arr.pop())}
+    for(let r=0;r<8;r++){const m=[];for(let i=0;i<n/2;i++){let h=arr[i],a=arr[n-1-i];if((i||r)%2)[h,a]=[a,h];m.push([h,a])}fx.push(m);arr.splice(1,0,arr.pop())}
     const tab={};teams.forEach(id=>tab[id]={p:0,w:0,d:0,l:0,gf:0,ga:0,pl:0});
     ST.eu[k]={teams,seeds:teams,lp:{fx,tab},rounds:[],win:null};
   });

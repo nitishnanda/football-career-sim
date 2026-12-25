@@ -355,6 +355,18 @@ const H=engine();assert.equal(H.load(unpack(good)),true,'the plain JSON file the
     const{G,all}=schedule();G.start({name:'Fair',nat:'England',pos:'ST',tier:3,seed:'fair'});toPro(G);
     for(let y=0;y<3;y++){balanced(all());const at=G.view('season').player.age;while(G.view('season').player.age===at){const p=G.view('pending');if(p)answer(G,p,stay);else G.act('ssn')}}
   },
+  'in both European competitions no club has more than two league-phase games in a row at home or away, and every club has three to five at home'(){
+    const{G,st}=schedule();G.start({name:'Europe',nat:'England',pos:'ST',tier:3,seed:'europe'});toPro(G);
+    for(let y=0;y<3;y++){
+      for(const k of['ucl','uel']){
+        const{teams,lp:{fx}}=st().eu[k],at={},met=new Set();assert.equal(teams.length,32);assert.equal(fx.length,8);
+        fx.forEach((ms,r)=>{assert.equal(new Set(ms.flat()).size,32,k+' game '+(r+1)+': a club plays twice');for(const[h,a]of ms){at[h]=(at[h]||'')+'H';at[a]=(at[a]||'')+'A';met.add(Math.min(h,a)+'-'+Math.max(h,a))}});
+        assert.equal(met.size,128,k+': a pair meets twice');
+        for(const id of teams){assert.ok(!/HHH|AAA/.test(at[id]),k+': '+at[id]);const n=at[id].split('H').length-1;assert.ok(n>=3&&n<=5,k+': '+n+' home games')}
+      }
+      const age=G.view('season').player.age;while(G.view('season').player.age===age){const p=G.view('pending');if(p)answer(G,p,stay);else G.act('ssn')}
+    }
+  },
   'a season saved before the fixtures were balanced keeps its fixtures until it ends'(){
     const{G,all,st}=schedule();G.start({name:'Old Save',nat:'England',pos:'ST',tier:3,seed:'oldfix'});toPro(G);
     const now=all();delete st().fxv;st()._fxs=null;const old=all();   // from here on this is a career from before fxv
