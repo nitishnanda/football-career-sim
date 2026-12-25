@@ -201,3 +201,6 @@ function newsFrom(res,hc,ac){
 /* national team head coaches (best known as of late 2026; unknown ones read as a caretaker) */
 const NMGR={England:'Thomas Tuchel',Scotland:'Sébastien Pocognoli',Spain:'Luis de la Fuente',France:'Zinedine Zidane',Germany:'Jürgen Klopp',Italy:'Gennaro Gattuso',Portugal:'Caretaker manager',Brazil:'Carlo Ancelotti',Argentina:'Lionel Scaloni',Netherlands:'Ronald Koeman',Belgium:'Rudi Garcia',Croatia:'Zlatko Dalić',Uruguay:'Marcelo Bielsa',Colombia:'Néstor Lorenzo',Morocco:'Walid Regragui',Senegal:'Pape Thiaw',Nigeria:'Eric Chelle',Ghana:'Carlos Queiroz',USA:'Mauricio Pochettino',Mexico:'Javier Aguirre',Japan:'Hajime Moriyasu','South Korea':'Hong Myung-bo',Denmark:'Brian Riemer',Switzerland:'Murat Yakin',Norway:'Ståle Solbakken',Turkey:'Vincenzo Montella'};
 const natMgr=n=>NMGR[n]||'The national coach';
+// what a manager may say about a match, by its rating
+const VERD={hi:['Outstanding. Controlled the game and made the difference when it mattered.','A complete performance. Everything good we did went through him.'],mid:['A solid shift. Did the job and stuck to the plan.','Professional and tidy. We would like a little more end product.'],lo:['Not his day. We expect more and he knows it.','Struggled to get into it. We move on and go again.']};
+const verdicts=r=>r>=7.7?VERD.hi:r>=6.8?VERD.mid:VERD.lo;

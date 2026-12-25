@@ -191,14 +191,13 @@ function vDiag(r){
   const pctl=Math.round(phi((s.rating-6.9)/.55)*100);
   return rows.join('')+`<div class="diag"><div><b>Aggregated match impact</b><br>${kk('Percentile against '+LGN[club(ST.me.cl).lg].s+' '+pos+'s')}</div><b style="font-size:26px">${pctl}<small class="m" style="font-size:13px">%ile</small></b></div>`;
 }
-const VERD={hi:['Outstanding. Controlled the game and made the difference when it mattered.','A complete performance. Everything good we did went through him.'],mid:['A solid shift. Did the job and stuck to the plan.','Professional and tidy. We would like a little more end product.'],lo:['Not his day. We expect more and he knows it.','Struggled to get into it. We move on and go again.']};
 function vMyGame(r){
   let h=0,a=0;const me=ST.me,s=r.st,hc=ST.W.clubs.find(c=>c.name===r.h)||club(me.cl),mc=club(me.parent>=0&&me.role==='youth'?me.parent:me.cl);
   const chips=r.evs.map(e=>{e.s?a++:h++;return`<span class="chip ${e.me||e.am?'me':''}">${e.m}' ⚽ ${esc(e.n)}${e.a?' ← '+esc(e.a):''} (${h}–${a})</span>`});
   if(r.mp==='sub')chips.unshift(`<span class="chip me">${91-r.min}' ↑ you come on</span>`);else if(s&&r.min<90)chips.push(`<span class="chip me">${r.min}' ↓ you are subbed off</span>`);
   if(r.inj)chips.push(`<span class="chip">injury: ${esc(r.inj.t)}</span>`);if(r.red)chips.push('<span class="chip">sent off</span>');
   const g=R('vd|'+r.c+r.wk+r.hg+r.ag),tr=me.trust||60,form=ST.mineLog.slice(-5).reduce((p,l)=>p+(l.gf>l.ga?3:l.gf===l.ga?1:0),0),mor=form>=11?'Superb':form>=8?'Good':form>=5?'Okay':'Low',chem=clamp(1+(me.tn||0)+(me.role==='starter'?1:0),1,5);
-  const mgn=r.k==='nat'?natMgr(me.nat):mgr(mc),vb=s?(s.rating>=7.7?VERD.hi:s.rating>=6.8?VERD.mid:VERD.lo):null;
+  const mgn=r.k==='nat'?natMgr(me.nat):mgr(mc),vb=s?verdicts(s.rating):null;
   let duel='';
   if(s&&r.duel){
     const att=Math.max(4,s.tk+s.ic+s.dr+g.int(2,5)),w=clamp(Math.round(att*(.5+(s.rating-RAVG)*.08+(me.ovr-r.duel.ovr)*.006)),0,att),f1=g.int(0,3),f2=g.int(0,3),d1=g.int(0,3),d2=g.int(0,4);
