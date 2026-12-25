@@ -10,7 +10,7 @@ struct TeamData: Decodable, Sendable {
     struct Stat: Decodable, Sendable { var label: String; var value: String }
     struct Leader: Decodable, Sendable { var name: String; var value: Int; var me: Bool }
     /// A match of the club's. Without goals it has not been played yet.
-    struct Match: Decodable, Sendable { var opp: String; var oppId: Int?; var home: Bool; var note: String; var gf: Int?; var ga: Int?; var result: String? }
+    struct Match: Decodable, Sendable { var opp: String; var home: Bool; var note: String; var gf: Int?; var ga: Int?; var result: String? }
 
     var summary: String?
     var manager: String?

@@ -14,7 +14,7 @@ struct TeamView: View {
             Loaded(name: "team") { (team: TeamData) in
                 Group {
                     if team.squad.isEmpty {
-                        Card(title: "No club yet") { Text("Your team shows up here once you have joined an academy.") }
+                        Card { Text("Your team shows up here once you have joined an academy.") }
                     } else {
                         Picker("Show", selection: $part) { ForEach(Part.allCases, id: \.self) { Text($0.rawValue) } }
                             .pickerStyle(.segmented)
@@ -314,8 +314,9 @@ private struct Entry: View {
         Group {
             if textSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 12) { disc; number }
+                    if let disc { HStack(spacing: 12) { disc; number } }
                     names
+                    if disc == nil { number }
                 }
                 .padding(.vertical, 14)
             } else {
