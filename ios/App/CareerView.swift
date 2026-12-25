@@ -166,7 +166,7 @@ private struct Peaks: View {
                 .lineLimit(1)
                 .accessibilityElement(children: .ignore)
                 .accessibilityChildren {
-                    VStack(spacing: 0) { ForEach(peaks, id: \.key) { Rectangle().accessibilityLabel(spoken($0)).accessibilityIdentifier("peak") } }
+                    VStack(spacing: 0) { ForEach(peaks, id: \.key) { Rectangle().frame(height: height).accessibilityLabel(spoken($0)).accessibilityIdentifier("peak") } }
                 }
                 .padding(.top, 34)
                 .padding(.bottom, 10)
@@ -326,9 +326,10 @@ private struct Seasons: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, 12)
             } else {
-                columns(String(season.season.dropFirst(2)), club, "\(season.apps)", "\(season.goals)", "\(season.assists)", average ?? "–").font(.subheadline).padding(.vertical, 11)
+                columns(String(season.season.dropFirst(2)), club, "\(season.apps)", "\(season.goals)", "\(season.assists)", average ?? "–").font(.subheadline).padding(.vertical, 13)
             }
         }
+        .contentShape(.accessibility, .rect)   // or a finger finds only the text, not the whole row
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(season.season), \(club), \(numbers.joined(separator: ", ")), " + (average.map { "average rating \($0)" } ?? "no rating"))
         .accessibilityIdentifier("season-row")

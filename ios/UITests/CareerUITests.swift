@@ -16,7 +16,10 @@ final class CareerUITests: XCTestCase {
         app.launch()
         if !options.isEmpty {
             let later = app.buttons["Decide later"].firstMatch
-            XCTAssertTrue(later.waitForExistence(timeout: 180))
+            repeat {   // the save of the last demo can show its own sheet for a moment, before the new demo starts
+                XCTAssertTrue(later.waitForExistence(timeout: 180))
+                RunLoop.current.run(until: .now + 6)
+            } while !later.exists
             later.tap()
             XCTAssertTrue(later.waitForNonExistence(timeout: 10))
         } else {
@@ -44,12 +47,14 @@ final class CareerUITests: XCTestCase {
         XCTAssertTrue(all("part").firstMatch.waitForNonExistence(timeout: 5))
 
         XCTAssertEqual(all("peak").count, 4)
+        if folder != nil { drag(app, 200); try picture(name + "-peak") }   // the pages above can cut the chart in two
         let more = app.buttons["Show childhood seasons"].firstMatch, before = all("season-row").count
         XCTAssertGreaterThan(before, 2)
         reach(app, more)
         more.tap()
         XCTAssertTrue(more.waitForNonExistence(timeout: 5))
         XCTAssertEqual(all("season-row").count, before + 8, "the years from 7 to 14")
+        for row in ["peak", "season-row"] { XCTAssertGreaterThan(all(row).firstMatch.frame.height, 37, "\(row) is too small to find with a finger") }
         if folder != nil { try app.performAccessibilityAudit { issue in print("AUDIT \(name): \(issue.compactDescription) | \(issue.element?.label ?? "-")"); return true } }
     }
 
