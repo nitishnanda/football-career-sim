@@ -18,7 +18,6 @@ const GAME=(()=>{
   let note=null;
   const state=()=>({phase:ST?ST.phase:null,pending:pend(),note});
   const mine=()=>ST.me.cl>=0?club(ST.me.cl):null;
-  const senior=()=>ST.phase!=='youth'&&ST.me.role!=='youth';
   const clubName=()=>mine()?mine().name:'Local club';
   const wdl=(gf,ga)=>gf>ga?'W':gf<ga?'L':'D';
   const played=t=>t.w+t.d+t.l;
@@ -159,29 +158,40 @@ const GAME=(()=>{
   }
 
   /* ---------- team ---------- */
+  const FORM='4-2-3-1',LINES=[['ST'],['LW','AM','RW'],['DM','CM'],['LB','CB','RB'],['GK']],ACROSS=LINES.flat();   // how SLOTS stand on the pitch: from the front, left to right
+  const job=(pos,sd)=>SIDED[pos]&&sd?(sd==='L'?'Left ':'Right ')+POSN[pos].toLowerCase():POSN[pos];   // "Left winger", for reading out
+  const inSquad=()=>ST.phase==='play'&&ST.me.role!=='youth';
   // the likely line-up, picked like the match engine picks it: one winger and one full-back per flank, me on my own flank when I would start.
-  // side is the flank a wide player lines up on
+  // side is the flank a wide player lines up on, line his row on the pitch (0 is the attack). man is whoever has my place, or would have it without me
   function lineup(c){
     const me=ST.me,bp=byPos(c),used={},pair={};for(const k in SIDED)pair[k]=flankPair(bp[k]||[]);
     const xi=[];for(const pos of SLOTS){const k=used[pos]=used[pos]||0;used[pos]++;const p=(pair[pos]||bp[pos]||[])[k];if(p)xi.push({p,pos,sd:SIDED[pos]?(k?'R':'L'):null})}
-    if(senior()&&me.inj<=0){
-      const L=xi.filter(x=>x.pos===me.pos&&(!x.sd||x.sd===me.sd)).sort((a,b)=>a.p.ovr-b.p.ovr);
-      if(L[0]&&(me.role==='starter'||me.ovr>L[0].p.ovr)){L[0].p=me;L[0].me=true}
-    }
-    return xi.map(x=>({name:x.me?me.name:x.p.n,pos:plab({pos:x.pos,sd:x.sd}),side:x.sd,ovr:x.p.ovr,me:!!x.me}));
+    const spot=xi.filter(x=>x.pos===me.pos&&(!x.sd||x.sd===me.sd)).sort((a,b)=>a.p.ovr-b.p.ovr)[0],man=spot?spot.p:null;
+    if(spot&&inSquad()&&!(me.inj>0||me.sus>0)&&(me.role==='starter'||me.ovr>man.ovr)){spot.p=me;spot.me=true}
+    const row=x=>{const pos=plab({pos:x.pos,sd:x.sd}),name=x.me?me.name:x.p.n;return{name,short:x.me?'You':surname(name),pos,job:job(x.pos,x.sd),side:x.sd,line:LINES.findIndex(l=>l.includes(pos)),ovr:x.p.ovr,me:!!x.me}};
+    return{man,ahead:!!(spot&&spot.me),xi:xi.map(row).sort((a,b)=>ACROSS.indexOf(a.pos)-ACROSS.indexOf(b.pos))};
+  }
+  // me against him, whoever starts first. Only first-team games count, so a youth player has none yet
+  function versus({man,ahead}){
+    const me=ST.me;if(!man||ST.phase!=='play'||!me.ss)return null;
+    const k=x=>clubSS(me,x),you={name:'You',me:true,ovr:me.ovr,avg:avg(k('rs'),k('rn')),goals:k('g'),starts:k('st')},him={name:surname(man.n),me:false,ovr:man.ovr,avg:avg(man.rs,man.ap),goals:man.g,starts:man.st|0};
+    return{verb:ahead?'start ahead of':'starts ahead of',men:ahead?[you,him]:[him,you]};
   }
   function squad(c){
-    const me=ST.me,L=c.sq.map(id=>ST.W.pl[id]).map(p=>({id:p.id,name:p.n,pos:plab(p),age:p.age,ovr:p.ovr,apps:p.ap,goals:p.g,assists:p.a,avg:avg(p.rs,p.ap),me:false}));
-    if(senior())L.push({id:null,name:me.name,pos:plab(me),age:me.age,ovr:me.ovr,apps:my('ap'),goals:my('g'),assists:my('a'),avg:avg(my('rs'),my('rn')),me:true});
+    const me=ST.me,L=c.sq.map(id=>ST.W.pl[id]).map(p=>({id:p.id,name:p.n,pos:plab(p),job:job(p.pos,p.sd),age:p.age,ovr:p.ovr,apps:p.ap,goals:p.g,assists:p.a,avg:avg(p.rs,p.ap),me:false}));
+    if(inSquad())L.push({id:null,name:me.name,pos:plab(me),job:job(me.pos,me.sd),age:me.age,ovr:me.ovr,apps:my('ap'),goals:my('g'),assists:my('a'),avg:avg(my('rs'),my('rn')),me:true});
     return L.sort((a,b)=>b.ovr-a.ovr);
   }
+  const country=f=>f.comp.startsWith(ST.me.nat+' · ')||/^(World Cup|European Championship)/.test(f.comp);   // my country's games are not the club's
   function team(){
-    const c=mine();if(!c)return{club:clubName(),manager:null,rival:null,xi:[],squad:[],stats:[],fixtures:[]};
-    // the man in my spot: whoever would hold the last shirt in my position if I were not here
-    const s=ST.me.ss?selData():null,r=s&&s.rows.length?s.rows[Math.min(s.k,s.rows.length)-1]:null,t=c.t,rec=(...a)=>a.map(x=>x|0).join('–');
-    return{club:c.name,manager:mgr(c),rival:r?{name:r.p.n,ovr:r.ovr,avg:r.avg?r2(r.avg):null}:null,xi:lineup(c),squad:squad(c),
+    const c=mine();if(!c)return{club:clubName(),summary:null,manager:null,board:null,ground:null,spot:null,formation:null,xi:[],squad:[],stats:[],scorers:[],assists:[],fixtures:[]};
+    const t=c.t,L=lineup(c),sq=squad(c),rec=(...a)=>a.map(x=>x|0).join('–');
+    const top=(k,k2)=>sq.filter(p=>p[k]>0).sort((a,b)=>b[k]-a[k]||b[k2]-a[k2]).slice(0,3).map(p=>({name:p.name,value:p[k],me:p.me}));
+    return{club:c.name,summary:LGN[c.lg].n+' · '+(played(t)?ordE(posOf(c))+' · '+plural(t.p,'point'):'Pre-season'),manager:mgr(c),board:boardGoal(c).t,ground:c.gd||null,
+      spot:versus(L),formation:FORM,xi:L.xi,squad:sq,
       stats:[['Won',t.w],['Drawn',t.d],['Lost',t.l],['Points',t.p],['Goals scored',t.gf],['Goals let in',t.ga],['Clean sheets',t.cs|0],['Home',rec(t.hw,t.hd,t.hl)],['Away',rec(t.aw,t.ad,t.al)]].map(([label,v])=>({label,value:String(v)})),
-      fixtures:results().concat(upcoming(60).map(f=>Object.assign(f,{gf:null,ga:null,result:null,rating:null})))};
+      scorers:top('goals','assists'),assists:top('assists','goals'),
+      fixtures:results().map(f=>Object.assign(f,{note:(f.home?'Home · ':'Away · ')+f.comp.replace(/^.+ · (Matchday \d+)$/,'$1')})).concat(upcoming(60).map(f=>Object.assign(f,{gf:null,ga:null,result:null,rating:null,note:f.comp}))).filter(f=>!country(f))};
   }
 
   /* ---------- league ---------- */
