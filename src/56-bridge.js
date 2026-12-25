@@ -186,20 +186,54 @@ const GAME=(()=>{
 
   /* ---------- league ---------- */
   const EUL=[[100,'ucl'],[101,'uel']];   // the two European competitions sit beside the divisions, with the ids the website uses
-  const tieOut=t=>{const h=club(t.h).name,a=club(t.a).name,d=t.w!=null,l=t.l1;return{home:h,homeId:logo(h),away:a,awayId:logo(a),hg:d?t.hg:l?l[0]:null,ag:d?t.ag:l?l[1]:null,pens:!!t.pen,winner:d?club(t.w).name:null,me:t.h===ST.me.cl||t.a===ST.me.cl}};
-  const rowOut=(c,t,i,p)=>({pos:i+1,club:c.name,clubId:logo(c.name),p,w:t.w,d:t.d,l:t.l,gd:t.gf-t.ga,pts:t.p,me:c.id===ST.me.cl});
+  // of a tie over two games: the first score, then both added up
+  const tieOut=t=>{const h=club(t.h).name,a=club(t.a).name,d=t.w!=null,l=t.l1;return{home:h,homeId:logo(h),away:a,awayId:logo(a),hg:d?t.hg:l?l[0]:null,ag:d?t.ag:l?l[1]:null,pens:!!t.pen,note:d?(t.pen?club(t.w).name+' won on penalties':l?'On aggregate':null):l?'After the first leg':null,played:d||!!l,winner:d?club(t.w).name:null,me:t.h===ST.me.cl||t.a===ST.me.cl}};
+  const rowOut=(c,t,i,p,zone)=>({pos:i+1,club:c.name,clubId:logo(c.name),p,w:t.w,d:t.d,l:t.l,gd:t.gf-t.ga,pts:t.p,me:c.id===ST.me.cl,zone:zone||null});
+  // what each place in a division leads to, by the rules of setupSeason (64 European places, shared out by position) and promoRel
+  function places(lg){
+    const l=LGN[lg],tier=t=>LGN.filter(x=>x.country===l.country&&x.tier===t).length,per=t=>tier(t)>1?2:3,N=['','one','two','three','four'];
+    const ucl=l.tier===1?Math.floor(32/NTOP):0,uel=l.tier===1?Math.floor(64/NTOP):0,up=l.tier>1?per(l.tier):0,down=tier(l.tier+1)?Math.ceil(per(l.tier+1)*tier(l.tier+1)/tier(l.tier)):0;
+    return{zone:(i,n)=>i<up?'Promotion place':i<ucl?'Champions League place':i<uel?'Europa League place':i>=n-down?'Relegation place':null,
+      note:ucl?'Lines mark the Champions League places, the Europa League places and the bottom '+N[down]+', who go down. The best clubs in '+ordE(ucl+1)+' and '+ordE(uel+1)+' can get in too.':
+        down?'Lines mark the top '+N[up]+', who go up, and the bottom '+N[down]+', who go down.':'The line marks the top '+N[up]+', who go up.'};
+  }
   // which rounds to show: the one asked for, or the next one followed by the last one
   const rounds=(want,done,n)=>want!=null?[clamp(Math.round(+want)||1,1,n)]:[done+1,done].filter(x=>x>=1&&x<=n);
   function leaders(list){
     const top=(f,min)=>list.filter(x=>x.ap>=(min||0)&&f(x)>0).sort((a,b)=>f(b)-f(a)||b.g+b.a-a.g-a.a).slice(0,10).map(x=>({name:x.n,club:club(x.cl).name,clubId:logo(club(x.cl).name),value:f(x),me:!!x.me}));
     return{goals:top(x=>x.g),assists:top(x=>x.a),rating:top(x=>avg(x.rs,x.ap)||0,Math.min(8,Math.max(1,...list.map(x=>x.ap))))};
   }
+  // the Cups tab: a few lines for each cup, about his own club where it takes part and about the country's clubs where it does not
+  const NATION={England:'English',Spain:'Spanish',Germany:'German',Italy:'Italian',France:'French'},line=(title,text,value)=>({title,text,value:String(value)});
+  const ahead=name=>upcoming(60).filter(f=>f.comp.startsWith(name+' · ')).slice(0,3).map(f=>{const r=f.comp.split(' · ').slice(1).join(', ').replace('League phase, g','G');return line(f.opp,r,r==='Final'?'Neutral ground':f.home?'Home':'Away')});
+  function cupSay(tl){
+    const cp=ST.cup[tl],r=cp.ent.findIndex((x,i)=>i>=cp.rounds.length&&x.includes(ST.me.cl));   // cupStatus calls a club that joins later "Not involved"
+    return(r>=0?'Enters in the '+cp.names[r].toLowerCase():cupStatus(tl)).replace(/the (round \d+)$/,'$1');
+  }
+  function homeCup(tl){
+    const cp=ST.cup[tl],me=ST.me,out=[line('Rounds played',null,cp.rounds.length+' of '+cp.nr)];
+    if(cp.win!=null)out.push(line('Winners',null,club(cp.win).name));
+    if(me.cl>=0&&topLg(club(me.cl).lg)===tl&&cp.win!==me.cl)out.push(line(club(me.cl).name,null,cupSay(tl)),...ahead(LGN[tl].cup));
+    return{name:LGN[tl].cup,rows:out};
+  }
+  function euCup(k,country){
+    const e=ST.eu&&ST.eu[k];if(!e)return null;
+    const me=ST.me,tab=e.lp.tab,rk=e.rank||euRank(k),done=Math.max(...e.teams.map(id=>tab[id].pl)),n=e.rounds.length,from=L=>L.filter(id=>LGN[club(id).lg].country===country).length,who=NATION[country]+' clubs ',out=[];
+    if(e.win!=null)out.push(line('Winners',null,club(e.win).name));
+    if(me.cl>=0&&e.teams.includes(me.cl)&&LGN[club(me.cl).lg].country===country){
+      const at=rk.indexOf(me.cl),was=e.rounds.map(r=>r.some(t=>t.h===me.cl||t.a===me.cl)).lastIndexOf(true),alive=euAlive(k,me.cl);
+      if(e.win!==me.cl)out.push(line(club(me.cl).name,!n?done?'League phase, '+done+' of 8 played':'League phase':was>=0?EUR[was]:at<8?'Straight to the round of 16':'League phase, '+ordE(at+1)+' of '+e.teams.length,!n?done?ordE(at+1)+' of '+e.teams.length:'Not started':alive?'Still in':'Out'),...ahead(EUN[k]));
+    }else if(n)out.push(...(e.win!=null?[]:[line('Stage',null,euStage(k).replace(' (complete)','')),line(who+'still in',null,from(e.teams.filter(id=>euAlive(k,id))))]));
+    else out.push(...(done?[line('Leaders',null,club(rk[0]).name),line(who+'in the top 8',null,from(rk.slice(0,8)))]:[line(who+'taking part',null,from(e.teams))]));
+    return out.length?{name:EUN[k],rows:out}:null;
+  }
   function domestic(lg,on,round){
-    const me=ST.me,out={};
-    if(on('table'))out.table=table(lg).map((c,i)=>rowOut(c,c.t,i,played(c.t)));
+    const me=ST.me,T=table(lg),n=Math.max(...T.map(c=>played(c.t))),md=LGN[lg].md,out={id:lg,name:LGN[lg].n,when:label(ST.season)+' · '+(n?'Matchday '+n+' of '+md:'Pre-season')};
+    if(on('table')){const z=places(lg);out.table=T.map((c,i)=>rowOut(c,c.t,i,played(c.t),z.zone(i,T.length)));out.tableNote=z.note}
     if(on('matches')){
       const fx=fixtures(lg),res=(ST.res&&ST.res[lg])||{};
-      out.matches=rounds(round,Object.keys(res).length,LGN[lg].md).flatMap(w=>(res[w]||fx[w-1]).map(([h,a,hg,ag])=>({round:w,name:'Matchday '+w,date:matchDate(w,h),home:club(h).name,homeId:logo(club(h).name),away:club(a).name,awayId:logo(club(a).name),hg:hg==null?null:hg,ag:ag==null?null:ag,pens:false,me:h===me.cl||a===me.cl})));
+      out.rounds=fx.map((_,i)=>({round:i+1,name:'Matchday '+(i+1)}));
+      out.matches=rounds(round,Object.keys(res).length,md).flatMap(w=>(res[w]||fx[w-1]).map(([h,a,hg,ag])=>({round:w,name:'Matchday '+w,date:matchDate(w,h),home:club(h).name,homeId:logo(club(h).name),away:club(a).name,awayId:logo(club(a).name),hg:hg==null?null:hg,ag:ag==null?null:ag,pens:false,note:null,played:hg!=null,me:h===me.cl||a===me.cl})));
     }
     if(on('leaders')){
       const L=me.ss&&me.ss.lg,list=ST.W.pl.filter(p=>p&&p.cl>=0&&club(p.cl).lg===lg);
@@ -207,35 +241,44 @@ const GAME=(()=>{
       out.leaders=leaders(list);
     }
     if(on('cups')&&ST.cup){
+      const eu=['ucl','uel'].map(k=>euCup(k,LGN[lg].country)),i0=ST.eu&&ST.eu.uel.teams.includes(me.cl)&&LGN[club(me.cl).lg].country===LGN[lg].country?1:0;   // his own club's European cup comes first
+      out.cups=[eu[i0],homeCup(topLg(lg)),eu[1-i0]].filter(Boolean);
       const tl=topLg(lg),cp=ST.cup[tl],n=cp.rounds.length,next=n<cp.nr?cupDraw(tl,n).ties:null,draw=next&&next.length,i=draw?n:n-1;   // the next draw, or the final once it is over
-      out.cup={name:LGN[tl].cup,status:me.cl>=0&&LGN[club(me.cl).lg].country===LGN[lg].country?cupStatus(lg):n+' of '+cp.nr+' rounds played',round:cp.names[i]||null,winner:cp.win!=null?club(cp.win).name:null,ties:(draw?next:cp.rounds[i]||[]).map(tieOut)};
+      out.cup={name:LGN[tl].cup,status:me.cl>=0&&LGN[club(me.cl).lg].country===LGN[lg].country?cupSay(tl):n+' of '+cp.nr+' rounds played',round:cp.names[i]||null,winner:cp.win!=null?club(cp.win).name:null,ties:(draw?next:cp.rounds[i]||[]).map(tieOut)};
     }
     return out;
   }
   function europe(k,on,round){
-    const me=ST.me,e=ST.eu&&ST.eu[k],out={};if(!e)return out;
+    const me=ST.me,e=ST.eu&&ST.eu[k],out={id:EUL.find(x=>x[1]===k)[0],name:EUN[k],when:label(ST.season)+' · Not started'};if(!e)return out;
     const tab=e.lp.tab,done=Math.max(...e.teams.map(id=>tab[id].pl));
-    if(on('table'))out.table=(e.rank||euRank(k)).map((id,i)=>rowOut(club(id),tab[id],i,tab[id].pl));
+    if(done)out.when=label(ST.season)+' · '+(e.rounds.length?euStage(k).replace(' (complete)',''):'League phase, game '+done+' of 8');
+    if(on('table')){
+      out.table=(e.rank||euRank(k)).map((id,i)=>rowOut(club(id),tab[id],i,tab[id].pl,i<8?'Round of 16 place':i<24?'Play-off place':null));
+      out.tableNote='Lines mark the top eight, who go straight to the round of 16, and the next sixteen, who play off to join them.';
+    }
+    if(on('matches')){out.rounds=EULPW.map((_,i)=>({round:i+1,name:'League phase, game '+(i+1)})).concat(e.rounds.map((_,i)=>({round:i+9,name:EUR[i]})));if(done)out.matchNote="Scores in the league phase are only kept for your own club's games."}
     // rounds 1-8 are the league phase, 9-13 the knockouts. The engine only keeps league-phase tables, not scores, so only my own games have one
     if(on('matches'))out.matches=rounds(round,e.rounds.length?7+e.rounds.length:done,13).flatMap(w=>{
       const wk=w<=8?EULPW[w-1]:EUKOW[w-9][0],base=(h,o)=>Object.assign({round:w,name:w<=8?'League phase, game '+w:EUR[w-9],date:matchDate(wk,h)},o);
       if(w>8)return(e.rounds[w-9]||[]).map(t=>{const o=tieOut(t);delete o.winner;return base(t.h,o)});
       const l=(ST.mineLog||[]).find(x=>x.c===euLabel(k,{p:'lp',m:w}));
-      return e.lp.fx[w-1].map(([h,a])=>{const me_=h===me.cl||a===me.cl,s=me_&&l?(h===me.cl?[l.gf,l.ga]:[l.ga,l.gf]):[null,null];return base(h,{home:club(h).name,homeId:logo(club(h).name),away:club(a).name,awayId:logo(club(a).name),hg:s[0],ag:s[1],pens:false,me:me_})});
+      return e.lp.fx[w-1].map(([h,a])=>{const me_=h===me.cl||a===me.cl,s=me_&&l?(h===me.cl?[l.gf,l.ga]:[l.ga,l.gf]):[null,null];return base(h,{home:club(h).name,homeId:logo(club(h).name),away:club(a).name,awayId:logo(club(a).name),hg:s[0],ag:s[1],pens:false,note:null,played:w<=done,me:me_})});
     });
     if(on('leaders')){   // European goals are all the engine counts per player
       const list=ST.W.pl.filter(p=>p&&p.eg>0&&p.cl>=0&&e.teams.includes(p.cl)).map(p=>({n:p.n,cl:p.cl,g:p.eg,a:0,ap:0,rs:0}));
       if(e.teams.includes(me.cl)&&me.ss&&me.ss.eu.g)list.push({n:me.name,cl:me.cl,g:me.ss.eu.g,a:0,ap:0,rs:0,me:1});
       out.leaders=Object.assign(leaders(list),{assists:[],rating:[]});
     }
-    if(on('cups')){const n=e.rounds.length;out.cup={name:EUN[k],status:euStage(k),round:n?EUR[n-1]:null,winner:e.win!=null?club(e.win).name:null,ties:n?e.rounds[n-1].map(tieOut):[]}}
+    if(on('cups')){const n=e.rounds.length;out.cup={name:EUN[k],status:euStage(k),round:n?EUR[n-1]:null,winner:e.win!=null?club(e.win).name:null,ties:n?e.rounds[n-1].map(tieOut):[]};out.cups=[euCup(k,me.cl>=0?LGN[club(me.cl).lg].country:CO[0])].filter(Boolean)}
     return out;
   }
   // tab (table, matches, leaders, cups) fills only that part, which is quicker; without it everything is filled
   function league(o){
     const c=mine(),want=o.lg!=null?+o.lg:c?c.lg:0,eu=EUL.find(x=>x[0]===want),lg=LGN[want]?want:0,tabs=['table','matches','leaders','cups'],on=t=>!tabs.includes(o.tab)||o.tab===t;
-    const out={leagues:LGN.map((l,id)=>({id,name:l.n,country:l.country,tier:l.tier})).concat(EUL.map(([id,k])=>({id,name:EUN[k],country:'Europe',tier:1}))),table:[],matches:[],leaders:{goals:[],assists:[],rating:[]},cup:null,race:[]};
-    if(on('leaders')&&ST.me.ss){const rows=race().slice(0,10),od=bdoOdds(rows,10);out.race=rows.map((r,i)=>({name:r.n,club:club(r.c).name,pct:Math.round(od[i]*100)}))}
+    const home=c?LGN[c.lg].country:CO[0],near=l=>l.country===home?-1:CO.indexOf(l.country);   // his own country first
+    const out={leagues:LGN.map((l,id)=>({id,name:l.n,country:l.country,tier:l.tier})).sort((a,b)=>near(a)-near(b)||a.tier-b.tier).concat(EUL.map(([id,k])=>({id,name:EUN[k],country:'Europe',tier:1}))),
+      table:[],tableNote:null,rounds:[],matches:[],matchNote:null,leaders:{goals:[],assists:[],rating:[]},cup:null,cups:[],race:[]};
+    if(on('leaders')&&ST.me.ss){const rows=race().slice(0,10),od=bdoOdds(rows,10);out.race=rows.map((r,i)=>({name:r.n,club:club(r.c).name,clubId:logo(club(r.c).name),pct:Math.round(od[i]*100),me:!!r.me}))}
     return Object.assign(out,eu?europe(eu[1],on,o.round):domestic(lg,on,o.round));
   }
 
