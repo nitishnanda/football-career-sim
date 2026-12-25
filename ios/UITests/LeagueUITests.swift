@@ -1,0 +1,154 @@
+import XCTest
+
+/// The League tab. With SHOTS set to a folder, it also leaves pictures of every part there, what VoiceOver reads, and what Apple's accessibility check says.
+final class LeagueUITests: XCTestCase {
+    @MainActor func testTheLeagueScreen() throws { try leagueScreen("league", size: "UICTContentSizeCategoryL") }
+    @MainActor func testTheLeagueScreenAtTheLargestTextSize() throws { try leagueScreen("league-largest", size: "UICTContentSizeCategoryAccessibilityXXXL") }
+
+    @MainActor private func launch(size: String) -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo", "-tab", "league", "-UIPreferredContentSizeCategoryName", size]
+        app.launch()
+        let next = app.buttons["next"].firstMatch, end = Date.now.addingTimeInterval(180)
+        while !(next.exists && next.isEnabled && any(app, "competition").exists) {
+            guard Date.now < end else { XCTFail("the League screen of the demo career never came up"); break }
+            RunLoop.current.run(until: .now + 0.2)
+        }
+        return app
+    }
+
+    @MainActor private func any(_ app: XCUIApplication, _ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+    @MainActor private func labels(_ app: XCUIApplication, _ id: String) -> [String] { app.descendants(matching: .any).matching(identifier: id).allElementsBoundByIndex.map(\.label) }
+
+    @MainActor private func leagueScreen(_ name: String, size: String) throws {
+        let app = launch(size: size)
+        func check(_ id: String, _ count: ClosedRange<Int>, _ pattern: String) {
+            let found = labels(app, id)
+            XCTAssertTrue(count.contains(found.count), "\(found.count) of \(id)")
+            for label in found { XCTAssertNotNil(label.range(of: pattern, options: .regularExpression), label) }
+        }
+        func show(_ part: String) { toTop(app); app.buttons[part].firstMatch.tap() }
+
+        XCTAssertEqual(any(app, "competition").value as? String, "Premier League")
+        check("league-row", 20...20, "^Number \\d+, .+, \\d+ points?, won \\d+, drawn \\d+, lost \\d+, goal difference [+-]?\\d+(\\. (Champions League|Europa League|Relegation) place)?(\\. Your club)?$")
+        XCTAssertEqual(labels(app, "league-row").filter { $0.hasSuffix("Your club") }.count, 1)
+        try shoot(app, name + "-table")
+
+        show("Matches")
+        let round = any(app, "round"), match = "^(.+ \\d+, .+ \\d+|.+ against .+, not played yet)$"
+        XCTAssertTrue(round.waitForExistence(timeout: 5))
+        XCTAssertEqual(round.value as? String, "Matchday 9")
+        check("match-row", 20...20, match)   // the next round and the last one
+        XCTAssertTrue(app.staticTexts["Matchday 8"].exists)
+        try shoot(app, name + "-matches")
+        toTop(app)
+        app.buttons["Previous round"].firstMatch.tap()
+        expect(round, "Matchday 8")
+        check("match-row", 10...10, "^.+ \\d+, .+ \\d+$")
+        app.buttons["Previous round"].firstMatch.tap()
+        expect(round, "Matchday 7")
+
+        show("Leaders")
+        XCTAssertTrue(app.staticTexts["Ballon d'Or race"].waitForExistence(timeout: 5))
+        check("leader-row", 18...18, "^Number \\d, .+, .+, (\\d+|\\d\\.\\d\\d|\\d+%)(\\. You)?$")
+        try shoot(app, name + "-leaders")
+
+        show("Cups")
+        XCTAssertTrue(app.staticTexts["FA Cup"].waitForExistence(timeout: 5))
+        check("cup-row", 5...12, "^.+, .+$")
+        try shoot(app, name + "-cups")
+        let draw = any(app, "draw"), ties = labels(app, "match-row").count
+        XCTAssertEqual(ties, 0)
+        reach(app, draw)
+        draw.tap()
+        XCTAssertTrue(any(app, "match-row").waitForExistence(timeout: 5))
+
+        try pick(app, ["Championship"], name)
+        show("Table")
+        check("league-row", 24...24, "goal difference [+-]?\\d+(\\. (Promotion|Relegation) place)?$")
+        XCTAssertEqual(labels(app, "league-row").filter { $0.hasSuffix("Promotion place") }.count, 3)
+        try pick(app, ["Champions League"], name)
+        check("league-row", 32...32, "goal difference [+-]?\\d+(\\. (Round of 16|Play-off) place)?(\\. Your club)?$")
+        try shoot(app, name + "-europe")
+        show("Matches")
+        expect(round, "League phase, game 2")
+        check("match-row", 32...32, "^(.+ \\d+, .+ \\d+|.+ against .+, (played|not played yet))$")
+        try shoot(app, name + "-europe-matches")
+        try pick(app, ["Spain", "Primera Federación G1"], name)   // the longest name there is
+        expect(round, "Matchday 9")   // the round chosen before does not carry over
+    }
+
+    @MainActor private func expect(_ element: XCUIElement, _ value: String) {
+        wait(for: [expectation(for: NSPredicate(format: "value == %@", value), evaluatedWith: element)], timeout: 10)
+    }
+
+    /// Chooses a competition from the title, behind the name of its country where it has one.
+    @MainActor private func pick(_ app: XCUIApplication, _ path: [String], _ name: String) throws {
+        toTop(app)
+        let title = any(app, "competition")
+        title.tap()
+        for (step, item) in path.enumerated() {
+            let button = app.buttons[item].firstMatch
+            RunLoop.current.run(until: .now + 1)
+            try picture(name + "-menu-\(path.last!)-\(step)".replacing(" ", with: "-"))
+            for _ in 0..<20 where !(button.exists && button.isHittable) {   // a long menu scrolls, and only lists what is near
+                let from = app.coordinate(withNormalizedOffset: .init(dx: 0.4, dy: 0.6))
+                from.press(forDuration: 0.02, thenDragTo: from.withOffset(.init(dx: 0, dy: -260)), withVelocity: 900, thenHoldForDuration: 0.1)
+            }
+            XCTAssertTrue(button.exists, "the menu has no \(item)")
+            button.tap()
+        }
+        expect(title, path.last!)
+        if !name.hasSuffix("largest") {   // there the title is in the page, which scrolls behind the button
+            XCTAssertFalse(title.frame.intersects(app.buttons["Your player and settings"].firstMatch.frame), "\(path.last!) runs into the player's button")
+        }
+        RunLoop.current.run(until: .now + 1)
+        try picture(name + "-title-\(path.last!)".replacing(" ", with: "-"))
+    }
+
+    @MainActor private func drag(_ app: XCUIApplication, _ points: CGFloat) {
+        let from = app.coordinate(withNormalizedOffset: .init(dx: 0.02, dy: points > 0 ? 0.75 : 0.3))
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(.init(dx: 0, dy: -points)), withVelocity: 900, thenHoldForDuration: 0.2)
+    }
+
+    @MainActor private func toTop(_ app: XCUIApplication) {
+        let parts = app.segmentedControls.firstMatch
+        for _ in 0..<60 where parts.frame.minY < 120 { drag(app, -480) }
+    }
+
+    /// Scrolls until the element is between the bars and can be pressed.
+    @MainActor private func reach(_ app: XCUIApplication, _ element: XCUIElement) {
+        for _ in 0..<60 {
+            let middle = element.frame.midY
+            if (130...app.frame.maxY - 160).contains(middle) { return }
+            drag(app, middle < app.frame.midY ? -200 : 200)
+        }
+        XCTFail("cannot reach \(element)")
+    }
+
+    private var folder: URL? { ProcessInfo.processInfo.environment["SHOTS"].flatMap { $0.isEmpty ? nil : URL(filePath: $0) } }
+
+    @MainActor private func picture(_ name: String) throws {
+        if let folder { try XCUIScreen.main.screenshot().pngRepresentation.write(to: folder.appending(path: name + ".png")) }
+    }
+
+    /// The whole part, a screen at a time.
+    @MainActor private func shoot(_ app: XCUIApplication, _ name: String) throws {
+        guard let folder else { return }
+        try app.scrollViews.firstMatch.debugDescription.write(to: folder.appending(path: name + ".txt"), atomically: true, encoding: .utf8)
+        RunLoop.current.run(until: .now + 3)   // the club logos arrive
+        let parts = app.segmentedControls.firstMatch
+        do {
+            try app.performAccessibilityAudit { issue in print("AUDIT \(name): \(issue.compactDescription) | \(issue.element?.label ?? "-")"); return true }
+        } catch { print("AUDIT \(name): did not finish, \(error.localizedDescription)") }
+        for page in 1...40 {
+            if page < 5 { try picture(name + String(format: "-%02d", page)) }   // a long table goes on in the same way
+            let before = parts.frame.minY
+            drag(app, 480)
+            RunLoop.current.run(until: .now + (page < 5 ? 1 : 0.3))
+            if abs(parts.frame.minY - before) < 2 { break }
+        }
+        try picture(name + "-end")
+    }
+}

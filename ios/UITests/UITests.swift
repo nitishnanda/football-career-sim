@@ -96,7 +96,7 @@ final class UITests: XCTestCase {
         let app = demo()
         for (tab, text) in [("Team", "Likely line-up"), ("League", "Table"), ("Career", "When you peak"), ("Season", "Recent matches")] {
             app.tabBars.buttons[tab].firstMatch.tap()
-            XCTAssertTrue(app.staticTexts[text].firstMatch.waitForExistence(timeout: 30), tab + " is empty")
+            XCTAssertTrue(any(app, text).waitForExistence(timeout: 30), tab + " is empty")
         }
         app.tabBars.buttons["Search"].firstMatch.tap()
         let field = app.searchFields.firstMatch
