@@ -6,11 +6,13 @@ struct SeasonData: Decodable, Sendable {
     struct Last: Decodable, Sendable {
         var home: String; var homeId: Int?; var away: String; var awayId: Int?; var hg: Int; var ag: Int; var rating: Double?
         var title: String; var status: String; var scorers: [Scorer]; var you: String
+        /// What opens its report.
+        var report: String
     }
     struct Stats: Decodable, Sendable { var apps: Int; var goals: Int; var assists: Int; var avg: Double? }
     struct Focus: Decodable, Sendable { var key: String; var label: String }
     struct FocusGroup: Decodable, Sendable { var name: String?; var options: [Focus] }
-    struct Match: Decodable, Sendable { var opp: String; var gf: Int; var ga: Int; var result: String; var rating: Double?; var note: String }
+    struct Match: Decodable, Sendable { var opp: String; var gf: Int; var ga: Int; var result: String; var rating: Double?; var note: String; var report: String? }
     struct Place: Decodable, Sendable { var pos: Int; var club: String; var gd: Int; var pts: Int; var me: Bool }
 
     var phase: String

@@ -11,9 +11,9 @@ struct SeasonView: View {
                 if engine.sheet == nil { NoteCard() }
                 if season.pending != nil { WaitingCard() }
                 if season.phase != "play" { Outside(season: season) }
-                if let last = season.last { LastMatch(last: last) }
+                if let last = season.last { ScoreCard(match: last, isLast: true) }
                 if season.phase == "play" { YourSeason(season: season) }
-                if !season.recent.isEmpty { RecentMatches(matches: Array(season.recent.prefix(4))) }
+                if !season.recent.isEmpty { RecentMatches(matches: season.recent) }
                 if let league = season.league, !season.table.isEmpty { LeagueTable(name: league, places: season.nearMe) }
             }
         }
@@ -35,25 +35,28 @@ private struct Outside: View {
     }
 }
 
-private struct LastMatch: View {
+/// The score of a match and what I did in it: the last one on the Season tab, which leads to its report, and at the top of every report.
+struct ScoreCard: View {
     @Environment(\.dynamicTypeSize) private var textSize
     @ScaledMetric(relativeTo: .largeTitle) private var digits = 52.0
-    let last: SeasonData.Last
+    let match: SeasonData.Last
+    var isLast = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Group { if textSize.isAccessibilitySize { tall } else { wide } }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(spoken)
-                .accessibilityIdentifier("last-match")
+                .accessibilityIdentifier(isLast ? "last-match" : "score")
             Line()
             Pair {
-                Text(last.you).font(.subheadline)
+                Text(match.you).font(.subheadline)
             } trailing: {
-                if let rating = last.rating { RatingPill(rating: rating) }
+                if let rating = match.rating { RatingPill(rating: rating) }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(last.you + (last.rating.map { ". Your rating \($0.rating)" } ?? ""))
+            .accessibilityLabel(match.you + (match.rating.map { ". Your rating \($0.rating)" } ?? ""))
+            if isLast { LinkRow(page: .match(key: match.report), title: "Match report", first: false, identifier: "match-report") }
         }
         .padding(EdgeInsets(top: 16, leading: 18, bottom: 6, trailing: 18))
         .card()
@@ -62,25 +65,25 @@ private struct LastMatch: View {
     private var wide: some View {
         VStack(spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
-                Text(last.title).frame(maxWidth: .infinity, alignment: .leading)
-                Text(last.status)
+                Text(match.title).frame(maxWidth: .infinity, alignment: .leading)
+                Text(match.status)
             }
             .font(.footnote.weight(.semibold)).foregroundStyle(Theme.secondary)
             HStack(alignment: .top, spacing: 8) {
-                side(last.home, last.homeId)
+                side(match.home, match.homeId)
                 HStack(spacing: 8) {
-                    Text("\(last.hg)")
+                    Text("\(match.hg)")
                     Text("–").fontWeight(.regular).foregroundStyle(Theme.dash)
-                    Text("\(last.ag)")
+                    Text("\(match.ag)")
                 }
                 .font(.system(size: digits, weight: .bold)).monospacedDigit().tracking(-1)
                 .lineLimit(1).fixedSize()
                 .frame(minHeight: 80)   // as tall as a badge and a name, so the score sits in the middle of them
-                side(last.away, last.awayId)
+                side(match.away, match.awayId)
             }
             .padding(.top, 14)
             .padding(.bottom, 12)
-            if !last.scorers.isEmpty {
+            if !match.scorers.isEmpty {
                 HStack(alignment: .top, spacing: 12) {
                     goals(home: true).frame(maxWidth: .infinity, alignment: .leading)
                     goals(home: false, alignment: .trailing).multilineTextAlignment(.trailing)
@@ -92,10 +95,10 @@ private struct LastMatch: View {
 
     private var tall: some View {
         VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 0) { Text(last.title); Text(last.status) }
+            VStack(alignment: .leading, spacing: 0) { Text(match.title); Text(match.status) }
                 .font(.footnote.weight(.semibold)).foregroundStyle(Theme.secondary)
-            tallSide(last.home, last.homeId, last.hg, home: true)
-            tallSide(last.away, last.awayId, last.ag, home: false)
+            tallSide(match.home, match.homeId, match.hg, home: true)
+            tallSide(match.away, match.awayId, match.ag, home: false)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.bottom, 12)
@@ -123,17 +126,17 @@ private struct LastMatch: View {
 
     private func goals(home: Bool, alignment: HorizontalAlignment = .leading) -> some View {
         VStack(alignment: alignment, spacing: 0) {
-            ForEach(Array(last.scorers.filter { $0.home == home }.enumerated()), id: \.offset) { Text($1.text) }
+            ForEach(Array(match.scorers.filter { $0.home == home }.enumerated()), id: \.offset) { Text($1.text) }
         }
         .font(.footnote).foregroundStyle(Theme.secondary)
     }
 
     private var spoken: String {
         func scored(_ home: Bool, _ club: String) -> String {
-            let names = last.scorers.filter { $0.home == home }.map { $0.text.replacing("'", with: "") }
+            let names = match.scorers.filter { $0.home == home }.map { $0.text.replacing("'", with: "") }
             return names.isEmpty ? "" : ". \(club) goals: " + names.joined(separator: ", ")
         }
-        return "Last match, \(last.title), \(last.status). \(last.home) \(last.hg), \(last.away) \(last.ag)" + scored(true, last.home) + scored(false, last.away)
+        return (isLast ? "Last match, " : "") + "\(match.title.replacing(" · ", with: ", ")), \(match.status). \(match.home) \(match.hg), \(match.away) \(match.ag)" + scored(true, match.home) + scored(false, match.away)
     }
 }
 
@@ -204,11 +207,9 @@ private struct RecentMatches: View {
     let matches: [SeasonData.Match]
 
     var body: some View {
-        Card(title: "Recent matches", inset: .rows) {
-            ForEach(Array(matches.enumerated()), id: \.offset) { index, match in
-                if index > 0 { Line() }
-                RecentMatch(match: match)
-            }
+        ShortList(title: "Recent matches", items: matches, limit: 4, all: "Show the last \(matches.count)") { match, first in
+            if !first { Line() }
+            RecentMatch(match: match)
         }
     }
 }
@@ -219,21 +220,20 @@ private struct RecentMatch: View {
     let match: SeasonData.Match
 
     var body: some View {
-        Group {
+        PageLink(page: match.report.map { .match(key: $0) }, spoken: spoken, identifier: "recent-match") {
             if textSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 12) { result; score; Spacer(minLength: 0); rating }
+                    HStack(spacing: 12) { result; score; Spacer(minLength: 0); rating; arrow }
                     opponent
                 }
                 .padding(.vertical, 14)
             } else {
-                HStack(spacing: 12) { result; opponent.frame(maxWidth: .infinity, alignment: .leading); score; rating }.frame(minHeight: 62)
+                HStack(spacing: 12) { result; opponent.frame(maxWidth: .infinity, alignment: .leading); score; rating; arrow }.frame(minHeight: 62)
             }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(spoken)
-        .accessibilityIdentifier("recent-match")
     }
+
+    @ViewBuilder private var arrow: some View { if match.report != nil { Arrow() } }
 
     private var won: Bool { match.result == "W" }
 

@@ -1,0 +1,31 @@
+import Foundation
+
+struct MatchData: Decodable, Sendable {
+    /// Where something is along the match: 0 at kick-off, 1 at the end, stoppage time included.
+    struct Tick: Decodable, Sendable { var at: Double; var label: String }
+    struct Span: Decodable, Sendable { var from: Double; var to: Double }
+    /// A goal, or the player coming on or going off, which has no side and no score.
+    struct Event: Decodable, Sendable { var at: Double; var minute: String; var kind: String; var home: Bool?; var title: String; var text: String?; var score: String?; var me: Bool }
+    struct Best: Decodable, Sendable { var name: String; var rating: Double; var me: Bool }
+    struct Verdict: Decodable, Sendable { var name: String; var text: String }
+    /// One side of his game: a score from -1 to 1, how it is worked out, and what it adds to the rating.
+    struct Side: Decodable, Sendable { var label: String; var score: Double; var shown: String; var sum: String; var points: String }
+    struct Breakdown: Decodable, Sendable { var rows: [Side]; var extra: String?; var kept: Bool; var rating: Double }
+    /// Without an id he has no page, or he is the player himself.
+    struct Man: Decodable, Sendable { var id: Int?; var name: String; var pos: String; var job: String; var sub: Bool; var rating: Double; var text: String; var me: Bool }
+    struct Team: Decodable, Sendable { var name: String; var clubNo: Int?; var clubId: Int?; var home: Bool; var men: [Man] }
+    /// share is the home side's part of the two together, in per cent.
+    struct Stat: Decodable, Sendable { var label: String; var home: String; var away: String; var share: Double }
+
+    var score: SeasonData.Last
+    var ticks: [Tick]
+    /// His time on the pitch, or nil when he did not play.
+    var on: Span?
+    var events: [Event]
+    var best: Best?
+    var verdict: Verdict?
+    var warnings: [String]
+    var breakdown: Breakdown?
+    var teams: [Team]
+    var stats: [Stat]
+}
