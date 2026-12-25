@@ -333,3 +333,23 @@ extension XCUIApplication {
         }
     }
 }
+
+extension XCUIApplication {
+    /// Scrolls to a name, taps it, comes back, and returns the title of the page that opened. at is where on the element to tap.
+    @MainActor func page(behind element: XCUIElement, at: CGVector = .init(dx: 0.5, dy: 0.5)) -> String {
+        let title = descendants(matching: .any)["page-title"].firstMatch
+        for _ in 0..<60 {
+            let y = element.frame.minY + element.frame.height * at.dy
+            if (130...frame.maxY - 160).contains(y) { break }
+            let from = coordinate(withNormalizedOffset: .init(dx: 0.9, dy: 0.5))   // away from the edges, which go back a page or grab the scroll bar
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(.init(dx: 0, dy: y < 130 ? 250 : -250)), withVelocity: 900, thenHoldForDuration: 0.2)
+        }
+        let label = element.label
+        element.coordinate(withNormalizedOffset: at).tap()
+        guard title.waitForExistence(timeout: 20) else { XCTFail("no page behind \(label)"); return "" }
+        let name = title.label
+        navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(title.waitForNonExistence(timeout: 10), "\(name) did not close")
+        return name
+    }
+}

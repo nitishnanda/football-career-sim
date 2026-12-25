@@ -37,6 +37,7 @@ struct Screen<Content: View>: View {
             .navigationTitle(title)
             .toolbarTitleDisplayMode(titleMode)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { CareerMenu() } }
+            .navigationDestination(for: Page.self) { PageView(page: $0) }
         }
     }
 }
@@ -46,6 +47,8 @@ struct Loaded<Value: Decodable & Sendable, Content: View>: View {
     @Environment(Engine.self) private var engine
     let name: String
     var params: [String: String] = [:]
+    /// What to say when the game has nothing to show, such as the page of a player who has stopped.
+    var missing: String?
     @ViewBuilder let content: (Value) -> Content
     @State private var value: Value?
     @State private var problem: String?
@@ -57,7 +60,7 @@ struct Loaded<Value: Decodable & Sendable, Content: View>: View {
             if let value { content(value) } else if let problem { Text(problem).foregroundStyle(Theme.secondary) }
         }
         .task(id: Key(revision: engine.revision, params: params)) {
-            do { value = try await engine.view(name, params); problem = nil } catch { value = nil; problem = "\(error)" }
+            do { value = try await engine.view(name, params); problem = value == nil ? missing : nil } catch { value = nil; problem = "\(error)" }
         }
     }
 }

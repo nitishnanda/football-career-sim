@@ -36,7 +36,7 @@ import UIKit
         let read = try await reading(TeamView().environment(engine), largestText: largestText, until: "Show all")
         for item in read { print("VOICEOVER team \(largestText ? "largest" : "usual"): \(item)") }
         func escaped(_ text: String) -> String { NSRegularExpression.escapedPattern(for: text) }
-        let expected = [escaped(team.summary ?? "?"), "Squad", "Stats", "Fixtures", "Your spot", escaped("\(spot.men[0].name) \(spot.verb) \(spot.men[1].me ? "you" : spot.men[1].name)"),
+        let expected = [escaped(team.summary ?? "?"), "Squad", "Stats", "Fixtures", "Your spot", escaped("\(spot.men[0].name) \(spot.verb) \(spot.men[1].me ? "you" : spot.men[1].name) [\(spot.men[0].name), \(spot.men[1].name)]"),
                         "Overall: .+", "Average rating: .+", "Goals: .+", "Starts: .+", "Likely line-up", "Formation 4-2-3-1"]
             + team.xi.map { escaped("\($0.job), \($0.name)") + ".*, overall \($0.ovr)" } + ["Squad"]
             + team.squad.prefix(7).map { escaped($0.name) + "( \\(you\\))?, \(escaped($0.job)), age \($0.age), overall \($0.ovr)" } + ["Show all \(team.squad.count) players"]
@@ -51,7 +51,10 @@ import UIKit
     // The next three are the ones in Tests.swift, which are private there.
 
     private func items(_ object: NSObject) -> [String] {
-        if object.isAccessibilityElement { return [object.accessibilityLabel ?? ""] }
+        if object.isAccessibilityElement {
+            let actions = (object.accessibilityCustomActions ?? []).map(\.name)
+            return [(object.accessibilityLabel ?? "") + (actions.isEmpty ? "" : " [\(actions.joined(separator: ", "))]")]   // what a swipe up or down offers
+        }
         if object.accessibilityElementsHidden || (object as? UIView)?.isHidden == true { return [] }
         if let inside = object.accessibilityElements { return inside.compactMap { $0 as? NSObject }.flatMap(items) }
         let count = object.accessibilityElementCount()

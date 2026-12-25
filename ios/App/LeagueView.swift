@@ -140,32 +140,32 @@ private struct TablePart: View {
 
     private func row(_ place: LeagueData.Place, next: LeagueData.Place?) -> some View {
         let difference = place.gd.formatted(.number.sign(strategy: .always(includingZero: false)))
-        return VStack(spacing: 0) {
-            if textSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("\(place.pos)  \(place.club)")
-                    Text("\(place.pts)\u{a0}\(place.pts == 1 ? "pt" : "pts"), GD\u{a0}\(difference), \(place.w)W\u{a0}\(place.d)D\u{a0}\(place.l)L").foregroundStyle(place.me ? .white : Theme.secondary)
+        let spoken = "Number \(place.pos), \(place.club), \(place.pts) point\(place.pts == 1 ? "" : "s"), won \(place.w), drawn \(place.d), lost \(place.l), goal difference \(difference)"
+            + (place.zone.map { ". \($0)" } ?? "") + (place.me ? ". Your club" : "")
+        return PageLink(page: .club(id: place.clubNo, name: place.club), spoken: spoken, identifier: "league-row") {
+            VStack(spacing: 0) {
+                if textSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("\(place.pos)  \(place.club)")
+                        Text("\(place.pts)\u{a0}\(place.pts == 1 ? "pt" : "pts"), GD\u{a0}\(difference), \(place.w)W\u{a0}\(place.d)D\u{a0}\(place.l)L").foregroundStyle(place.me ? .white : Theme.secondary)
+                    }
+                    .monospacedDigit()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, Theme.padding).padding(.vertical, 12)
+                } else {
+                    let name = HStack(spacing: 8) { ClubLogo(clubId: place.clubId); Text(place.club) }
+                    columns(Text("\(place.pos)"), name, [place.w, place.d, place.l].map(String.init), difference, "\(place.pts)",
+                            quiet: place.me ? .white : Theme.secondary, strong: place.me ? .bold : .semibold)
+                        .padding(.vertical, 11).frame(minHeight: Theme.tap)
                 }
-                .monospacedDigit()
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, Theme.padding).padding(.vertical, 12)
-            } else {
-                let name = HStack(spacing: 8) { ClubLogo(clubId: place.clubId); Text(place.club) }
-                columns(Text("\(place.pos)"), name, [place.w, place.d, place.l].map(String.init), difference, "\(place.pts)",
-                        quiet: place.me ? .white : Theme.secondary, strong: place.me ? .bold : .semibold)
-                    .padding(.vertical, 11)
+                if let next {
+                    if next.zone == place.zone { Line() } else { Rectangle().fill(Theme.dash).frame(height: 1.5) }
+                }
             }
-            if let next {
-                if next.zone == place.zone { Line() } else { Rectangle().fill(Theme.dash).frame(height: 1.5) }
-            }
+            .font(.subheadline)
+            .fontWeight(place.me ? .bold : .regular)
+            .background(place.me ? Theme.fill : .clear, in: Rectangle())   // without a shape iOS rounds it like the card
         }
-        .font(.subheadline)
-        .fontWeight(place.me ? .bold : .regular)
-        .background(place.me ? Theme.fill : .clear, in: Rectangle())   // without a shape iOS rounds it like the card
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Number \(place.pos), \(place.club), \(place.pts) point\(place.pts == 1 ? "" : "s"), won \(place.w), drawn \(place.d), lost \(place.l), goal difference \(difference)"
-                            + (place.zone.map { ". \($0)" } ?? "") + (place.me ? ". Your club" : ""))
-        .accessibilityIdentifier("league-row")
     }
 }
 
@@ -260,24 +260,24 @@ private struct MatchRow: View {
         VStack(spacing: 2) {
             if textSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 4) {
-                    tall(match.home, match.hg)
-                    tall(match.away, match.ag)
+                    club(match.home, match.homeNo) { tall(match.home, match.hg) }
+                    club(match.away, match.awayNo) { tall(match.away, match.ag) }
                     if match.hg == nil { Text(match.played ? "Played" : "Not played yet").foregroundStyle(Theme.secondary) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 HStack(spacing: 0) {
-                    HStack(spacing: 6) { Text(match.home).frame(maxWidth: .infinity, alignment: .trailing); ClubLogo(clubId: match.homeId) }.multilineTextAlignment(.trailing)
+                    club(match.home, match.homeNo) { Text(match.home).frame(maxWidth: .infinity, alignment: .trailing); ClubLogo(clubId: match.homeId) }.multilineTextAlignment(.trailing)
                     score.frame(width: middle)
-                    HStack(spacing: 6) { ClubLogo(clubId: match.awayId); Text(match.away).frame(maxWidth: .infinity, alignment: .leading) }
+                    club(match.away, match.awayNo) { ClubLogo(clubId: match.awayId); Text(match.away).frame(maxWidth: .infinity, alignment: .leading) }.multilineTextAlignment(.leading)
                 }
             }
             if let note = match.note { Text(note).font(.footnote).foregroundStyle(Theme.secondary).frame(maxWidth: .infinity, alignment: textSize.isAccessibilitySize ? .leading : .center) }
         }
         .fontWeight(match.me ? .bold : .regular)
-        .padding(.vertical, textSize.isAccessibilitySize ? 14 : 6)
-        .frame(minHeight: 48)
-        .accessibilityElement(children: .ignore)
+        .padding(.bottom, match.note == nil ? 0 : 6)
+        .padding(.vertical, textSize.isAccessibilitySize ? 14 : 0)
+        .accessibilityElement(children: .combine)   // VoiceOver offers the two pages as actions
         .accessibilityLabel(spoken)
         .accessibilityIdentifier("match-row")
     }
@@ -285,6 +285,13 @@ private struct MatchRow: View {
     @ViewBuilder private var score: some View {
         if let hg = match.hg, let ag = match.ag { Text("\(hg)–\(ag)").fontWeight(.semibold).monospacedDigit() }
         else { Text(match.played ? "played" : "v").font(match.played ? .footnote : .body).fontWeight(match.played ? .regular : .semibold).foregroundStyle(Theme.secondary) }
+    }
+
+    /// One of the two clubs, with everything on its side of the score to tap.
+    private func club(_ name: String, _ number: Int, @ViewBuilder _ label: () -> some View) -> some View {
+        NavigationLink(value: Page.club(id: number, name: name)) { HStack(spacing: 6, content: label).padding(.vertical, 6).frame(minHeight: 48).contentShape(.rect) }
+            .buttonStyle(.plain)
+            .accessibilityLabel(name)
     }
 
     private func tall(_ club: String, _ goals: Int?) -> some View {
@@ -313,7 +320,7 @@ private struct LeadersPart: View {
         if !league.race.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 Card(title: "Ballon d'Or race", inset: .rows) {
-                    ForEach(Array(league.race.prefix(5).enumerated()), id: \.offset) { LeaderRow(rank: $0 + 1, name: $1.name, club: $1.club, clubId: $1.clubId, value: "\($1.pct)%", me: $1.me) }
+                    ForEach(Array(league.race.prefix(5).enumerated()), id: \.offset) { LeaderRow(rank: $0 + 1, id: $1.id, name: $1.name, club: $1.club, clubId: $1.clubId, value: "\($1.pct)%", me: $1.me) }
                 }
                 Note("The chance of winning it as things stand, for players in the top divisions.")
             }
@@ -323,7 +330,7 @@ private struct LeadersPart: View {
     private func list(_ title: String, _ men: ArraySlice<LeagueData.Leader>, value: @escaping (Double) -> String) -> some View {
         Card(title: title, inset: .rows) {
             if men.isEmpty { Text("Nothing yet").foregroundStyle(Theme.secondary).padding(.vertical, 12).frame(minHeight: 48) }
-            ForEach(Array(men.enumerated()), id: \.offset) { LeaderRow(rank: $0 + 1, name: $1.name, club: $1.club, clubId: $1.clubId, value: value($1.value), me: $1.me) }
+            ForEach(Array(men.enumerated()), id: \.offset) { LeaderRow(rank: $0 + 1, id: $1.id, name: $1.name, club: $1.club, clubId: $1.clubId, value: value($1.value), me: $1.me) }
         }
     }
 }
@@ -332,6 +339,7 @@ private struct LeaderRow: View {
     @Environment(\.dynamicTypeSize) private var textSize
     @ScaledMetric(relativeTo: .footnote) private var circle = 28.0
     let rank: Int
+    let id: Int?
     let name: String
     let club: String
     let clubId: Int?
@@ -341,18 +349,15 @@ private struct LeaderRow: View {
     var body: some View {
         VStack(spacing: 0) {
             if rank > 1 { Line() }
-            Group {
+            PageLink(page: .player(id: id, name: name), spoken: "Number \(rank), \(name), \(club), \(value)" + (me ? ". You" : ""), identifier: "leader-row") {
                 if textSize.isAccessibilitySize {
-                    VStack(alignment: .leading, spacing: 8) { HStack(spacing: 12) { place; Spacer(minLength: 0); number }; names }.padding(.vertical, 14)
+                    VStack(alignment: .leading, spacing: 8) { HStack(spacing: 12) { place; Spacer(minLength: 0); number; Arrow() }; names }.padding(.vertical, 14)
                 } else {
-                    HStack(spacing: 12) { place; names.frame(maxWidth: .infinity, alignment: .leading); number }.padding(.vertical, 8).frame(minHeight: 60)
+                    HStack(spacing: 12) { place; names.frame(maxWidth: .infinity, alignment: .leading); number; Arrow() }.padding(.vertical, 8).frame(minHeight: 60)
                 }
             }
             .fontWeight(me ? .bold : .regular)
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Number \(rank), \(name), \(club), \(value)" + (me ? ". You" : ""))
-        .accessibilityIdentifier("leader-row")
     }
 
     private var place: some View { Text("\(rank)").font(.footnote.bold()).monospacedDigit().frame(width: circle, height: circle).background(Theme.fill, in: .circle) }
@@ -391,19 +396,22 @@ private struct CupLine: View {
     var body: some View {
         VStack(spacing: 0) {
             if !first { Line() }
-            Pair {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(line.title)
-                    if let text = line.text { Text(text).font(.footnote).foregroundStyle(Theme.secondary) }
+            PageLink(page: line.club.map { .club(id: $0.id, name: $0.name) }, spoken: [line.title, line.text, line.value].compactMap(\.self).joined(separator: ", "), identifier: "cup-row") {
+                Pair {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(line.title)
+                        if let text = line.text { Text(text).font(.footnote).foregroundStyle(Theme.secondary) }
+                    }
+                    .multilineTextAlignment(.leading)
+                } trailing: {
+                    HStack(spacing: 12) {
+                        Text(line.value).fontWeight(line.text == nil ? .regular : .semibold).foregroundStyle(line.text == nil ? Theme.secondary : .white).monospacedDigit()
+                        if line.club != nil { Arrow() }
+                    }
                 }
-                .multilineTextAlignment(.leading)
-            } trailing: {
-                Text(line.value).fontWeight(line.text == nil ? .regular : .semibold).foregroundStyle(line.text == nil ? Theme.secondary : .white).monospacedDigit()
+                .frame(minHeight: line.text == nil ? 48 : 60)
             }
-            .frame(minHeight: line.text == nil ? 48 : 60)
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("cup-row")
     }
 }
 

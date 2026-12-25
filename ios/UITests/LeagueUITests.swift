@@ -34,6 +34,8 @@ final class LeagueUITests: XCTestCase {
         check("league-row", 20...20, "^Number \\d+, .+, \\d+ points?, won \\d+, drawn \\d+, lost \\d+, goal difference [+-]?\\d+(\\. (Champions League|Europa League|Relegation) place)?(\\. Your club)?$")
         XCTAssertEqual(labels(app, "league-row").filter { $0.hasSuffix("Your club") }.count, 1)
         try shoot(app, name + "-table")
+        let place = app.buttons["league-row"].firstMatch
+        XCTAssertTrue(app.page(behind: place).hasPrefix(place.label.components(separatedBy: ", ")[1] + ", "), place.label)
 
         show("Matches")
         let round = any(app, "round"), match = "^(.+ \\d+, .+ \\d+|.+ against .+, not played yet)$"
@@ -42,6 +44,10 @@ final class LeagueUITests: XCTestCase {
         check("match-row", 20...20, match)   // the next round and the last one
         XCTAssertTrue(app.staticTexts["Matchday 8"].exists)
         try shoot(app, name + "-matches")
+        let tie = any(app, "match-row"), clubs = tie.label.replacing(", not played yet", with: "").components(separatedBy: " against ")
+        for (club, at) in zip(clubs, name.hasSuffix("largest") ? [CGVector(dx: 0.3, dy: 0.2), .init(dx: 0.3, dy: 0.5)] : [.init(dx: 0.2, dy: 0.5), .init(dx: 0.8, dy: 0.5)]) {
+            XCTAssertTrue(app.page(behind: tie, at: at).hasPrefix(club + ", "), "\(club) of \(tie.label)")
+        }
         toTop(app)
         app.buttons["Previous round"].firstMatch.tap()
         expect(round, "Matchday 8")
@@ -53,11 +59,15 @@ final class LeagueUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Ballon d'Or race"].waitForExistence(timeout: 5))
         check("leader-row", 18...18, "^Number \\d, .+, .+, (\\d+|\\d\\.\\d\\d|\\d+%)(\\. You)?$")
         try shoot(app, name + "-leaders")
+        let leader = app.buttons["leader-row"].firstMatch
+        XCTAssertTrue(app.page(behind: leader).hasPrefix(leader.label.components(separatedBy: ", ")[1] + ", "), leader.label)
 
         show("Cups")
         XCTAssertTrue(app.staticTexts["FA Cup"].waitForExistence(timeout: 5))
         check("cup-row", 5...12, "^.+, .+$")
         try shoot(app, name + "-cups")
+        let cup = app.buttons["cup-row"].firstMatch
+        XCTAssertTrue(cup.label.contains(app.page(behind: cup).components(separatedBy: ", ")[0]), cup.label)
         let draw = any(app, "draw"), ties = labels(app, "match-row").count
         XCTAssertEqual(ties, 0)
         reach(app, draw)
