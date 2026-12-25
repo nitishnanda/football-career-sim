@@ -344,7 +344,7 @@ struct SaveStoreTests {
     }
 
     @Test(arguments: ["push", "ask", "ctr", "rej", "cons"]) func eachOfferActionSaysWhatHappened(action: String) async throws {
-        let (engine, before) = try await stopped(at: "offers")
+        let (engine, before) = try await stopped(at: action == "ask" ? "retire" : "offers")   // his first offers have no club left to ask
         #expect(before.decisionsLeft == 2)
         let allowed: [String: KeyPath<PendingData.Option, Bool?>] = ["push": \.canPush, "ask": \.canAsk, "ctr": \.canCounter, "rej": \.canReject]
         let index = try allowed[action].map { can in try #require(before.options.first { $0[keyPath: can] == true }?.index) }
