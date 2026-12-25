@@ -279,32 +279,3 @@ private struct FixturesPart: View {
     /// An opponent who is not drawn yet has none.
     private func page(_ match: TeamData.Match) -> Page? { match.oppNo.map { .club(id: $0, name: match.opp) } }
 }
-
-// MARK: - Parts
-
-/// A card with the first few of a list, and a button for the rest.
-private struct ShortList<Item, RowView: View>: View {
-    let title: String
-    let items: [Item]
-    let limit: Int
-    let all: String
-    @ViewBuilder let row: (Item, Bool) -> RowView
-    @State private var open = false
-
-    var body: some View {
-        Card(title: title, inset: .rows) {
-            ForEach(Array(items.prefix(open ? items.count : limit).enumerated()), id: \.offset) { index, item in
-                row(item, index == 0)
-            }
-            if items.count > limit {
-                Line()
-                Button { open.toggle() } label: {
-                    Text(open ? "Show fewer" : all).foregroundStyle(Theme.accent).multilineTextAlignment(.leading)
-                        .padding(.vertical, 8).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("more-" + title)
-            }
-        }
-    }
-}

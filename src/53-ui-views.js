@@ -96,7 +96,7 @@ function vMatchCenter(){
     let h=0,a=0;const chips=r.evs.map(e=>{e.s?a++:h++;return`<span class="chip ${e.me||e.am?'me':''}">${e.mt||e.m}' ⚽ ${esc(e.n)}${e.a?' ← '+esc(e.a):''} (${h}–${a})</span>`});
     if(r.mp==='sub')chips.unshift(`<span class="chip me">${r.iv?mLab(r,r.iv[0]):91-r.min}' ↑ you come on</span>`);else if(s&&r.iv&&r.len&&r.iv[1]<totAct(r.len)-.5)chips.push(`<span class="chip me">${mLab(r,r.iv[1])}' ↓ you are subbed off</span>`);if(r.et)chips.push('<span class="chip">after extra time</span>');
     if(r.inj)chips.push(`<span class="chip">injury: ${esc(r.inj.t)}</span>`);if(r.red)chips.push('<span class="chip">sent off</span>');
-    const g=R('vd|'+r.c+r.wk+r.hg+r.ag),vb=s?(s.rating>=7.7?VERD.hi:s.rating>=6.8?VERD.mid:VERD.lo):null;
+    const g=R('vd|'+r.c+r.wk+r.hg+r.ag),vb=s?verdicts(s.rating):null;
     body=G('pad s7',`<h2>Match flow</h2>${vTimeline(r)}<div class="chips">${chips.join('')||'<span class="m">No goals</span>'}</div>`)
       +G('pad s5',`<h2>Your rating</h2><div class="row" style="gap:18px">${s?rb(s.rating,1):'<span class="m">no rating</span>'}<div class="g1">${r.motm?`<div class="m sm">Best rated: <b>${esc(r.motm.n)}</b> ${rb(r.motm.r)}</div>`:''}</div></div>${vb?`<div class="note"><b>${r.k==='nat'?'National coach':'Manager'}'s verdict · ${esc(r.k==='nat'?natMgr(me.nat):mgr(club(me.parent>=0&&me.role==='youth'?me.parent:me.cl)))}</b><br>“${g.pick(vb)}”</div>`:''}${s&&(s.bd||s.f)?vBk(me.pos,s.bd||breakdown(me.pos,s.f,s.rating),s.rating):''}${r.inj?`<div class="warn">Injury: ${esc(r.inj.t)}, about ${r.inj.w} week${r.inj.w>1?'s':''}.</div>`:''}${r.red?'<div class="warn">Sent off. You miss the next match.</div>':''}`);
   }else if(MT==='lu'){

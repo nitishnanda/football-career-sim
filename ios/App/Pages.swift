@@ -7,6 +7,8 @@ enum Page: Hashable {
     case club(id: Int, name: String)
     /// A country, or a European competition.
     case place(key: String, name: String)
+    /// The report of a match, by the key the game gave it.
+    case match(key: String)
 }
 
 struct PageView: View {
@@ -22,6 +24,8 @@ struct PageView: View {
                     Loaded(name: "club", params: ["id": "\(id)"], missing: "\(name) is not in this game.") { ClubPage(club: $0) }
                 case .place(let key, let name):
                     Loaded(name: "place", params: ["key": key], missing: "\(name) has not started yet.") { PlacePage(place: $0) }
+                case .match(let key):
+                    Loaded(name: "match", params: ["key": key], missing: "The report of this match is no longer kept.") { MatchPage(match: $0) }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -34,7 +38,7 @@ struct PageView: View {
         .toolbar(removing: .title)   // the page starts with it, where a long name has room at every text size
     }
 
-    private var title: String { switch page { case .player(_, let name), .club(_, let name), .place(_, let name): name } }
+    private var title: String { switch page { case .player(_, let name), .club(_, let name), .place(_, let name): name; case .match: "Match report" } }
 }
 
 // MARK: - The pages. Every text comes ready-made from GAME.view('player'), 'club' and 'place'
@@ -91,7 +95,7 @@ private struct PlacePage: View {
 // MARK: - Parts
 
 /// The name at the top of a page, with a line about it. VoiceOver reads them as one heading.
-private struct PageTitle: View {
+struct PageTitle: View {
     @Environment(\.dynamicTypeSize) private var textSize
     let title: String
     var note: String?
@@ -111,6 +115,33 @@ private struct PageTitle: View {
         .accessibilityLabel([title, note?.replacing(" · ", with: ", ")].compactMap(\.self).joined(separator: ", "))
         .accessibilityAddTraits(.isHeader)
         .accessibilityIdentifier("page-title")
+    }
+}
+
+/// A card with the first few of a list, and a button for the rest.
+struct ShortList<Item, RowView: View>: View {
+    let title: String
+    let items: [Item]
+    let limit: Int
+    let all: String
+    @ViewBuilder let row: (Item, Bool) -> RowView
+    @State private var open = false
+
+    var body: some View {
+        Card(title: title, inset: .rows) {
+            ForEach(Array(items.prefix(open ? items.count : limit).enumerated()), id: \.offset) { index, item in
+                row(item, index == 0)
+            }
+            if items.count > limit {
+                Line()
+                Button { open.toggle() } label: {
+                    Text(open ? "Show fewer" : all).foregroundStyle(Theme.accent).multilineTextAlignment(.leading)
+                        .padding(.vertical, 8).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("more-" + title)
+            }
+        }
     }
 }
 

@@ -144,18 +144,63 @@ const GAME=(()=>{
   }
   // what he can train, by group. A goalkeeper has one group with no name
   const focuses=()=>{const sub=groups().filter(([,l])=>l.length),one=k=>({key:k,label:fLabel(k)});return sub.length?sub.map(([g,l])=>({name:KL[g],options:l.map(one)})):[{name:null,options:focusKeys().map(one)}]};
+  // names a match in my history. Its place in the list would not do: that moves with every match
+  const matchKey=l=>[l.c,l.wk,l.h,l.a,l.hg,l.ag].join('|');
+  function scoreOut(l){
+    const id=n=>nation(l)?null:badge(n);
+    return{home:l.h,homeId:id(l.h),away:l.a,awayId:id(l.a),comp:comp(l.c),hg:l.hg,ag:l.ag,rating:l.st?l.st.rating:null,goals:l.st?l.st.g:0,assists:l.st?l.st.a:0,minutes:l.min,
+      title:natl(l.c)||league1(l.c),status:l.pen?l.wn+' won on penalties':l.et?'After extra time':'Full time',scorers:scorers(l),you:mySay(l),report:matchKey(l)};
+  }
   function season(){
-    const me=ST.me,l=ST.last,c=mine(),id=n=>nation(l)?null:badge(n);
+    const me=ST.me,c=mine(),H=ST.hist||[];
     return{phase:ST.phase,pending:pend(),when:when(),league:c?LGN[c.lg].n:null,
       player:{name:me.name,club:clubName(),clubId:logo(clubName()),pos:plab(me),age:me.age,ovr:me.ovr,role:ROLEN[me.role]},
-      last:l?{home:l.h,homeId:id(l.h),away:l.a,awayId:id(l.a),comp:comp(l.c),hg:l.hg,ag:l.ag,rating:l.st?l.st.rating:null,goals:l.st?l.st.g:0,assists:l.st?l.st.a:0,minutes:l.min,
-        title:natl(l.c)||league1(l.c),status:l.pen?l.wn+' won on penalties':l.et?'After extra time':'Full time',scorers:scorers(l),you:mySay(l)}:null,
+      last:ST.last?scoreOut(ST.last):null,
       fitness:me.inj>0?'Injured, '+plural(me.inj,'matchday')+' out':me.sus>0?'Suspended':cond()+'%',
       stats:{apps:my('ap'),goals:my('g'),assists:my('a'),avg:avg(my('rs'),my('rn'))},
       focus:me.focus?{key:me.focus,label:fLabel(me.focus)}:null,focuses:focuses(),
-      recent:(ST.mineLog||[]).slice(-5).reverse().map(l=>Object.assign(logRow(l),{note:short(l.c)+(HOW[l.m]?' · '+HOW[l.m]:'')})),
+      recent:(ST.mineLog||[]).slice(-14).reverse().map((l,i)=>Object.assign(logRow(l),{note:short(l.c)+(HOW[l.m]?' · '+HOW[l.m]:''),report:H[i]&&H[i].c===l.c&&H[i].wk===l.wk?matchKey(H[i]):null})),   // both lists get every match; one from an old save can lack a report
       table:c?table(c.lg).map((x,i)=>({pos:i+1,club:x.name,clubId:logo(x.name),p:played(x.t),gd:x.t.gf-x.t.ga,pts:x.t.p,me:x.id===me.cl})):[],
       next:upcoming(1)[0]||null};
+  }
+
+  /* ---------- match report ---------- */
+  const sgn=v=>{const x=r2(v);return(x<0?'−':'+')+Math.abs(x).toFixed(2)};
+  // how the rating adds up from 6.5, one row for each side of the game that counts in his position
+  function ratingOut(pos,s){
+    const bd=s.bd||breakdown(pos,s.f,s.rating);if(!bd||!bd.bs||bd.bs.length!==5)return null;
+    const w=BKW[pos]||BKW.CM,rows=bkCats(pos).map(([label,i])=>{const v=bd.bs[i]||0;return{label,score:v,shown:sgn(v),sum:sgn(v)+' × '+Math.round(w[i]*100)+'% × '+(v>=0?4:3),points:sgn(bkPts(pos,i,v))}}),tot=bkSum(pos,bd.bs);
+    return{rows,extra:tot>9.05?sgn(bkBonus(tot)):null,kept:s.rating<=3||s.rating>=10,rating:s.rating};
+  }
+  function match(o){
+    const H=ST.hist||[],l=o.key==null?H[0]||ST.last:H.find(x=>matchKey(x)===o.key);if(!l)return null;
+    const me=ST.me,s=l.st,L=l.len||{a1:0,a2:0,et:0,e1:0,e2:0},T=totAct(L),at=t=>clamp(t/T,0,1),min=t=>minLabel(t,L)+"'",iv=l.iv||(l.mp==='sub'?[90-l.min,90]:[0,l.min]);
+    const sub=l.mp==='sub',off=s&&!sub&&iv[1]<T-.5,you=(n,x)=>n+(x?' (you)':''),line=((l.lu||[])[l.sd]||[]).find(x=>x.me),pos=line?line.pos:me.pos;   // he may have changed position since
+    const evs=(l.evs||[]).map(e=>({t:e.t!=null?e.t:e.m,e}));if(s&&sub)evs.push({t:iv[0],kind:'on',title:'You come on'});
+    if(off)evs.push({t:iv[1],kind:'off',title:l.red?'You are sent off':l.inj?'You go off injured':'You are taken off'});
+    let h=0,a=0;
+    const events=evs.sort((x,y)=>x.t-y.t).map(({t,e,kind,title})=>{
+      if(!e)return{at:at(t),minute:min(t),kind,home:null,title,text:null,score:null,me:true};
+      if(e.s)a++;else h++;
+      return{at:at(t),minute:(e.mt||e.m)+"'",kind:'goal',home:!e.s,title:you(e.n,e.me),text:e.a?'Assist: '+you(e.a,e.am):null,score:h+'–'+a,me:!!(e.me||e.am)};
+    });
+    const side=i=>{
+      const name=i?l.a:l.h;
+      return{name,clubNo:nation(l)?null:clubNo(name),clubId:nation(l)?null:badge(name),home:!i,men:((l.lu||[])[i]||[]).map(x=>{
+        const p=x.me?null:ST.W.pl[x.id],him=p&&p.n===x.n?p:null,sd=x.me?me.sd:him?him.sd:null;   // the number of a player who stopped goes to a new one
+        return{id:him&&him.cl>=0?x.id:null,name:x.n,pos:plab({pos:x.pos,sd}),job:job(x.pos,sd),sub:!!x.sub,rating:x.r,me:!!x.me,
+          text:[x.g&&plural(x.g,'goal'),x.a&&plural(x.a,'assist'),'Overall '+Math.round(x.o),plural(x.m,'minute'),x.on!=null&&'On '+min(x.on),x.off!=null&&'Off '+min(x.off)].filter(Boolean).join(' · ')};
+      })};
+    };
+    const t=l.ts,stat=(label,x,y,f)=>({label,home:f?f(x):String(x),away:f?f(y):String(y),share:x+y?Math.round(x/(x+y)*100):50});
+    const boss=l.k==='nat'?natMgr(me.nat):(c=>c?mgr(c):null)(club(l.sd?l.aid:l.hid)||mine());
+    return{score:Object.assign(scoreOut(l),{title:comp(l.c)}),
+      ticks:[[0,"0'"],[45+L.a1,'HT'],[90+L.a1+L.a2,'FT']].concat(L.et?[[T,'AET']]:[]).map(([t,label])=>({at:at(t),label})),on:s?{from:at(iv[0]),to:at(iv[1])}:null,events,
+      best:l.motm?{name:you(l.motm.n,l.motm.me),rating:l.motm.r,me:!!l.motm.me}:null,
+      verdict:s&&boss?{name:boss,text:R('vd|'+l.c+l.wk+l.hg+l.ag).pick(verdicts(s.rating))}:null,   // the same words as on the website
+      warnings:[l.inj&&'Injury: '+l.inj.t+', about '+plural(l.inj.w,'week')+'.',l.red&&'Sent off. You miss the next match.'].filter(Boolean),
+      breakdown:s?ratingOut(pos,s):null,teams:[side(0),side(1)],
+      stats:t?[stat('Possession',t.poss[0],t.poss[1],v=>v+'%'),stat('Shots',t.h.sh,t.a.sh),stat('Shots on target',t.h.sot,t.a.sot),stat('Expected goals',t.h.xg,t.a.xg,v=>v.toFixed(2)),stat('Corners',t.h.cor,t.a.cor),stat('Fouls',t.h.fls,t.a.fls),stat('Yellow cards',t.h.yc,t.a.yc)]:[]};
   }
 
   /* ---------- team ---------- */
@@ -410,7 +455,7 @@ const GAME=(()=>{
       options:p.opts.map((o,i)=>o.rej?null:offerOut(o,i)).filter(Boolean)};
   }
 
-  const VIEWS={season,team,league,career,search,browse,place,player,club:clubView,pending,choices};
+  const VIEWS={season,match,team,league,career,search,browse,place,player,club:clubView,pending,choices};
   function view(name,params){
     if(!Object.prototype.hasOwnProperty.call(VIEWS,name))throw new Error('Unknown view: '+name);
     return ST||name==='choices'?VIEWS[name](params||{}):null;

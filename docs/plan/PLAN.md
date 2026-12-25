@@ -11,6 +11,7 @@
 | 1 | Realism and speed (patches 0001-0008, 0011) | Code written, tested on a copy |
 | 2 | Club logos and repo tidy-up (0009, 0010) | Code written, tested on a copy |
 | 3 | iPhone app | Spec only. No Swift has been written or compiled |
+| 4 | The website's remaining features in the iPhone app | Tasks 10 to 14, in order |
 
 ## Rules for every part
 
@@ -161,7 +162,8 @@ Use system fonts and Dynamic Type. Numbers use `.monospacedDigit()`. Every tap t
   - `act` allows only these names, mapped to the existing functions in `src/60-main.js`: `yr, next, blk, ssn, cont, acad, sign, focus, acc, rej, ctr, push, ask, cons, rein, reinx`. Anything else throws `Unknown action`.
   - `save()` returns `packSave(JSON.stringify(ST,trimNum))`. `load(text)` returns true or false and runs `migrate` then `upgradeSave`.
 - [ ] `view(name)` returns:
-  - `season`: `{phase, pending, when, league, player:{name,club,clubId,pos,age,ovr,role}, last:{home,homeId,away,awayId,comp,hg,ag,rating,goals,assists,minutes,title,status,scorers:[{home,text}],you}|null, fitness, stats:{apps,goals,assists,avg}, focus, focuses:[{name,options:[{key,label}]}], recent:[{opp,oppId,comp,home,gf,ga,result,rating,note}], table:[{pos,club,clubId,p,gd,pts,me}], next:{opp,oppId,home,comp,date}|null}`. `when`, `fitness`, `title`, `status`, `scorers`, `you` and `note` are ready-to-show text, such as "2032/33 · Matchday 10 of 38" and "You came on for 24 minutes"
+  - `season`: `{phase, pending, when, league, player:{name,club,clubId,pos,age,ovr,role}, last:{home,homeId,away,awayId,comp,hg,ag,rating,goals,assists,minutes,title,status,scorers:[{home,text}],you,report}|null, fitness, stats:{apps,goals,assists,avg}, focus, focuses:[{name,options:[{key,label}]}], recent:[{opp,oppId,comp,home,gf,ga,result,rating,note,report}], table:[{pos,club,clubId,p,gd,pts,me}], next:{opp,oppId,home,comp,date}|null}`. `when`, `fitness`, `title`, `status`, `scorers`, `you` and `note` are ready-to-show text, such as "2032/33 · Matchday 10 of 38" and "You came on for 24 minutes"
+  - `match` with `{key}`, the `report` of `last` or of a line of `recent`, or without one for the last match: `{score, ticks:[{at,label}], on:{from,to}|null, events:[{at,minute,kind,home,title,text,score,me}], best:{name,rating,me}|null, verdict:{name,text}|null, warnings:[…], breakdown:{rows:[{label,score,shown,sum,points}],extra,kept,rating}|null, teams:[{name,clubNo,clubId,home,men:[{id,name,pos,job,sub,rating,text,me}]}], stats:[{label,home,away,share}]}`. Null when the match is no longer kept (the last 40 are). `score` has the fields of `last`. `at`, `from` and `to` run from 0 to 1 along the match, stoppage time included, and `kind` is goal, on or off
   - `team`: `{club, clubNo, clubId, summary, manager, board, ground, spot:{verb,men:[{id,name,full,me,ovr,avg,goals,starts}]}|null, formation, xi:[{id,name,short,pos,job,side,line,ovr,me}], squad:[…], stats:[{label,value}], scorers:[{id,name,value,me}], assists:[…], fixtures:[…]}`. `spot` is you and the man in your place, whoever starts first. `xi` runs from the attack (`line` 0) to the goalkeeper, left to right. `summary`, `verb` and each fixture's `note` are ready-to-show text, and `job` is the position in full for VoiceOver. `fixtures` has the club's own matches only, oldest first, each with `oppNo`
   - `league` with `{lg,tab,round}`: `{leagues:[{id,name,country,tier}], table, matches, leaders:{goals,assists,rating}, cup, race:[{name,club,pct}]}`. `race` uses `bdoOdds`.
   - Every player and club on `team` and `league` opens a page below: `id` is a player's number (null for your own), `clubNo`, `homeNo`, `awayNo` and `oppNo` a club's (null for an opponent not drawn yet), and a line of `cups` has `club:{id,name}` when it names one. `clubId`, `homeId`, `awayId` and `oppId` are the numbers of the logos.
@@ -226,6 +228,47 @@ One PR each, in this order. Each view reads one `view(...)` and sends `act(...)`
 
 - [ ] Needs a Mac with Xcode 27. Free Apple ID: works, but the app stops after 7 days until it is installed again. TestFlight or the App Store: 99 USD a year.
 - [ ] Before any App Store build: `ShowLogos` off, and get proper advice on using real player and club names.
+
+---
+
+# Part 4: the website's remaining features, in the iPhone app
+
+One branch and one PR per task, in this order. Stop after each PR and wait for Nitish. Don't merge.
+
+**Rules**
+
+- The website's code decides what each one shows. The app's theme and native iOS components decide how it looks.
+- Never show hidden potential.
+- Each PR adds tests, passes all the game checks and all the iPhone tests on Nitish's Mac (don't wait for GitHub's Macs), and comes with screenshots at the normal and the largest text size.
+
+### Task 10: match report
+
+- [ ] Opens from the last match and from every recent match on the Season tab.
+- [ ] A timeline of the goals and of my time on the pitch, both line-ups, the team stats with xG, and how my rating was built up.
+- [ ] Bridge: `match` with `{key}`. `last` and `recent` on `season` carry the key as `report`.
+
+### Task 11: inbox and news
+
+- [ ] The website's messages, with the unread count, and its headlines.
+
+### Task 12: shot map, touch map and radar
+
+- [ ] The season's shot map, the touch map of a match (in its report) and the radar.
+
+### Task 13: Young Player race and a trophy grid
+
+- [ ] The Young Player race, next to the Ballon d'Or race.
+- [ ] A grid in place of the Trophies list on the Career tab. No drawn trophies.
+  - One tile for each trophy won: an icon, the count (×5) and the name. Never the same trophy twice, and none that was not won.
+  - Two sections, Team and Personal, each with its total.
+  - Every league title and cup has its own tile. Awards of the same kind, such as the Golden Boot, share one across leagues.
+  - Ordered by prestige, biggest first.
+  - Tapping a tile shows the seasons, and the league where it matters.
+  - Three columns, and one at the largest text sizes. An empty career still says "Nothing won yet".
+
+### Task 14: several save slots
+
+- [ ] More than one career on the phone. The career that is already there must survive the update.
 
 ---
 
