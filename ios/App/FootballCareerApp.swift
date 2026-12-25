@@ -9,7 +9,7 @@ struct FootballCareerApp: App {
             RootView()
                 .environment(engine)
                 .task {
-                    if Launch.career == "none" { await engine.forget() }
+                    if Launch.demo, Launch.career != "saved" { await engine.forget() }   // or the last demo's sheet shows until the new one starts
                     await engine.boot()
                     if Launch.demo, Launch.career == nil { await engine.playDemo(); print("DEMO READY"); fflush(stdout) }   // the CI script waits for this line
                     if Launch.bench { await engine.bench() }

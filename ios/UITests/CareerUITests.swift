@@ -16,10 +16,7 @@ final class CareerUITests: XCTestCase {
         app.launch()
         if !options.isEmpty {
             let later = app.buttons["Decide later"].firstMatch
-            repeat {   // the save of the last demo can show its own sheet for a moment, before the new demo starts
-                XCTAssertTrue(later.waitForExistence(timeout: 180))
-                RunLoop.current.run(until: .now + 6)
-            } while !later.exists
+            XCTAssertTrue(later.waitForExistence(timeout: 180))
             later.tap()
             XCTAssertTrue(later.waitForNonExistence(timeout: 10))
         } else {
