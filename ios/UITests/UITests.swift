@@ -94,7 +94,7 @@ final class UITests: XCTestCase {
 
     @MainActor func testEveryTabShowsTheCareer() {
         let app = demo()
-        for (tab, text) in [("Team", "Line-up"), ("League", "Table"), ("Career", "When you peak"), ("Season", "Recent matches")] {
+        for (tab, text) in [("Team", "Likely line-up"), ("League", "Table"), ("Career", "When you peak"), ("Season", "Recent matches")] {
             app.tabBars.buttons[tab].firstMatch.tap()
             XCTAssertTrue(app.staticTexts[text].firstMatch.waitForExistence(timeout: 30), tab + " is empty")
         }
