@@ -124,7 +124,8 @@ struct SaveStoreTests {
         let stats = largestText ? ["Apps, \\d+", "Goals, \\d+", "Assists, \\d+", "Rating, .+"] : ["Apps \\d+, goals \\d+, assists \\d+, average rating [\\d.]+"]
         let match = "(Won|Drew|Lost) \\d+ to \\d+ against .+\\. (Your rating [\\d.]+|No rating)"
         let place = "Number \\d+, .+, \\d+ points, goal difference [+-]?\\d+(\\. Your club)?"
-        let expected = ["20\\d\\d/\\d\\d · Matchday \\d+ of 38", "Last match, .+", "You .+", "Match report", "Your season"] + stats + ["Squad role, .+", "Fitness, .+", "Training focus", "Recent matches"]
+        let expected = ["20\\d\\d/\\d\\d · Matchday \\d+ of 38", "Last match, .+", "You .+", "Match report", "Your season"] + stats + ["Squad role, .+", "Fitness, .+", "Training focus", "Shot map", "All", "Box", "Outside", "Headers", "Drawing of your shots"]
+            + (largestText ? ["Shots, \\d+", "Goals, \\d+", "Scored, [\\d.]+%"] : ["Shots \\d+, Goals \\d+, Scored [\\d.]+%"]) + ["Recent matches"]
             + Array(repeating: match, count: 4) + ["Show the last \\d+", "Premier League"] + Array(repeating: place, count: 5)
             + ["Around the leagues"] + Array(repeating: "\\S.+\\. 20\\d\\d/\\d\\d(, Week \\d+)?", count: 5) + ["Show the last \\d+"]
         let start = try #require(read.firstIndex { $0.contains("Matchday") && $0.hasPrefix("20") }, "\(read)")

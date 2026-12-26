@@ -2714,6 +2714,40 @@ function bossAt(w){
   return name;
 }
 
+/* Where the season's shots and a match's touches go on a drawn pitch. The engine keeps numbers, not places, so these are made up from the stats, the same every time.
+   Shared by the website (50-ui.js, 54-season.js) and the iPhone app (56-bridge.js), which only draw them. */
+// the season's club shots on half a pitch, 100 by 62 with the goal at the top. h is a header, b inside the box, g a goal, l from the last match
+function shotPts(){
+  const me=ST.me,ss=me.ss,sh=Math.max(clubSS(me,'sh'),clubSS(me,'g')),g=clubSS(me,'g'),hd=({ST:.22,W:.1,AM:.07,CM:.07,DM:.08,FB:.06,CB:.3,GK:0})[me.pos]||.1,R0=R(ST.seed+'|sm|'+ST.season+'|'+me.cl),n=Math.min(sh,260);
+  const lm=ST.last&&ST.last.st&&logKind(ST.last)==='c'?ST.last.st:null,last=lm?Math.min(lm.sh,n):0,pts=[];
+  for(let i=0;i<n;i++){
+    const head=R0.chance(hd),inb=head||R0.chance(me.pos==='ST'?.72:me.pos==='W'?.5:.38);
+    let x=inb?50+R0.norm(0,head?7:9):50+R0.norm(0,19),y=inb?(head?R0.int(3,11):R0.int(3,16)):R0.int(18,36);
+    x=inb?clamp(x,26,74):clamp(x,6,94);
+    const b=y<=17&&x>=22&&x<=78;                       // the 18-yard box on this drawing
+    pts.push({x,y,h:head&&b,b,g:0,l:i>=n-last});
+  }
+  // most goals are from inside the box. The last match's are among its own shots
+  const score=(L,need)=>{
+    const ix=L.map(p=>[p,R0.r()]).sort((a,b)=>(a[0].b?0:1)-(b[0].b?0:1)||a[1]-b[1]).map(x=>x[0]);
+    for(const p of ix){if(need<=0)break;if(R0.chance(p.b?.9:.35)){p.g=1;need--}}
+    for(const p of ix){if(need<=0)break;if(!p.g){p.g=1;need--}}
+    return Math.max(0,need);
+  };
+  const mine=lm?Math.min(lm.g,g):0,left=score(pts.filter(p=>!p.l),Math.min(g,n)-Math.min(mine,last));
+  score(pts.filter(p=>p.l),Math.min(mine,last)+left);
+  return pts;
+}
+// my touches, goals, assists and other shots in a match I played in, on a pitch of 100 by 64, attacking to the right
+function touchPts(r){
+  const s=r.st,me=ST.me,g=R('map|'+r.wk+r.h+r.a+r.hg+r.ag+r.c),line=((r.lu||[])[r.sd]||[]).find(x=>x.me),pos=line?line.pos:me.pos,zx={ST:.8,W:.7,AM:.62,CM:.5,DM:.4,FB:.45,CB:.3,GK:.08}[pos];   // he may have changed position since
+  const n=clamp(Math.round((s.pa+s.tk+s.ic+s.dr+s.sh+s.kp)*.85+6),8,100),wide=pos==='W'||pos==='FB',coin=wide&&g.chance(.5)?'L':'R',sd=wide?me.sd||coin:null;
+  const side=sd?(sd==='L'?.22:.78):.5,dev=sd?.1:.2,list=(k,f)=>Array.from({length:Math.max(0,k)},f),min=e=>(e.mt||e.m)+"'",y=d=>clamp(.5+g.norm(0,d),.02,.98)*64;
+  const touches=list(n,()=>({x:clamp(zx+g.norm(0,.14),.03,.98)*100,y:clamp(side+g.norm(0,dev),.05,.95)*64}));
+  const goals=r.evs.filter(e=>e.me).map(e=>({x:93,y:y(.08),min:min(e)})),assists=r.evs.filter(e=>e.am).map(e=>({x:70,y:y(.2),min:min(e)})),shots=list(s.sh-s.g,()=>({x:clamp(84+g.norm(0,4),70,98),y:y(.14)}));
+  return{sd,pos,touches,goals,assists,shots,att3:Math.round(s.pa*({ST:.5,W:.5,AM:.45,CM:.3,DM:.15,FB:.28,CB:.1,GK:0}[pos])+s.sh+s.kp),box:Math.round(s.sh*.8+s.kp*.7+s.dr*.5+s.g*.5),press:Math.round(s.ic*.5+s.tk*.5)};
+}
+
 const NSTR={England:84,France:85,Spain:84,Germany:82,Portugal:83,Brazil:83,Argentina:84,Italy:79,Netherlands:80,Belgium:77,Croatia:75,Uruguay:77,Colombia:76,Morocco:77,Senegal:75,Nigeria:72,Ghana:71,USA:74,Mexico:73,Japan:75,'South Korea':73,Denmark:74,Switzerland:73,Norway:72,Turkey:73,Scotland:70};
 const INTW=[9,17,26,34];
 const TNAME=y=>y%4===0?'European Championship':'World Cup';
@@ -3956,14 +3990,11 @@ function vTimeline(r){
 }
 const mLab=(r,t)=>r.len?minLabel(t,r.len):Math.round(t);
 function touchMap(r){
-  const s=r.st,me=ST.me,g=R('map|'+r.wk+r.h+r.a+r.hg+r.ag+r.c),zx={ST:.8,W:.7,AM:.62,CM:.5,DM:.4,FB:.45,CB:.3,GK:.08}[me.pos];
-  const n=clamp(Math.round((s.pa+s.tk+s.ic+s.dr+s.sh+s.kp)*.85+6),8,100),side=me.pos==='W'||me.pos==='FB'?(g.chance(.5)?.22:.78):.5,sd=side===.5?.2:.1;
-  let svg='',gl=0;
-  for(let i=0;i<n;i++){const x=clamp(zx+g.norm(0,.14),.03,.98)*100,y=clamp(side+g.norm(0,sd),.05,.95)*64;svg+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.2" fill="#fff" opacity=".09" filter="url(#bl)"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r=".7" fill="#fff" opacity=".7"/>`}
-  const mine=r.evs.filter(e=>e.me),ass=r.evs.filter(e=>e.am);
-  mine.forEach(e=>{const y=(.5+g.norm(0,.08))*64;svg+=`<circle cx="93" cy="${y.toFixed(1)}" r="2.2" fill="#fff"/><text x="93" y="${(y-4).toFixed(1)}" fill="#fff" font-size="3" text-anchor="middle" font-family="monospace">${e.m}'</text>`});
-  ass.forEach(e=>{const y=(.5+g.norm(0,.2))*64;svg+=`<path d="M70 ${y.toFixed(1)} Q82 ${(y-8).toFixed(1)} 92 32" stroke="#fff" stroke-width=".5" stroke-dasharray="1.5 1.5" fill="none"/><circle cx="70" cy="${y.toFixed(1)}" r="1.4" fill="none" stroke="#fff" stroke-width=".6"/>`});
-  for(let i=0;i<Math.max(0,s.sh-s.g);i++){svg+=`<circle cx="${(84+g.norm(0,4)).toFixed(1)}" cy="${((.5+g.norm(0,.14))*64).toFixed(1)}" r="1.2" fill="none" stroke="#fff" stroke-width=".5" opacity=".8"/>`}
+  const m=touchPts(r);let svg='';
+  for(const{x,y}of m.touches)svg+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.2" fill="#fff" opacity=".09" filter="url(#bl)"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r=".7" fill="#fff" opacity=".7"/>`;
+  for(const{x,y,min}of m.goals)svg+=`<circle cx="${x}" cy="${y.toFixed(1)}" r="2.2" fill="#fff"/><text x="${x}" y="${(y-4).toFixed(1)}" fill="#fff" font-size="3" text-anchor="middle" font-family="monospace">${min}</text>`;
+  for(const{x,y}of m.assists)svg+=`<path d="M${x} ${y.toFixed(1)} Q82 ${(y-8).toFixed(1)} 92 32" stroke="#fff" stroke-width=".5" stroke-dasharray="1.5 1.5" fill="none"/><circle cx="${x}" cy="${y.toFixed(1)}" r="1.4" fill="none" stroke="#fff" stroke-width=".6"/>`;
+  for(const{x,y}of m.shots)svg+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.2" fill="none" stroke="#fff" stroke-width=".5" opacity=".8"/>`;
   return`<svg class="map" viewBox="0 0 100 64"><defs><filter id="bl" x="-150%" y="-150%" width="400%" height="400%"><feGaussianBlur stdDeviation="2"/></filter></defs><g fill="none" stroke="rgba(255,255,255,.22)" stroke-width=".4"><rect x="1" y="1" width="98" height="62"/><path d="M50 1V63"/><circle cx="50" cy="32" r="8"/><rect x="1" y="14" width="14" height="36"/><rect x="85" y="14" width="14" height="36"/><rect x="1" y="24" width="5" height="16"/><rect x="94" y="24" width="5" height="16"/></g>${svg}</svg>`;
 }
 function vDiag(r){
@@ -3992,11 +4023,11 @@ function vMyGame(r){
     ${cmp('GROUND DUELS WON',w,att-w,att)}${cmp('FOULS COMMITTED',f1,f2,0)}${cmp('LOST POSSESSIONS',d1,d2,0)}
     <div class="note"><b>Analyst take.</b> ${esc(me.name)} ${w*2>att?'won the individual battle':'was kept quiet'} against ${esc(r.duel.n)}${s.kp>=2?', and his passing created '+s.kp+' chances':''}${r.hg+r.ag===0?'. A tight game with little between the sides.':'.'}</div>`);
   }
-  const att3=s?Math.round(s.pa*({ST:.5,W:.5,AM:.45,CM:.3,DM:.15,FB:.28,CB:.1,GK:0}[me.pos])+s.sh+s.kp):0;
+  const tp=s?touchPts(r):null;
   return`${G('pad s5',`<h2>Match rating</h2><div class="row" style="gap:18px">${s?rb(s.rating,1):'<span class="m">no rating</span>'}<div class="g1">${r.motm?`<div class="m sm">Best rated: <b>${esc(r.motm.n)}</b> ${rb(r.motm.r)}</div>`:''}</div></div>
   ${vb?`<div class="note"><b>Managerial verdict · ${esc(mgn)}</b><br>“${g.pick(vb)}”</div>`:''}${r.inj?`<div class="warn">Injury: ${esc(r.inj.t)}, about ${r.inj.w} week${r.inj.w>1?'s':''}.</div>`:''}${r.red?'<div class="warn">Sent off. You miss the next match.</div>':''}`)}
   ${G('pad s7',`<h2>Spatial dominance & shot trajectory ${kk('simulated from your stats')}</h2>${s?touchMap(r):'<div class="empty">You did not take part.</div>'}
-  ${s?`<div class="grid mt"><div class="tile">${kk('Attacking third touches')}<b class="n">${att3}</b></div><div class="tile">${kk('Box penetrations')}<b class="n">${Math.round(s.sh*.8+s.kp*.7+s.dr*.5+s.g*.5)}</b></div><div class="tile">${kk('High press turnovers')}<b class="n">${Math.round(s.ic*.5+s.tk*.5)}</b></div></div>`:''}`)}
+  ${s?`<div class="grid mt"><div class="tile">${kk('Attacking third touches')}<b class="n">${tp.att3}</b></div><div class="tile">${kk('Box penetrations')}<b class="n">${tp.box}</b></div><div class="tile">${kk('High press turnovers')}<b class="n">${tp.press}</b></div></div>`:''}`)}
   ${s?G('pad s6',`<h2>${ME_POSLABEL()} diagnostics ${kk('90-min scaled')}</h2>${vDiag(r)}`):''}
   ${s?G('pad s6',`<h2>Club dynamics & trust <span class="pill ${tr>=75?'good':''}">${tr>=90?'UNTOUCHABLE':tr>=75?'KEY MAN':tr>=60?'TRUSTED':tr>=40?'NEUTRAL':'DOUBTFUL'}</span></h2><div class="row sp"><span>${esc(mgn)} trust rating</span><b class="mono">${Math.round(tr)}%</b></div><div class="bar" style="margin:6px 0 14px"><i style="width:${tr}%"></i></div>
   <div class="grid"><div class="tile">${kk('Squad morale')}<b class="n" style="font-size:20px">${mor}</b></div><div class="tile">${kk('Team chemistry')}<b class="n" style="font-size:20px">Level ${chem}</b></div></div>
@@ -4911,21 +4942,6 @@ function vHofCard(){
 }
 
 let SMF='all';
-function shotPts(){
-  const me=ST.me,ss=me.ss,sh=Math.max(clubSS(me,'sh'),clubSS(me,'g')),g=clubSS(me,'g'),hd=({ST:.22,W:.1,AM:.07,CM:.07,DM:.08,FB:.06,CB:.3,GK:0})[me.pos]||.1,R0=R(ST.seed+'|sm|'+ST.season+'|'+me.cl),n=Math.min(sh,260);
-  const last=ST.last&&ST.last.st?Math.min(ST.last.st.sh,n):0,pts=[];
-  for(let i=0;i<n;i++){
-    const head=R0.chance(hd),inb=head||R0.chance(me.pos==='ST'?.72:me.pos==='W'?.5:.38);
-    let x=inb?50+R0.norm(0,head?7:9):50+R0.norm(0,19),y=inb?(head?R0.int(3,11):R0.int(3,16)):R0.int(18,36);
-    x=inb?clamp(x,26,74):clamp(x,6,94);
-    const b=y<=17&&x>=22&&x<=78;                       // the 18-yard box on this drawing
-    pts.push({x,y,h:head&&b,b,g:0,l:i>=n-last});
-  }
-  let need=Math.min(g,n);const ix=pts.map((p,i)=>i).sort((a,b)=>(pts[a].b?0:1)-(pts[b].b?0:1)||R0.r()-.5);
-  for(const i of ix){if(need<=0)break;if(R0.chance(pts[i].b?.9:.35)){pts[i].g=1;need--}}
-  for(const i of ix){if(need<=0)break;if(!pts[i].g){pts[i].g=1;need--}}
-  return pts;
-}
 function vShotMap(){
   const pts=shotPts(),F=SMF,fl=p=>F==='all'||(F==='box'&&p.b&&!p.h)||(F==='out'&&!p.b)||(F==='head'&&p.h),pct=f=>{const a=pts.filter(f);return a.length?(a.filter(p=>p.g).length/a.length*100).toFixed(1)+'%':'-'};
   const sel=pts.filter(fl),mk=sel.filter(p=>p.g).length;
@@ -5238,13 +5254,19 @@ const GAME=(()=>{
     return{home:l.h,homeId:id(l.h),away:l.a,awayId:id(l.a),comp:comp(l.c),hg:l.hg,ag:l.ag,rating:l.st?l.st.rating:null,goals:l.st?l.st.g:0,assists:l.st?l.st.a:0,minutes:l.min,
       title:natl(l.c)||league1(l.c),status:l.pen?l.wn+' won on penalties':l.et?'After extra time':'Full time',scorers:scorers(l),you:mySay(l),report:matchKey(l)};
   }
+  // the season's club shots, in groups that do not overlap: with the foot from inside the box, from outside it, and headers. Null for a goalkeeper and before the first team
+  function shots(){
+    const me=ST.me;if(ST.phase!=='play'||me.pos==='GK'||me.role==='youth'||!me.ss)return null;
+    const L=shotPts().map(p=>({x:r2(p.x),y:p.y,kind:p.h?'head':p.b?'box':'out',goal:!!p.g,last:p.l}));
+    return{shots:L,groups:[['all','All'],['box','Box'],['out','Outside'],['head','Headers']].map(([key,label])=>{const a=key==='all'?L:L.filter(p=>p.kind===key),goals=a.filter(p=>p.goal).length;return{key,label,shots:a.length,goals,rate:a.length?(goals/a.length*100).toFixed(1)+'%':null}})};
+  }
   function season(){
     const me=ST.me,c=mine(),H=ST.hist||[];
     return{phase:ST.phase,pending:pend(),when:when(),league:c?LGN[c.lg].n:null,
       player:{name:me.name,club:clubName(),clubId:logo(clubName()),pos:plab(me),age:me.age,ovr:me.ovr,role:ROLEN[me.role]},
       last:ST.last?scoreOut(ST.last):null,
       fitness:me.inj>0?'Injured, '+plural(me.inj,'matchday')+' out':me.sus>0?'Suspended':cond()+'%',
-      stats:{apps:my('ap'),goals:my('g'),assists:my('a'),avg:avg(my('rs'),my('rn'))},
+      stats:{apps:my('ap'),goals:my('g'),assists:my('a'),avg:avg(my('rs'),my('rn'))},shots:shots(),
       focus:me.focus?{key:me.focus,label:fLabel(me.focus)}:null,focuses:focuses(),
       recent:(ST.mineLog||[]).slice(-14).reverse().map((l,i)=>Object.assign(logRow(l),{goals:l.g||0,assists:l.a||0,note:short(l.c)+(HOW[l.m]?' · '+HOW[l.m]:''),report:H[i]&&H[i].c===l.c&&H[i].wk===l.wk?matchKey(H[i]):null})),   // both lists get every match; one from an old save can lack a report
       table:c?table(c.lg).map((x,i)=>({pos:i+1,club:x.name,clubId:logo(x.name),p:played(x.t),gd:x.t.gf-x.t.ga,pts:x.t.p,me:x.id===me.cl})):[],
@@ -5266,6 +5288,11 @@ const GAME=(()=>{
     const bd=s.bd||breakdown(pos,s.f,s.rating);if(!bd||!bd.bs||bd.bs.length!==5)return null;
     const w=BKW[pos]||BKW.CM,rows=bkCats(pos).map(([label,i])=>{const v=bd.bs[i]||0;return{label,score:v,shown:sgn(v),sum:sgn(v)+' × '+Math.round(w[i]*100)+'% × '+(v>=0?4:3),points:sgn(bkPts(pos,i,v))}}),tot=bkSum(pos,bd.bs);
     return{rows,extra:tot>9.05?sgn(bkBonus(tot)):null,kept:s.rating<=3||s.rating>=10,rating:s.rating};
+  }
+  // where he was on the pitch, 100 by 64 and attacking to the right
+  function touchesOut(l){
+    const m=touchPts(l),at=L=>L.map(p=>Object.assign({x:r2(p.x),y:r2(p.y)},p.min?{minute:p.min}:{}));
+    return{side:m.sd,touches:at(m.touches),goals:at(m.goals),assists:at(m.assists),shots:at(m.shots),facts:m.pos==='GK'?[]:[['Touches in the final third',m.att3],['Entries into the box',m.box],['Balls won high up',m.press]].map(([label,v])=>({label,value:String(v)}))};
   }
   function match(o){
     const H=ST.hist||[],l=o.key==null?H[0]||ST.last:H.find(x=>matchKey(x)===o.key);if(!l)return null;
@@ -5295,7 +5322,7 @@ const GAME=(()=>{
       best:l.motm?{name:you(l.motm.n,l.motm.me),rating:l.motm.r,me:!!l.motm.me}:null,
       verdict:s&&boss?{name:boss,text:R('vd|'+l.c+l.wk+l.hg+l.ag).pick(verdicts(s.rating))}:null,   // the same words as on the website
       warnings:[l.inj&&'Injury: '+l.inj.t+', about '+plural(l.inj.w,'week')+'.',l.red&&'Sent off. You miss the next match.'].filter(Boolean),
-      breakdown:s?ratingOut(pos,s):null,teams:[side(0),side(1)],
+      breakdown:s?ratingOut(pos,s):null,touches:s?touchesOut(l):null,teams:[side(0),side(1)],
       stats:t?[stat('Possession',t.poss[0],t.poss[1],v=>v+'%'),stat('Shots',t.h.sh,t.a.sh),stat('Shots on target',t.h.sot,t.a.sot),stat('Expected goals',t.h.xg,t.a.xg,v=>v.toFixed(2)),stat('Corners',t.h.cor,t.a.cor),stat('Fouls',t.h.fls,t.a.fls),stat('Yellow cards',t.h.yc,t.a.yc)]:[]};
   }
 
@@ -5430,7 +5457,8 @@ const GAME=(()=>{
     const home=c?LGN[c.lg].country:CO[0],near=l=>l.country===home?-1:CO.indexOf(l.country);   // his own country first
     const out={leagues:LGN.map((l,id)=>({id,name:l.n,country:l.country,tier:l.tier})).sort((a,b)=>near(a)-near(b)||a.tier-b.tier).concat(EUL.map(([id,k])=>({id,name:EUN[k],country:'Europe',tier:1}))),
       table:[],tableNote:null,rounds:[],matches:[],matchNote:null,leaders:{goals:[],assists:[],rating:[]},cup:null,cups:[],race:[]};
-    if(on('leaders')&&ST.me.ss){const rows=race().slice(0,10),od=bdoOdds(rows,10);out.race=rows.map((r,i)=>({id:r.me?null:r.id,name:r.n,club:club(r.c).name,clubId:logo(club(r.c).name),pct:Math.round(od[i]*100),me:!!r.me}))}
+    if(on('leaders')&&ST.me.ss){const rows=race(),od=bdoOdds(rows,10);   // the first ten, and me wherever I am
+      out.race=rows.map((r,i)=>[r,i]).filter(([r,i])=>i<10||r.me).map(([r,i])=>({rank:i+1,id:r.me?null:r.id,name:r.n,club:club(r.c).name,clubId:logo(club(r.c).name),goals:r.g,assists:r.a,pct:i<10?Math.round(od[i]*100):null,me:!!r.me}))}
     return Object.assign(out,eu?europe(eu[1],on,o.round):domestic(lg,on,o.round));
   }
 

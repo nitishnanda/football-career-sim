@@ -13,6 +13,7 @@ struct SeasonView: View {
                 if season.phase != "play" { Outside(season: season) }
                 if let last = season.last { ScoreCard(match: last, isLast: true) }
                 if season.phase == "play" { YourSeason(season: season) }
+                if let shots = season.shots { ShotMap(shots: shots) }
                 if !season.recent.isEmpty { RecentMatches(matches: season.recent) }
                 if let league = season.league, !season.table.isEmpty { LeagueTable(name: league, places: season.nearMe) }
                 if season.phase != "youth" { News(headlines: season.news) }

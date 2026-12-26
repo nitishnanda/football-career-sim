@@ -1,0 +1,132 @@
+import SwiftUI
+
+/// The season's shots on half a pitch, all of them or one kind. The places are made up from his stats by the game (src/42-maps.js).
+struct ShotMap: View {
+    @Environment(\.dynamicTypeSize) private var textSize
+    let shots: SeasonData.Shots
+    @State var kind = "all"
+
+    var body: some View {
+        Card(title: "Shot map", inset: .rows) {
+            if shots.shots.isEmpty { Text("No shots yet this season").foregroundStyle(Theme.secondary).frame(minHeight: 48) } else {
+                Picker("Shots", selection: $kind) { ForEach(shots.groups, id: \.key) { Text($0.label).tag($0.key) } }
+                    .pickerStyle(.segmented)
+                    .controlSize(.large)
+                    .padding(.top, 16)
+                VStack(alignment: .leading, spacing: 10) {
+                    drawing
+                    Legend(marks: [("circle.fill", "Goal"), ("xmark", "No goal")] + (shown.contains(where: \.last) ? [("circle", "Last match")] : []))
+                    Text("The places are worked out from your stats in club matches.").font(.footnote).foregroundStyle(Theme.secondary)
+                }
+                .padding(.top, 14)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Drawing of your shots")
+                .accessibilityValue("\(shown.count) shown, \(shown.filter(\.last).count) from the last match")
+                .accessibilityAddTraits(.isImage)
+                .accessibilityIdentifier("shot-map")
+                if let group = shots.groups.first(where: { $0.key == kind }) {
+                    Tiles(facts: [Fact(label: "Shots", value: "\(group.shots)"), Fact(label: "Goals", value: "\(group.goals)"), Fact(label: "Scored", value: group.rate ?? "–")])
+                }
+            }
+        }
+    }
+
+    private var shown: [SeasonData.Shots.Shot] { kind == "all" ? shots.shots : shots.shots.filter { $0.kind == kind } }
+
+    private var drawing: some View {
+        Canvas { canvas, size in
+            let unit = size.width / 100
+            func rect(_ x: Double, _ y: Double, _ width: Double, _ height: Double) -> CGRect { CGRect(x: x * unit, y: y * unit, width: width * unit, height: height * unit) }
+            var lines = Path(roundedRect: rect(0.5, 0.5, 99, 61), cornerRadius: 12)
+            lines.addRect(rect(22, 0.5, 56, 17.5))
+            lines.addRect(rect(38, 0.5, 24, 6.5))
+            lines.move(to: CGPoint(x: 40 * unit, y: 18 * unit))
+            lines.addQuadCurve(to: CGPoint(x: 60 * unit, y: 18 * unit), control: CGPoint(x: 50 * unit, y: 29 * unit))
+            canvas.stroke(lines, with: .color(Theme.divider), lineWidth: 1.5)
+            for shot in shown.sorted(by: { !$0.goal && $1.goal }) {   // the goals on top
+                let spot = CGRect(x: shot.x * unit, y: shot.y * unit, width: 0, height: 0)
+                if shot.goal {
+                    canvas.fill(Path(ellipseIn: spot.insetBy(dx: -5.5, dy: -5.5)), with: .color(Theme.card))   // keeps goals next to each other apart
+                    canvas.fill(Path(ellipseIn: spot.insetBy(dx: -4.5, dy: -4.5)), with: .color(.white))
+                } else {
+                    let box = spot.insetBy(dx: -3, dy: -3)
+                    var cross = Path()
+                    cross.move(to: box.origin); cross.addLine(to: CGPoint(x: box.maxX, y: box.maxY))
+                    cross.move(to: CGPoint(x: box.maxX, y: box.minY)); cross.addLine(to: CGPoint(x: box.minX, y: box.maxY))
+                    canvas.stroke(cross, with: .color(Theme.dash), lineWidth: 1.8)
+                }
+                if shot.last { canvas.stroke(Path(ellipseIn: spot.insetBy(dx: -8, dy: -8)), with: .color(.white), lineWidth: 1.5) }
+            }
+        }
+        .aspectRatio(100 / 62, contentMode: .fit)
+    }
+}
+
+/// Where he was in a match. Drawn from left to right, the way he attacks.
+struct TouchMap: View {
+    let touches: MatchData.Touches
+
+    var body: some View {
+        Card(title: "Touch map", inset: .rows) {
+            VStack(alignment: .leading, spacing: 10) {
+                drawing
+                Legend(marks: marks)
+                Text("You attack to the right. The places are worked out from your stats in the match.").font(.footnote).foregroundStyle(Theme.secondary)
+            }
+            .padding(.vertical, 16)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Drawing of your touches" + (touches.side.map { $0 == "L" ? ", mostly on the left" : ", mostly on the right" } ?? ""))
+            .accessibilityValue(marks.dropFirst().map { $0.text.replacing("'", with: "") }.joined(separator: ". "))
+            .accessibilityAddTraits(.isImage)
+            .accessibilityIdentifier("touch-map")
+            ForEach(touches.facts, id: \.label) { Row(label: $0.label, value: $0.value) }
+        }
+    }
+
+    /// Only what is on the map, the goals and assists with their minutes.
+    private var marks: [(icon: String, text: String)] {
+        func when(_ spots: [MatchData.Touches.Spot]) -> String { spots.compactMap(\.minute).joined(separator: ", ") }
+        return [("circlebadge.fill", "Touch")] + (touches.goals.isEmpty ? [] : [("circle.fill", "Goal " + when(touches.goals))])
+            + (touches.assists.isEmpty ? [] : [("arrow.turn.up.right", "Assist " + when(touches.assists))]) + (touches.shots.isEmpty ? [] : [("circle", touches.shots.count == 1 ? "1 other shot" : "\(touches.shots.count) other shots")])
+    }
+
+    private var drawing: some View {
+        Canvas { canvas, size in
+            let unit = size.width / 100
+            func rect(_ x: Double, _ y: Double, _ width: Double, _ height: Double) -> CGRect { CGRect(x: x * unit, y: y * unit, width: width * unit, height: height * unit) }
+            func dot(_ spot: MatchData.Touches.Spot, _ radius: Double) -> Path { Path(ellipseIn: CGRect(x: spot.x * unit - radius, y: spot.y * unit - radius, width: radius * 2, height: radius * 2)) }
+            var lines = Path(roundedRect: rect(0.5, 0.5, 99, 63), cornerRadius: 12)
+            lines.move(to: CGPoint(x: 50 * unit, y: 0.5 * unit)); lines.addLine(to: CGPoint(x: 50 * unit, y: 63.5 * unit))
+            lines.addEllipse(in: rect(42, 24, 16, 16))
+            for box in [rect(0.5, 14, 14.5, 36), rect(85, 14, 14.5, 36), rect(0.5, 24, 5.5, 16), rect(94, 24, 5.5, 16)] { lines.addRect(box) }
+            canvas.stroke(lines, with: .color(Theme.divider), lineWidth: 1.5)
+            canvas.drawLayer { glow in
+                glow.addFilter(.blur(radius: 2 * unit))
+                for spot in touches.touches { glow.fill(dot(spot, 3.2 * unit), with: .color(.white.opacity(0.14))) }
+            }
+            for spot in touches.touches { canvas.fill(dot(spot, 2), with: .color(Theme.secondary)) }
+            for spot in touches.shots { canvas.stroke(dot(spot, 4), with: .color(.white), lineWidth: 1.5) }
+            for spot in touches.assists {
+                var pass = Path()
+                pass.move(to: CGPoint(x: spot.x * unit, y: spot.y * unit))
+                pass.addQuadCurve(to: CGPoint(x: 92 * unit, y: 32 * unit), control: CGPoint(x: 82 * unit, y: (spot.y - 8) * unit))
+                canvas.stroke(pass, with: .color(.white), style: .init(lineWidth: 1.8, dash: [5, 4]))
+            }
+            for spot in touches.goals { canvas.fill(dot(spot, 6), with: .color(.white)) }
+        }
+        .aspectRatio(100 / 64, contentMode: .fit)
+    }
+}
+
+/// What the marks on a map mean, next to each other, or under each other when the text is very large.
+private struct Legend: View {
+    @Environment(\.dynamicTypeSize) private var textSize
+    let marks: [(icon: String, text: String)]
+
+    var body: some View {
+        marks.enumerated().reduce(Text("")) { text, mark in
+            Text("\(text)\(mark.offset == 0 ? "" : textSize.isAccessibilitySize ? "\n" : "    ")\(Image(systemName: mark.element.icon)) \(mark.element.text)")
+        }
+        .font(.footnote.weight(.semibold))
+    }
+}

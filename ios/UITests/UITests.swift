@@ -83,7 +83,7 @@ final class UITests: XCTestCase {
         guard shots != nil else { return }
         // the rest of the screen, to see that nothing is cut off
         let last = rows("table-row").last!
-        for page in 1...9 {
+        for page in 1...12 {
             let done = last.frame.maxY < app.frame.maxY - 90
             if done { break }
             scroll(480)
@@ -333,7 +333,7 @@ extension XCUIApplication {
             try performAccessibilityAudit { issue in
                 let text = issue.element?.label ?? "-"
                 print("AUDIT \(name): \(issue.compactDescription) | \(text) | \(issue.element?.frame.integral ?? .zero)")
-                let ours = ["TK", "Choose"].contains(text) || text.wholeMatch(of: /\d{4}\/\d\d · (?!Week).+/) != nil || (text.count > 3 && (match.hasPrefix(text) || match.hasSuffix(text)))
+                let ours = ["TK", "Choose"].contains(text) || text.wholeMatch(of: /\d{4}\/\d\d · (?!Week).+/) != nil || (text.count > 3 && (issue.element?.frame.height ?? 0) < 60 && (match.hasPrefix(text) || match.hasSuffix(text)))   // taller than the bar: a row about the same club, behind it
                 if ours, [.contrast, .dynamicType, .textClipped].contains(issue.auditType) { XCTFail("\(name): \(issue.compactDescription): \(text)") }
                 return true
             }
