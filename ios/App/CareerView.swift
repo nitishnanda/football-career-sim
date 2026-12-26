@@ -207,33 +207,84 @@ private struct Peaks: View {
     }
 }
 
-private struct Trophies: View {
+/// A tile for each trophy, those with his team and then his own. Pressing one shows the seasons under its row, and closes the one that was open.
+struct Trophies: View {
+    @Environment(\.accessibilityReduceMotion) private var calm
     @Environment(\.dynamicTypeSize) private var textSize
     let trophies: [CareerData.Trophy]
+    @State private var open: String?
 
     var body: some View {
         Card(title: "Trophies", inset: .rows) {
-            if trophies.isEmpty { Text("Nothing won yet").foregroundStyle(Theme.secondary).frame(minHeight: 48) }
-            ForEach(trophies, id: \.name) { trophy in
-                if trophy.name != trophies.first?.name { Line() }
-                HStack(alignment: textSize.isAccessibilitySize ? .firstTextBaseline : .center, spacing: 12) {
-                    if !textSize.isAccessibilitySize {
-                        Image(systemName: trophy.kind == "award" ? "medal.fill" : "trophy.fill").frame(width: 40, height: 40).background(Theme.fill, in: .circle)
-                    }
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(trophy.name)
-                        Text(trophy.seasons.joined(separator: ", ")).font(.footnote).foregroundStyle(Theme.secondary)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    Text("\(trophy.count)").fontWeight(.semibold).monospacedDigit()
+            if trophies.isEmpty { Text("Nothing won yet").foregroundStyle(Theme.secondary).frame(minHeight: 48) } else {
+                VStack(alignment: .leading, spacing: 18) {
+                    section("Team", trophies.filter { $0.kind != "award" })
+                    section("Personal", trophies.filter { $0.kind == "award" })
                 }
-                .padding(.vertical, 10)
-                .frame(minHeight: 60)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(trophy.name), won \(trophy.count == 1 ? "once" : "\(trophy.count) times"): \(trophy.seasons.joined(separator: ", "))")
-                .accessibilityIdentifier("trophy")
+                .padding(.vertical, 14)
             }
         }
+    }
+
+    @ViewBuilder private func section(_ title: String, _ won: [CareerData.Trophy]) -> some View {
+        let columns = textSize.stacksColumns ? 1 : 3, total = won.reduce(0) { $0 + $1.count }
+        if !won.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack { Text(title).fontWeight(.semibold).frame(maxWidth: .infinity, alignment: .leading); Text("\(total)").monospacedDigit().foregroundStyle(Theme.secondary) }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(title), \(total) in all")
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(Array(stride(from: 0, to: won.count, by: columns)), id: \.self) { start in
+                    let row = won[start..<min(start + columns, won.count)]
+                    HStack(spacing: 8) {
+                        ForEach(row, id: \.name) { tile($0) }
+                        ForEach(row.count..<columns, id: \.self) { _ in Color.clear.frame(maxWidth: .infinity, maxHeight: 0) }   // a short row keeps its tiles the same size
+                    }
+                    .fixedSize(horizontal: false, vertical: true)   // all as tall as the one with the longest name
+                    if let trophy = row.first(where: { $0.name == open }) { seasons(trophy) }
+                }
+            }
+        }
+    }
+
+    private func tile(_ trophy: CareerData.Trophy) -> some View {
+        let isOpen = open == trophy.name
+        let icon = Image(systemName: trophy.icon).font(.title2), count = Text("×\(trophy.count)").font(.title3.bold()).monospacedDigit()
+        return Button { withAnimation(calm ? nil : .snappy) { open = isOpen ? nil : trophy.name } } label: {
+            Group {
+                if textSize.stacksColumns {
+                    VStack(alignment: .leading, spacing: 6) { HStack(spacing: 12) { icon; count }; Text(trophy.name).multilineTextAlignment(.leading) }
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(14)
+                } else {
+                    VStack(spacing: 4) { icon.frame(height: 30); count; Text(trophy.name).font(.footnote).multilineTextAlignment(.center) }
+                        .padding(.vertical, 12).padding(.horizontal, 4).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                }
+            }
+            .background(Theme.fill, in: .rect(cornerRadius: 14))
+            .overlay { if isOpen { RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.accent, lineWidth: 1.5) } }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(trophy.name), won \(trophy.count == 1 ? "once" : "\(trophy.count) times")")
+        .accessibilityValue(isOpen ? "expanded" : "collapsed")
+        .accessibilityIdentifier("trophy")
+    }
+
+    private func seasons(_ trophy: CareerData.Trophy) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(trophy.won, id: \.league) { won in
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(won.league ?? trophy.name).fontWeight(.semibold)
+                    Text(won.seasons.joined(separator: ", ")).monospacedDigit().foregroundStyle(Theme.secondary)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("trophy-seasons")
+            }
+        }
+        .font(.subheadline)
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.background.opacity(0.4), in: .rect(cornerRadius: 14))
     }
 }
 

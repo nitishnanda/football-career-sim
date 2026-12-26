@@ -104,6 +104,22 @@ final class CareerUITests: XCTestCase {
         shooting.tap()
         XCTAssertTrue(all("part").firstMatch.waitForNonExistence(timeout: 5))
 
+        if options.contains("retire") {   // one trophy at a time
+            let trophies = all("trophy").allElementsBoundByIndex
+            XCTAssertGreaterThan(trophies.count, 1)
+            XCTAssertEqual(Set(trophies.map(\.label)).count, trophies.count, "the same trophy twice")
+            for trophy in [trophies[0], trophies[1]] {
+                reach(app, trophy)
+                trophy.tap()
+                wait(for: [expectation(for: NSPredicate(format: "value == 'expanded'"), evaluatedWith: trophy)], timeout: 5)
+                XCTAssertNotNil(all("trophy-seasons").firstMatch.label.range(of: "^.+, 20\\d\\d/\\d\\d(, 20\\d\\d/\\d\\d)*$", options: .regularExpression), all("trophy-seasons").firstMatch.label)
+            }
+            XCTAssertEqual(trophies[0].value as? String, "collapsed", "two trophies are open")
+            try picture(name + "-trophies")
+            trophies[1].tap()
+            XCTAssertTrue(all("trophy-seasons").firstMatch.waitForNonExistence(timeout: 5))
+        }
+
         XCTAssertEqual(all("peak").count, 4)
         if folder != nil { drag(app, 200); try picture(name + "-peak") }   // the pages above can cut the chart in two
         let more = app.buttons["Show childhood seasons"].firstMatch, before = all("season-row").count
