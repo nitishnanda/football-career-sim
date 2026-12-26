@@ -170,14 +170,11 @@ function vTimeline(r){
 }
 const mLab=(r,t)=>r.len?minLabel(t,r.len):Math.round(t);
 function touchMap(r){
-  const s=r.st,me=ST.me,g=R('map|'+r.wk+r.h+r.a+r.hg+r.ag+r.c),zx={ST:.8,W:.7,AM:.62,CM:.5,DM:.4,FB:.45,CB:.3,GK:.08}[me.pos];
-  const n=clamp(Math.round((s.pa+s.tk+s.ic+s.dr+s.sh+s.kp)*.85+6),8,100),side=me.pos==='W'||me.pos==='FB'?(g.chance(.5)?.22:.78):.5,sd=side===.5?.2:.1;
-  let svg='',gl=0;
-  for(let i=0;i<n;i++){const x=clamp(zx+g.norm(0,.14),.03,.98)*100,y=clamp(side+g.norm(0,sd),.05,.95)*64;svg+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.2" fill="#fff" opacity=".09" filter="url(#bl)"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r=".7" fill="#fff" opacity=".7"/>`}
-  const mine=r.evs.filter(e=>e.me),ass=r.evs.filter(e=>e.am);
-  mine.forEach(e=>{const y=(.5+g.norm(0,.08))*64;svg+=`<circle cx="93" cy="${y.toFixed(1)}" r="2.2" fill="#fff"/><text x="93" y="${(y-4).toFixed(1)}" fill="#fff" font-size="3" text-anchor="middle" font-family="monospace">${e.m}'</text>`});
-  ass.forEach(e=>{const y=(.5+g.norm(0,.2))*64;svg+=`<path d="M70 ${y.toFixed(1)} Q82 ${(y-8).toFixed(1)} 92 32" stroke="#fff" stroke-width=".5" stroke-dasharray="1.5 1.5" fill="none"/><circle cx="70" cy="${y.toFixed(1)}" r="1.4" fill="none" stroke="#fff" stroke-width=".6"/>`});
-  for(let i=0;i<Math.max(0,s.sh-s.g);i++){svg+=`<circle cx="${(84+g.norm(0,4)).toFixed(1)}" cy="${((.5+g.norm(0,.14))*64).toFixed(1)}" r="1.2" fill="none" stroke="#fff" stroke-width=".5" opacity=".8"/>`}
+  const m=touchPts(r);let svg='';
+  for(const{x,y}of m.touches)svg+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.2" fill="#fff" opacity=".09" filter="url(#bl)"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r=".7" fill="#fff" opacity=".7"/>`;
+  for(const{x,y,min}of m.goals)svg+=`<circle cx="${x}" cy="${y.toFixed(1)}" r="2.2" fill="#fff"/><text x="${x}" y="${(y-4).toFixed(1)}" fill="#fff" font-size="3" text-anchor="middle" font-family="monospace">${min}</text>`;
+  for(const{x,y}of m.assists)svg+=`<path d="M${x} ${y.toFixed(1)} Q82 ${(y-8).toFixed(1)} 92 32" stroke="#fff" stroke-width=".5" stroke-dasharray="1.5 1.5" fill="none"/><circle cx="${x}" cy="${y.toFixed(1)}" r="1.4" fill="none" stroke="#fff" stroke-width=".6"/>`;
+  for(const{x,y}of m.shots)svg+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.2" fill="none" stroke="#fff" stroke-width=".5" opacity=".8"/>`;
   return`<svg class="map" viewBox="0 0 100 64"><defs><filter id="bl" x="-150%" y="-150%" width="400%" height="400%"><feGaussianBlur stdDeviation="2"/></filter></defs><g fill="none" stroke="rgba(255,255,255,.22)" stroke-width=".4"><rect x="1" y="1" width="98" height="62"/><path d="M50 1V63"/><circle cx="50" cy="32" r="8"/><rect x="1" y="14" width="14" height="36"/><rect x="85" y="14" width="14" height="36"/><rect x="1" y="24" width="5" height="16"/><rect x="94" y="24" width="5" height="16"/></g>${svg}</svg>`;
 }
 function vDiag(r){
@@ -206,11 +203,11 @@ function vMyGame(r){
     ${cmp('GROUND DUELS WON',w,att-w,att)}${cmp('FOULS COMMITTED',f1,f2,0)}${cmp('LOST POSSESSIONS',d1,d2,0)}
     <div class="note"><b>Analyst take.</b> ${esc(me.name)} ${w*2>att?'won the individual battle':'was kept quiet'} against ${esc(r.duel.n)}${s.kp>=2?', and his passing created '+s.kp+' chances':''}${r.hg+r.ag===0?'. A tight game with little between the sides.':'.'}</div>`);
   }
-  const att3=s?Math.round(s.pa*({ST:.5,W:.5,AM:.45,CM:.3,DM:.15,FB:.28,CB:.1,GK:0}[me.pos])+s.sh+s.kp):0;
+  const tp=s?touchPts(r):null;
   return`${G('pad s5',`<h2>Match rating</h2><div class="row" style="gap:18px">${s?rb(s.rating,1):'<span class="m">no rating</span>'}<div class="g1">${r.motm?`<div class="m sm">Best rated: <b>${esc(r.motm.n)}</b> ${rb(r.motm.r)}</div>`:''}</div></div>
   ${vb?`<div class="note"><b>Managerial verdict · ${esc(mgn)}</b><br>“${g.pick(vb)}”</div>`:''}${r.inj?`<div class="warn">Injury: ${esc(r.inj.t)}, about ${r.inj.w} week${r.inj.w>1?'s':''}.</div>`:''}${r.red?'<div class="warn">Sent off. You miss the next match.</div>':''}`)}
   ${G('pad s7',`<h2>Spatial dominance & shot trajectory ${kk('simulated from your stats')}</h2>${s?touchMap(r):'<div class="empty">You did not take part.</div>'}
-  ${s?`<div class="grid mt"><div class="tile">${kk('Attacking third touches')}<b class="n">${att3}</b></div><div class="tile">${kk('Box penetrations')}<b class="n">${Math.round(s.sh*.8+s.kp*.7+s.dr*.5+s.g*.5)}</b></div><div class="tile">${kk('High press turnovers')}<b class="n">${Math.round(s.ic*.5+s.tk*.5)}</b></div></div>`:''}`)}
+  ${s?`<div class="grid mt"><div class="tile">${kk('Attacking third touches')}<b class="n">${tp.att3}</b></div><div class="tile">${kk('Box penetrations')}<b class="n">${tp.box}</b></div><div class="tile">${kk('High press turnovers')}<b class="n">${tp.press}</b></div></div>`:''}`)}
   ${s?G('pad s6',`<h2>${ME_POSLABEL()} diagnostics ${kk('90-min scaled')}</h2>${vDiag(r)}`):''}
   ${s?G('pad s6',`<h2>Club dynamics & trust <span class="pill ${tr>=75?'good':''}">${tr>=90?'UNTOUCHABLE':tr>=75?'KEY MAN':tr>=60?'TRUSTED':tr>=40?'NEUTRAL':'DOUBTFUL'}</span></h2><div class="row sp"><span>${esc(mgn)} trust rating</span><b class="mono">${Math.round(tr)}%</b></div><div class="bar" style="margin:6px 0 14px"><i style="width:${tr}%"></i></div>
   <div class="grid"><div class="tile">${kk('Squad morale')}<b class="n" style="font-size:20px">${mor}</b></div><div class="tile">${kk('Team chemistry')}<b class="n" style="font-size:20px">Level ${chem}</b></div></div>

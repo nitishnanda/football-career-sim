@@ -282,7 +282,10 @@ Comes before Task 12 (added 26 December 2026).
 
 ### Task 12: shot map, touch map and radar
 
-- [ ] The season's shot map, the touch map of a match (in its report) and the radar.
+- [ ] The season's shot map, on the Season tab: all club shots, or those from the box, from outside and headers, with goals and the share scored.
+- [ ] The touch map of a match, in its report.
+- [ ] The radar is the website's Ballon d'Or radar (decided 26 December 2026), not a chart of attributes: goals and assists in the Ballon d'Or race on the League tab, and my own place when I am not in the first five.
+- [ ] Bridge: `shots` on `season`, `touches` on `match`, and `rank`, `goals` and `assists` in `race` on `league`. The website and the app share `src/42-maps.js`, which works out the places.
 
 ### Task 13: Young Player race and a trophy grid
 

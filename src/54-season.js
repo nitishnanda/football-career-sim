@@ -190,21 +190,6 @@ function vHofCard(){
 }
 
 let SMF='all';
-function shotPts(){
-  const me=ST.me,ss=me.ss,sh=Math.max(clubSS(me,'sh'),clubSS(me,'g')),g=clubSS(me,'g'),hd=({ST:.22,W:.1,AM:.07,CM:.07,DM:.08,FB:.06,CB:.3,GK:0})[me.pos]||.1,R0=R(ST.seed+'|sm|'+ST.season+'|'+me.cl),n=Math.min(sh,260);
-  const last=ST.last&&ST.last.st?Math.min(ST.last.st.sh,n):0,pts=[];
-  for(let i=0;i<n;i++){
-    const head=R0.chance(hd),inb=head||R0.chance(me.pos==='ST'?.72:me.pos==='W'?.5:.38);
-    let x=inb?50+R0.norm(0,head?7:9):50+R0.norm(0,19),y=inb?(head?R0.int(3,11):R0.int(3,16)):R0.int(18,36);
-    x=inb?clamp(x,26,74):clamp(x,6,94);
-    const b=y<=17&&x>=22&&x<=78;                       // the 18-yard box on this drawing
-    pts.push({x,y,h:head&&b,b,g:0,l:i>=n-last});
-  }
-  let need=Math.min(g,n);const ix=pts.map((p,i)=>i).sort((a,b)=>(pts[a].b?0:1)-(pts[b].b?0:1)||R0.r()-.5);
-  for(const i of ix){if(need<=0)break;if(R0.chance(pts[i].b?.9:.35)){pts[i].g=1;need--}}
-  for(const i of ix){if(need<=0)break;if(!pts[i].g){pts[i].g=1;need--}}
-  return pts;
-}
 function vShotMap(){
   const pts=shotPts(),F=SMF,fl=p=>F==='all'||(F==='box'&&p.b&&!p.h)||(F==='out'&&!p.b)||(F==='head'&&p.h),pct=f=>{const a=pts.filter(f);return a.length?(a.filter(p=>p.g).length/a.length*100).toFixed(1)+'%':'-'};
   const sel=pts.filter(fl),mk=sel.filter(p=>p.g).length;
