@@ -50,7 +50,7 @@ private struct StatCard: View {
             if section.rows.count > limit {
                 Line()
                 Button { open.toggle() } label: {
-                    Text(open ? "Show fewer" : "Show all \(section.rows.count)").foregroundStyle(Theme.accent).padding(.vertical, 8).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(.rect)
+                    Text(open ? "Show fewer" : "Show all \(section.rows.count)").fontWeight(.semibold).foregroundStyle(Theme.accent).padding(.vertical, 8).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(.rect)
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("more-" + section.key)

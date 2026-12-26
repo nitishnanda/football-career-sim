@@ -141,7 +141,7 @@ struct ShortList<Item, RowView: View>: View {
             if items.count > limit {
                 Line()
                 Button { open.toggle() } label: {
-                    Text(open ? "Show fewer" : all).foregroundStyle(Theme.accent).multilineTextAlignment(.leading)
+                    Text(open ? "Show fewer" : all).fontWeight(.semibold).foregroundStyle(Theme.accent).multilineTextAlignment(.leading)
                         .padding(.vertical, 8).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(.rect)
                 }
                 .buttonStyle(.plain)

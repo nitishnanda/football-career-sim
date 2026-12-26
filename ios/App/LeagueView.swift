@@ -428,7 +428,7 @@ private struct DrawList: View {
     var body: some View {
         Line()
         Button { open.toggle() } label: {
-            Text((open ? "Hide the " : "Show the ") + (draw.round ?? "round").lowercased() + (draw.ties.count == 1 ? "" : " matches")).foregroundStyle(Theme.accent).multilineTextAlignment(.leading)
+            Text((open ? "Hide the " : "Show the ") + (draw.round ?? "round").lowercased() + (draw.ties.count == 1 ? "" : " matches")).fontWeight(.semibold).foregroundStyle(Theme.accent).multilineTextAlignment(.leading)
                 .padding(.vertical, 8).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(.rect)
         }
         .buttonStyle(.plain)

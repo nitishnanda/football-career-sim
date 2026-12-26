@@ -76,7 +76,7 @@ struct Loaded<Value: Decodable & Sendable, Content: View>: View {
     }
 }
 
-/// The orange button, or a grey one for the choices that matter less.
+/// The lime button, or a grey one for the choices that matter less.
 struct ActionButton: View {
     @Environment(Engine.self) private var engine
     let title: String

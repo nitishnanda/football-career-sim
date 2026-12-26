@@ -323,7 +323,7 @@ private struct Seasons: View {
             if shown.count < seasons.count {
                 Line()
                 Button { all = true } label: {
-                    Text("Show childhood seasons").multilineTextAlignment(.leading).foregroundStyle(Theme.accent).padding(.vertical, 8).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(.rect)
+                    Text("Show childhood seasons").fontWeight(.semibold).multilineTextAlignment(.leading).foregroundStyle(Theme.accent).padding(.vertical, 8).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(.rect)
                 }
                 .buttonStyle(.plain)
             }
