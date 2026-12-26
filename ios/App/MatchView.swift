@@ -76,8 +76,8 @@ private struct Timeline: View {
     private func row(_ event: MatchData.Event) -> some View {
         let minute = Text(event.minute).font(.subheadline).foregroundStyle(Theme.secondary).monospacedDigit()
         let names = VStack(alignment: .leading, spacing: 0) {
-            Text(event.title).fontWeight(event.me ? .bold : .regular)
-            if let text = event.text { Text(text).font(.footnote).foregroundStyle(Theme.secondary) }
+            Text(event.title).fontWeight(event.me && !event.assisted ? .bold : .regular)
+            if let text = event.text { Text(text).font(.footnote).fontWeight(event.assisted ? .bold : .regular).foregroundStyle(event.assisted ? .white : Theme.secondary) }
         }
         return Group {
             if textSize.isAccessibilitySize {
@@ -121,8 +121,20 @@ private struct Rating: View {
     let match: MatchData
 
     var body: some View {
-        Card(title: match.breakdown == nil ? "Ratings" : "Your rating", inset: .rows) {
-            if let best = match.best { LinkRow(page: nil, title: best.name, note: "Best on the pitch", value: best.rating.rating, strong: best.me, first: true, spoken: "Best on the pitch: \(best.name), \(best.rating.rating)", identifier: "best") {} }
+        if let rating = match.score.rating { mine(rating) }
+        if let best = match.best {
+            Card(title: "Best on the pitch", inset: .rows) {
+                LinkRow(page: nil, title: best.name, value: best.rating.rating, strong: best.me, first: true, spoken: "Best on the pitch: \(best.name), \(best.rating.rating)", identifier: "best")
+            }
+        }
+    }
+
+    private func mine(_ rating: Double) -> some View {
+        Card(title: "Your rating", inset: .rows) {
+            Pair { Text("You").fontWeight(.bold) } trailing: { RatingPill(rating: rating) }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Your rating, \(rating.rating)")
+                .accessibilityIdentifier("my-rating")
             ForEach(match.warnings, id: \.self) { warning in Line(); Text(warning).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading) }
             if let verdict = match.verdict {
                 Line()
@@ -215,7 +227,7 @@ private struct LineUp: View {
 
     private func rows(_ men: [MatchData.Man]) -> some View {
         ForEach(Array(men.enumerated()), id: \.offset) { _, man in
-            LinkRow(page: man.me ? .player(id: nil, name: man.name) : man.id.map { .player(id: $0, name: man.name) }, title: man.name.orYou(man.me), note: man.text, value: man.rating.rating, strong: man.me, first: false,
+            LinkRow(page: man.me ? .player(id: nil, name: man.name) : man.id.map { .player(id: $0, name: man.name) }, title: man.name.orYou(man.me), note: man.text, strongNote: man.did, value: man.rating.rating, strong: man.me, first: false,
                     spoken: "\(man.name.orYou(man.me)), \(man.job), rating \(man.rating.rating). \(man.text.replacing(" · ", with: ", ").replacing("'", with: " minutes"))", identifier: "man") { Mark(text: man.pos, size: 36, style: .caption) }
         }
     }

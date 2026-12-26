@@ -17,11 +17,11 @@ const SCORE={home:'s',homeId:'n?',away:'s',awayId:'n?',comp:'s',hg:'n',ag:'n',ra
 const MAIL={id:'n',kind:'s',from:'s',title:'s',text:'s',when:'s',unread:'b'};
 const SHAPE={
   inbox:{unread:'n',messages:[MAIL],decisions:[{text:'s',when:'s'}]},message:MAIL,
-  match:{score:SCORE,ticks:[{at:'n',label:'s'}],on:['?',{from:'n',to:'n'}],events:[{at:'n',minute:'s',kind:'s',home:'b?',title:'s',text:'s?',score:'s?',me:'b'}],best:['?',{name:'s',rating:'n',me:'b'}],verdict:['?',{name:'s',text:'s'}],warnings:['s'],
-    breakdown:['?',{rows:[{label:'s',score:'n',shown:'s',sum:'s',points:'s'}],extra:'s?',kept:'b',rating:'n'}],teams:[{name:'s',clubNo:'n?',clubId:'n?',home:'b',men:[{id:'n?',name:'s',pos:'s',job:'s',sub:'b',rating:'n',text:'s',me:'b'}]}],stats:[{label:'s',home:'s',away:'s',share:'n'}]},
+  match:{score:SCORE,ticks:[{at:'n',label:'s'}],on:['?',{from:'n',to:'n'}],events:[{at:'n',minute:'s',kind:'s',home:'b?',title:'s',text:'s?',score:'s?',me:'b',assisted:'b'}],best:['?',{name:'s',rating:'n',me:'b'}],verdict:['?',{name:'s',text:'s'}],warnings:['s'],
+    breakdown:['?',{rows:[{label:'s',score:'n',shown:'s',sum:'s',points:'s'}],extra:'s?',kept:'b',rating:'n'}],teams:[{name:'s',clubNo:'n?',clubId:'n?',home:'b',men:[{id:'n?',name:'s',pos:'s',job:'s',sub:'b',rating:'n',text:'s',did:'s?',me:'b'}]}],stats:[{label:'s',home:'s',away:'s',share:'n'}]},
   season:{phase:'s',pending:'s?',when:'s',league:'s?',fitness:'s',focuses:[{name:'s?',options:[{key:'s',label:'s'}]}],player:{name:'s',club:'s',clubId:'n?',pos:'s',age:'n',ovr:'n',role:'s'},
     last:['?',SCORE],stats:{apps:'n',goals:'n',assists:'n',avg:'n?'},focus:['?',{key:'s',label:'s'}],
-    recent:[{opp:'s',oppId:'n?',comp:'s',home:'b',gf:'n',ga:'n',result:'s',rating:'n?',note:'s',report:'s?'}],table:[{pos:'n',club:'s',clubId:'n?',p:'n',gd:'n',pts:'n',me:'b'}],next:['?',FIX],unread:'n',news:[{kind:'s',text:'s',when:'s'}]},
+    recent:[{opp:'s',oppId:'n?',comp:'s',home:'b',gf:'n',ga:'n',result:'s',rating:'n?',goals:'n',assists:'n',note:'s',report:'s?'}],table:[{pos:'n',club:'s',clubId:'n?',p:'n',gd:'n',pts:'n',me:'b'}],next:['?',FIX],unread:'n',news:[{kind:'s',text:'s',when:'s'}]},
   team:{club:'s',clubNo:'n?',clubId:'n?',summary:'s?',manager:'s?',board:'s?',ground:'s?',spot:['?',{verb:'s',men:[{id:'n?',name:'s',full:'s',me:'b',ovr:'n',avg:'n?',goals:'n',starts:'n'}]}],
     formation:'s?',xi:[{id:'n?',name:'s',short:'s',pos:'s',job:'s',side:'s?',line:'n',ovr:'n',me:'b'}],
     squad:[{id:'n?',name:'s',pos:'s',job:'s',age:'n',ovr:'n',apps:'n',goals:'n',assists:'n',avg:'n?',me:'b'}],stats:[{label:'s',value:'s'}],scorers:[{id:'n?',name:'s',value:'n',me:'b'}],assists:[{id:'n?',name:'s',value:'n',me:'b'}],
@@ -234,6 +234,11 @@ const tests={
       const goals=m.events.filter(e=>e.kind==='goal'),end=goals[goals.length-1];
       assert.deepEqual([goals.filter(e=>e.home).length,goals.filter(e=>!e.home).length],[l.hg,l.ag],at);if(end)assert.equal(end.score,l.hg+'–'+l.ag);
       assert.equal(goals.filter(e=>e.me&&e.title==='Report (you)').length,l.goals,at);assert.equal(goals.filter(e=>e.text==='Assist: Report (you)').length,l.assists,at);
+      for(const e of m.events)assert.equal(e.assisted,e.text==='Assist: Report (you)',at);
+      // my goals and assists, the same in the list and in the line-up
+      assert.deepEqual([s.recent[0].goals,s.recent[0].assists],[l.goals,l.assists],at);if(l.goals||l.assists)saw.add(l.goals&&l.assists?'both':l.goals?'only goals':'only assists');
+      const did=[l.goals&&l.goals+(l.goals>1?' goals':' goal'),l.assists&&l.assists+(l.assists>1?' assists':' assist')].filter(Boolean).join(' · ')||null;
+      for(const x of m.teams.flatMap(t=>t.men)){assert.equal(x.did,x.me?did:null,at);if(x.did)assert.ok(x.text.startsWith(x.did+' · '),x.text)}
       for(let i=0;i<m.events.length;i++){const e=m.events[i];assert.match(e.minute,/^\d+(\+\d+)?'$/);assert.ok(e.at>=0&&e.at<=1);if(i){assert.ok(e.at>=m.events[i-1].at,'out of order');assert.ok(clock(e.minute)>=clock(m.events[i-1].minute),at+' '+e.minute)}saw.add(e.kind+(e.kind==='off'?' '+e.title:''))}
       assert.deepEqual(m.ticks.map(t=>t.label),/pen|extra/.test(l.status)&&m.ticks.length===4?["0'",'HT','FT','AET']:["0'",'HT','FT']);if(l.status==='After extra time')assert.equal(m.ticks.length,4);
       assert.equal(m.on===null,l.rating===null);if(m.on)assert.ok(m.on.from>=0&&m.on.to<=1&&m.on.from<m.on.to);
@@ -263,7 +268,7 @@ const tests={
       for(const w of m.warnings)saw.add(w.replace(/: .+, about \d+ weeks?/,''));
       saw.add(l.comp.split(' · ')[0]);if(m.ticks.length===4)saw.add('extra time');
     }
-    for(const t of['goal','on','off You are taken off','off You go off injured','Injury.','standout','usual','best','extra time','U18 League','Premier League','FA Cup'])assert.ok(saw.has(t),t+' never seen: '+[...saw].join(', '));
+    for(const t of['goal','only goals','only assists','both','on','off You are taken off','off You go off injured','Injury.','standout','usual','best','extra time','U18 League','Premier League','FA Cup'])assert.ok(saw.has(t),t+' never seen: '+[...saw].join(', '));
     // an older report stays the same match while new ones are played, and goes once it is no longer kept
     const key=G.view('season').last.report,old=G.view('match',{key});let i=0;
     while(i<3){const p=G.view('pending');if(p){answer(G,p,stay);continue}G.act('next');i++}

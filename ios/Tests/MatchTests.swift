@@ -59,6 +59,10 @@ import UIKit
                 let line = row.label + ", " + row.shown
                 #expect(read.filter { $0 == line }.count == 1, "\(line) is not one item")
             }
+            // his own rating opens the card, and the best player has a card of his own under the breakdown
+            let best = try #require(match.best)
+            let order = ["Your rating", "Your rating, \(breakdown.rating.rating)", breakdown.rows[0].label + ", " + breakdown.rows[0].shown, "How it adds up", "Best on the pitch", "Best on the pitch: \(best.name), \(best.rating.rating)"]
+            #expect(read.filter(order.contains) == order)
         case .teams:
             let men = match.teams.flatMap(\.men).count
             #expect(read.filter { $0.contains(", rating ") }.count == men)
@@ -67,6 +71,53 @@ import UIKit
                 let line = "\(stat.label): \(score.home) \(stat.home), \(score.away) \(stat.away)"
                 #expect(read.contains(line))
             }
+        }
+    }
+
+    /// A career whose last four matches are one with a goal and an assist, one with neither, one with a goal and one with an assist.
+    private func scored() async throws -> (Engine, SeasonData) {
+        let engine = Engine(store: SaveStore(folder: .temporaryDirectory.appending(path: UUID().uuidString)))
+        await engine.boot()
+        await engine.start(["name": "Test Kid", "nat": "England", "pos": "AM", "side": "R", "arch": "random", "foot": "Right", "ht": 182, "frame": "Athletic", "tier": 3, "seed": "goals23"])
+        for _ in 0..<60 {
+            let season = try #require(engine.season)
+            if Set(season.recent.prefix(4).map { [$0.goals > 0, $0.assists > 0] }).count == 4 { return (engine, season) }
+            if let waiting = season.pending { await engine.act(waiting == "academy" ? "sign" : "cont") } else { await engine.act(season.phase == "youth" ? "yr" : "next") }
+        }
+        throw CancellationError()
+    }
+
+    private func words(_ goals: Int, _ assists: Int) -> String {
+        [(goals, "goal"), (assists, "assist")].filter { $0.0 > 0 }.map { "\($0) \($1)" + ($0 == 1 ? "" : "s") }.joined(separator: ", ")
+    }
+
+    @Test(arguments: [false, true]) func saysMyGoalsAndAssists(largestText: Bool) async throws {
+        try turnAccessibilityOn()
+        let (engine, season) = try await scored(), last = try #require(season.last), recent = season.recent.prefix(4)
+        let screen = try await reading(SeasonView().environment(engine), largestText: largestText, until: "Around the leagues")
+        let rows = screen.filter { $0.hasPrefix("Won ") || $0.hasPrefix("Drew ") || $0.hasPrefix("Lost ") }
+        #expect(rows.count == 4)
+        for (row, match) in zip(rows, recent) {
+            let did = words(match.goals, match.assists), rating = try #require(match.rating).rating
+            #expect(row.hasSuffix((did.isEmpty ? "" : ". " + did) + ". Your rating " + rating), "\(row)")
+            #expect(row.contains("goal") == (match.goals > 0), "\(row)")
+            #expect(row.contains("assist") == (match.assists > 0), "\(row)")
+        }
+        let rating = try #require(last.rating).rating
+        #expect(screen.contains("\(last.you). \(words(last.goals, last.assists)). Your rating \(rating)"))
+
+        for row in recent {
+            let key = try #require(row.report), rating = try #require(row.rating).rating, did = words(row.goals, row.assists)
+            let match = try #require(try await engine.view("match", ["key": key]) as MatchData?)
+            #expect(match.score.goals == row.goals)
+            #expect(match.score.assists == row.assists)
+            func read(_ part: MatchPage.Part) async throws -> [String] { try await reading(NavigationStack { ScrollView { VStack { MatchPage(match: match, part: part) } } }.environment(engine), largestText: largestText) }
+            let overview = try await read(.overview)
+            #expect(overview.contains(match.score.you + (did.isEmpty ? "" : ". " + did) + ". Your rating " + rating))
+            #expect(overview.filter { $0.contains(", Test Kid (you). ") }.count == row.goals)
+            #expect(overview.filter { $0.contains(". Assist: Test Kid (you). ") }.count == row.assists)
+            let teams = try await read(.teams), me = try #require(teams.first { $0.hasPrefix("Test Kid (you), ") })
+            #expect(did.isEmpty ? !me.contains("goal") && !me.contains("assist") : me.contains(". " + did + ", Overall "), "\(me)")
         }
     }
 
@@ -88,14 +139,14 @@ import UIKit
         unsafeBitCast(set, to: (@convention(c) (Int32) -> Void).self)(1)
     }
 
-    private func reading(_ view: some View, largestText: Bool) async throws -> [String] {
+    private func reading(_ view: some View, largestText: Bool, until: String = "Overview") async throws -> [String] {
         let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene), window = UIWindow(windowScene: scene)
         window.traitOverrides.preferredContentSizeCategory = largestText ? .accessibilityExtraExtraExtraLarge : .large
         window.rootViewController = UIHostingController(rootView: view)
         window.isHidden = false
         defer { window.isHidden = true }
         var read: [String] = []
-        for _ in 0..<100 where !read.contains("Overview") {
+        for _ in 0..<100 where !read.contains(until) {
             try await Task.sleep(for: .milliseconds(100))
             read = items(window)
         }

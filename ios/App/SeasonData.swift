@@ -4,7 +4,7 @@ struct SeasonData: Decodable, Sendable {
     struct Player: Decodable, Sendable { var name: String; var club: String; var pos: String; var age: Int; var ovr: Int; var role: String }
     struct Scorer: Decodable, Sendable { var home: Bool; var text: String }
     struct Last: Decodable, Sendable {
-        var home: String; var homeId: Int?; var away: String; var awayId: Int?; var hg: Int; var ag: Int; var rating: Double?
+        var home: String; var homeId: Int?; var away: String; var awayId: Int?; var hg: Int; var ag: Int; var rating: Double?; var goals: Int; var assists: Int
         var title: String; var status: String; var scorers: [Scorer]; var you: String
         /// What opens its report.
         var report: String
@@ -12,7 +12,7 @@ struct SeasonData: Decodable, Sendable {
     struct Stats: Decodable, Sendable { var apps: Int; var goals: Int; var assists: Int; var avg: Double? }
     struct Focus: Decodable, Sendable { var key: String; var label: String }
     struct FocusGroup: Decodable, Sendable { var name: String?; var options: [Focus] }
-    struct Match: Decodable, Sendable { var opp: String; var gf: Int; var ga: Int; var result: String; var rating: Double?; var note: String; var report: String? }
+    struct Match: Decodable, Sendable { var opp: String; var gf: Int; var ga: Int; var result: String; var rating: Double?; var goals: Int; var assists: Int; var note: String; var report: String? }
     struct Place: Decodable, Sendable { var pos: Int; var club: String; var gd: Int; var pts: Int; var me: Bool }
 
     struct Headline: Decodable, Sendable {
