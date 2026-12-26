@@ -430,12 +430,13 @@ private struct CupLine: View {
 
 /// The ties of the round a cup is in, once asked for.
 private struct DrawList: View {
+    @Environment(\.accessibilityReduceMotion) private var calm
     let draw: LeagueData.Draw
     @State private var open = false
 
     var body: some View {
         Line()
-        Button { open.toggle() } label: {
+        Button { withAnimation(calm ? nil : .snappy) { open.toggle() } } label: {
             Text((open ? "Hide the " : "Show the ") + (draw.round ?? "round").lowercased() + (draw.ties.count == 1 ? "" : " matches")).fontWeight(.semibold).foregroundStyle(Theme.accent).multilineTextAlignment(.leading)
                 .padding(.vertical, 8).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(.rect)
         }

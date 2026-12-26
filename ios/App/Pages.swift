@@ -126,6 +126,7 @@ struct PageTitle: View {
 
 /// A card with the first few of a list, and a button for the rest.
 struct ShortList<Item, RowView: View>: View {
+    @Environment(\.accessibilityReduceMotion) private var calm
     let title: String
     let items: [Item]
     let limit: Int
@@ -140,7 +141,7 @@ struct ShortList<Item, RowView: View>: View {
             }
             if items.count > limit {
                 Line()
-                Button { open.toggle() } label: {
+                Button { withAnimation(calm ? nil : .snappy) { open.toggle() } } label: {
                     Text(open ? "Show fewer" : all).fontWeight(.semibold).foregroundStyle(Theme.accent).multilineTextAlignment(.leading)
                         .padding(.vertical, 8).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(.rect)
                 }

@@ -39,6 +39,7 @@ struct StatsContent: View {
 
 /// One breakdown. A long one starts with its first ten rows.
 private struct StatCard: View {
+    @Environment(\.accessibilityReduceMotion) private var calm
     let section: StatsData.Section
     let keeper: Bool
     @State private var open = false
@@ -49,7 +50,7 @@ private struct StatCard: View {
             StatTable(rows: (open ? section.rows : Array(section.rows.prefix(limit))) + (section.before.map { [$0] } ?? []), keeper: keeper)
             if section.rows.count > limit {
                 Line()
-                Button { open.toggle() } label: {
+                Button { withAnimation(calm ? nil : .snappy) { open.toggle() } } label: {
                     Text(open ? "Show fewer" : "Show all \(section.rows.count)").fontWeight(.semibold).foregroundStyle(Theme.accent).padding(.vertical, 8).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(.rect)
                 }
                 .buttonStyle(.plain)
