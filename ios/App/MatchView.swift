@@ -76,8 +76,8 @@ private struct Timeline: View {
     private func row(_ event: MatchData.Event) -> some View {
         let minute = Text(event.minute).font(.subheadline).foregroundStyle(Theme.secondary).monospacedDigit()
         let names = VStack(alignment: .leading, spacing: 0) {
-            Text(event.title).fontWeight(event.me ? .bold : .regular)
-            if let text = event.text { Text(text).font(.footnote).foregroundStyle(Theme.secondary) }
+            Text(event.title).fontWeight(event.me && !event.assisted ? .bold : .regular)
+            if let text = event.text { Text(text).font(.footnote).fontWeight(event.assisted ? .bold : .regular).foregroundStyle(event.assisted ? .white : Theme.secondary) }
         }
         return Group {
             if textSize.isAccessibilitySize {
@@ -227,7 +227,7 @@ private struct LineUp: View {
 
     private func rows(_ men: [MatchData.Man]) -> some View {
         ForEach(Array(men.enumerated()), id: \.offset) { _, man in
-            LinkRow(page: man.me ? .player(id: nil, name: man.name) : man.id.map { .player(id: $0, name: man.name) }, title: man.name.orYou(man.me), note: man.text, value: man.rating.rating, strong: man.me, first: false,
+            LinkRow(page: man.me ? .player(id: nil, name: man.name) : man.id.map { .player(id: $0, name: man.name) }, title: man.name.orYou(man.me), note: man.text, strongNote: man.did, value: man.rating.rating, strong: man.me, first: false,
                     spoken: "\(man.name.orYou(man.me)), \(man.job), rating \(man.rating.rating). \(man.text.replacing(" · ", with: ", ").replacing("'", with: " minutes"))", identifier: "man") { Mark(text: man.pos, size: 36, style: .caption) }
         }
     }

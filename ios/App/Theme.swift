@@ -117,6 +117,30 @@ struct RatingPill: View {
     }
 }
 
+/// His goals and assists in a match, each with its icon, or nothing when he has neither.
+struct Tally: View {
+    let goals: Int
+    let assists: Int
+
+    var body: some View {
+        if goals + assists > 0 {
+            HStack(spacing: 10) {
+                if goals > 0 { count(goals, "soccerball") }
+                if assists > 0 { count(assists, "shoe.fill") }
+            }
+            .font(.subheadline.bold()).monospacedDigit().fixedSize()
+        }
+    }
+
+    private func count(_ number: Int, _ icon: String) -> some View { HStack(spacing: 4) { Image(systemName: icon); Text("\(number)") } }
+
+    /// ". 2 goals, 1 assist", to go after a sentence, or nothing.
+    var spoken: String {
+        let parts = [(goals, "goal"), (assists, "assist")].filter { $0.0 > 0 }.map { "\($0) \($1)" + ($0 == 1 ? "" : "s") }
+        return parts.isEmpty ? "" : ". " + parts.joined(separator: ", ")
+    }
+}
+
 extension Double {
     var rating: String { formatted(.number.precision(.fractionLength(1))) }
 }

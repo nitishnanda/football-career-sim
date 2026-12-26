@@ -192,6 +192,8 @@ struct LinkRow<Leading: View>: View {
     let page: Page?
     let title: String
     var note: String?
+    /// The part of the note that stands out.
+    var strongNote: String?
     var value: String?
     var strong = false
     var first = false
@@ -224,10 +226,19 @@ struct LinkRow<Leading: View>: View {
     private var names: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(title).fontWeight(strong ? .bold : .regular)
-            if let note { Text(note.stacked(textSize)).font(.footnote).foregroundStyle(Theme.secondary) }
+            if let note { Text(marked(note)).font(.footnote).foregroundStyle(Theme.secondary) }
         }
         .multilineTextAlignment(.leading)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func marked(_ note: String) -> AttributedString {
+        var text = AttributedString(note.stacked(textSize))
+        if let strongNote, let range = text.range(of: strongNote.stacked(textSize)) {
+            text[range].font = .footnote.bold()
+            text[range].foregroundColor = .white
+        }
+        return text
     }
 
     @ViewBuilder private var number: some View { if let value { Text(value).fontWeight(.semibold).monospacedDigit().fixedSize() } }

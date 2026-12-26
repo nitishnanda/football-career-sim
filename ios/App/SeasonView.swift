@@ -51,17 +51,20 @@ struct ScoreCard: View {
                 .accessibilityIdentifier(isLast ? "last-match" : "score")
             Line()
             Pair {
-                Text(match.you).font(.subheadline)
+                Text(match.you).font(.subheadline).multilineTextAlignment(.leading)
             } trailing: {
+                tally
                 if let rating = match.rating { RatingPill(rating: rating) }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(match.you + (match.rating.map { ". Your rating \($0.rating)" } ?? ""))
+            .accessibilityLabel(match.you + tally.spoken + (match.rating.map { ". Your rating \($0.rating)" } ?? ""))
             if isLast { LinkRow(page: .match(key: match.report), title: "Match report", first: false, identifier: "match-report") }
         }
         .padding(EdgeInsets(top: 16, leading: 18, bottom: 6, trailing: 18))
         .card()
     }
+
+    private var tally: Tally { Tally(goals: match.goals, assists: match.assists) }
 
     private var wide: some View {
         VStack(spacing: 0) {
@@ -229,7 +232,7 @@ private struct RecentMatch: View {
                 }
                 .padding(.vertical, 14)
             } else {
-                HStack(spacing: 12) { result; opponent.frame(maxWidth: .infinity, alignment: .leading); score; rating; arrow }.frame(minHeight: 62)
+                HStack(spacing: 12) { result; opponent.frame(maxWidth: .infinity, alignment: .leading); score; rating; arrow }.padding(.vertical, 8).frame(minHeight: 62)
             }
         }
     }
@@ -248,8 +251,11 @@ private struct RecentMatch: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(match.opp)
             Text(match.note.stacked(textSize)).font(.footnote).foregroundStyle(Theme.secondary)
+            tally.padding(.top, 2)
         }
     }
+
+    private var tally: Tally { Tally(goals: match.goals, assists: match.assists) }
 
     private var score: some View { Text("\(match.gf)–\(match.ga)").fontWeight(.semibold).monospacedDigit().fixedSize() }
 
@@ -257,7 +263,7 @@ private struct RecentMatch: View {
 
     private var spoken: String {
         let how = ["W": "Won", "L": "Lost"][match.result] ?? "Drew"
-        return "\(how) \(match.gf) to \(match.ga) against \(match.opp). \(match.note.replacing(" · ", with: ", ")). " + (match.rating.map { "Your rating \($0.rating)" } ?? "No rating")
+        return "\(how) \(match.gf) to \(match.ga) against \(match.opp). \(match.note.replacing(" · ", with: ", "))\(tally.spoken). " + (match.rating.map { "Your rating \($0.rating)" } ?? "No rating")
     }
 }
 

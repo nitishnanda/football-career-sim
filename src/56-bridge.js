@@ -160,7 +160,7 @@ const GAME=(()=>{
       fitness:me.inj>0?'Injured, '+plural(me.inj,'matchday')+' out':me.sus>0?'Suspended':cond()+'%',
       stats:{apps:my('ap'),goals:my('g'),assists:my('a'),avg:avg(my('rs'),my('rn'))},
       focus:me.focus?{key:me.focus,label:fLabel(me.focus)}:null,focuses:focuses(),
-      recent:(ST.mineLog||[]).slice(-14).reverse().map((l,i)=>Object.assign(logRow(l),{note:short(l.c)+(HOW[l.m]?' · '+HOW[l.m]:''),report:H[i]&&H[i].c===l.c&&H[i].wk===l.wk?matchKey(H[i]):null})),   // both lists get every match; one from an old save can lack a report
+      recent:(ST.mineLog||[]).slice(-14).reverse().map((l,i)=>Object.assign(logRow(l),{goals:l.g||0,assists:l.a||0,note:short(l.c)+(HOW[l.m]?' · '+HOW[l.m]:''),report:H[i]&&H[i].c===l.c&&H[i].wk===l.wk?matchKey(H[i]):null})),   // both lists get every match; one from an old save can lack a report
       table:c?table(c.lg).map((x,i)=>({pos:i+1,club:x.name,clubId:logo(x.name),p:played(x.t),gd:x.t.gf-x.t.ga,pts:x.t.p,me:x.id===me.cl})):[],
       next:upcoming(1)[0]||null,unread:unreadMail(),news:(ST.news||[]).map(x=>({kind:x.k,text:x.t,when:week(x.s)}))};
   }
@@ -189,16 +189,17 @@ const GAME=(()=>{
     if(off)evs.push({t:iv[1],kind:'off',title:l.red?'You are sent off':l.inj?'You go off injured':'You are taken off'});
     let h=0,a=0;
     const events=evs.sort((x,y)=>x.t-y.t).map(({t,e,kind,title})=>{
-      if(!e)return{at:at(t),minute:min(t),kind,home:null,title,text:null,score:null,me:true};
+      if(!e)return{at:at(t),minute:min(t),kind,home:null,title,text:null,score:null,me:true,assisted:false};
       if(e.s)a++;else h++;
-      return{at:at(t),minute:(e.mt||e.m)+"'",kind:'goal',home:!e.s,title:you(e.n,e.me),text:e.a?'Assist: '+you(e.a,e.am):null,score:h+'–'+a,me:!!(e.me||e.am)};
+      return{at:at(t),minute:(e.mt||e.m)+"'",kind:'goal',home:!e.s,title:you(e.n,e.me),text:e.a?'Assist: '+you(e.a,e.am):null,score:h+'–'+a,me:!!(e.me||e.am),assisted:!!e.am};
     });
     const side=i=>{
       const name=i?l.a:l.h;
       return{name,clubNo:nation(l)?null:clubNo(name),clubId:nation(l)?null:badge(name),home:!i,men:((l.lu||[])[i]||[]).map(x=>{
-        const p=x.me?null:ST.W.pl[x.id],him=p&&p.n===x.n?p:null,sd=x.me?me.sd:him?him.sd:null;   // the number of a player who stopped goes to a new one
+        const p=x.me?null:ST.W.pl[x.id],him=p&&p.n===x.n?p:null,sd=x.me?me.sd:him?him.sd:null,did=[x.g&&plural(x.g,'goal'),x.a&&plural(x.a,'assist')].filter(Boolean);   // the number of a player who stopped goes to a new one
         return{id:him&&him.cl>=0?x.id:null,name:x.n,pos:plab({pos:x.pos,sd}),job:job(x.pos,sd),sub:!!x.sub,rating:x.r,me:!!x.me,
-          text:[x.g&&plural(x.g,'goal'),x.a&&plural(x.a,'assist'),'Overall '+Math.round(x.o),plural(x.m,'minute'),x.on!=null&&'On '+min(x.on),x.off!=null&&'Off '+min(x.off)].filter(Boolean).join(' · ')};
+          did:x.me&&did.length?did.join(' · '):null,   // what his text starts with, to stand out
+          text:[...did,'Overall '+Math.round(x.o),plural(x.m,'minute'),x.on!=null&&'On '+min(x.on),x.off!=null&&'Off '+min(x.off)].filter(Boolean).join(' · ')};
       })};
     };
     const t=l.ts,stat=(label,x,y,f)=>({label,home:f?f(x):String(x),away:f?f(y):String(y),share:x+y?Math.round(x/(x+y)*100):50});
