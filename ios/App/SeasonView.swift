@@ -67,6 +67,9 @@ struct ScoreCard: View {
 
     private var tally: Tally { Tally(goals: match.goals, assists: match.assists) }
 
+    /// The score rolls when the last match becomes another one, and never in a report.
+    private var rolling: String? { isLast ? match.report : nil }
+
     private var wide: some View {
         VStack(spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
@@ -83,6 +86,7 @@ struct ScoreCard: View {
                 }
                 .font(.system(size: digits, weight: .bold)).monospacedDigit().tracking(-1)
                 .lineLimit(1).fixedSize()
+                .rolls(with: rolling)
                 .frame(minHeight: 80)   // as tall as a badge and a name, so the score sits in the middle of them
                 side(match.away, match.awayId)
             }
@@ -122,7 +126,7 @@ struct ScoreCard: View {
             HStack {
                 ClubBadge(name: name, clubId: id)
                 Spacer()
-                Text("\(score)").font(.largeTitle.bold()).monospacedDigit()
+                Text("\(score)").font(.largeTitle.bold()).monospacedDigit().rolls(with: rolling)
             }
             Text(name).font(.subheadline.weight(.semibold))
             goals(home: home)
@@ -154,7 +158,7 @@ private struct YourSeason: View {
         let shown = [("Apps", "\(stats.apps)"), ("Goals", "\(stats.goals)"), ("Assists", "\(stats.assists)"), ("Rating", average ?? "–")]
         Card(title: "Your season", inset: .rows) {
             if textSize.isAccessibilitySize {
-                ForEach(shown, id: \.0) { Row(label: $0, value: $1, first: $0 == "Apps") }
+                ForEach(shown, id: \.0) { Row(label: $0, value: $1, first: $0 == "Apps") }.rolls(with: stats)
             } else {
                 HStack(spacing: 0) {
                     ForEach(shown, id: \.0) { name, value in
@@ -165,6 +169,7 @@ private struct YourSeason: View {
                         .frame(maxWidth: .infinity)
                     }
                 }
+                .rolls(with: stats)
                 .padding(.top, 16)
                 .padding(.bottom, 14)
                 .accessibilityElement(children: .ignore)

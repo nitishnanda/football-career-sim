@@ -141,6 +141,19 @@ struct Tally: View {
     }
 }
 
+/// Numbers that roll to their new values when a match has been played.
+private struct Rolling<Value: Equatable>: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var calm
+    let value: Value
+
+    func body(content: Content) -> some View { content.contentTransition(calm ? .identity : .numericText()).animation(calm ? nil : .snappy, value: value) }
+}
+
+extension View {
+    /// Nil keeps them still.
+    func rolls(with value: (some Equatable)?) -> some View { modifier(Rolling(value: value)) }
+}
+
 extension Double {
     var rating: String { formatted(.number.precision(.fractionLength(1))) }
 }
