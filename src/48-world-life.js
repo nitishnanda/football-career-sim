@@ -130,12 +130,14 @@ function releaseVeterans(g){
 }
 
 /* ---------- managers ---------- */
-function genMgr(c){const g=R('mgr|'+c.id+'|'+ST.season),p=POOLS[poolOf(LGN[c.lg].country)]||POOLS[Object.keys(POOLS)[0]];return g.pick(p[0])+' '+g.pick(p[1])}
+// c.exm: the managers this club sacked and when. It does not take one back for 3 seasons, from the free list, from another club or as a new name
+const sackedHere=(c,n)=>(c.exm||[]).some(x=>x.n===n&&ST.season-x.s<=3);
+function genMgr(c){const g=R('mgr|'+c.id+'|'+ST.season),p=POOLS[poolOf(LGN[c.lg].country)]||POOLS[Object.keys(POOLS)[0]];let n;do n=g.pick(p[0])+' '+g.pick(p[1]);while(sackedHere(c,n));return n}
 function appoint(c,g,depth){
   const W=ST.W;W.mfree=W.mfree||[];
   // first choice: a manager overachieving at a smaller club; then the best recently-sacked one; then a new face
-  const poach=depth<1?W.clubs.filter(x=>x.id!==c.id&&x.mgr&&x.base<c.base-2&&x.base>c.base-14&&posOf(x)<=boardGoal(x).max-2).sort((a,b)=>b.base-a.base)[0]:null;
-  const fa=W.mfree.filter(m=>m.lvl>=c.base-8&&ST.season-m.s<=4).sort((a,b)=>b.lvl-a.lvl)[0];
+  const poach=depth<1?W.clubs.filter(x=>x.id!==c.id&&x.mgr&&!sackedHere(c,x.mgr)&&x.base<c.base-2&&x.base>c.base-14&&posOf(x)<=boardGoal(x).max-2).sort((a,b)=>b.base-a.base)[0]:null;
+  const fa=W.mfree.filter(m=>m.lvl>=c.base-8&&ST.season-m.s<=4&&!sackedHere(c,m.n)).sort((a,b)=>b.lvl-a.lvl)[0];
   if(poach&&g.chance(.55)){c.mgr=poach.mgr;poach.mgr=null;appoint(poach,g,depth+1);return'from '+poach.name}
   if(fa&&g.chance(.8)){c.mgr=fa.n;W.mfree.splice(W.mfree.indexOf(fa),1);return'after leaving '+fa.from}
   c.mgr=genMgr(c);return'his first job at this level';
@@ -143,6 +145,7 @@ function appoint(c,g,depth){
 function sack(c,g,why){
   const W=ST.W,me=ST.me;W.mfree=W.mfree||[];const old=mgr(c);
   W.mfree.push({n:old,lvl:c.base,s:ST.season,from:c.name});if(W.mfree.length>60)W.mfree.shift();
+  c.exm=(c.exm||[]).filter(x=>ST.season-x.s<=3);c.exm.push({n:old,s:ST.season});
   const how=appoint(c,g,0);c.ea=(c.ea||0)+.04;   // a small new-manager bounce
   W.mchanges=(W.mchanges||0)+1;
   if(c.lg<NTOP||c.id===me.cl)addNews('mg',`${c.name} sack ${old} ${why}; ${c.mgr} takes over (${how})`);

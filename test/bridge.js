@@ -220,7 +220,7 @@ const tests={
     assert.ok(f.flatMap(x=>x.options).some(o=>o.label==='Finishing'));
   },
   'the match report: every goal, line-up, stat and rating adds up'(){
-    const{G,st}=new Function(js+'\nreturn{G:GAME,st:()=>ST}')();G.start({name:'Report',nat:'England',pos:'W',side:'L',tier:3,seed:'bridge'});
+    const{G,st}=new Function(js+'\nreturn{G:GAME,st:()=>ST}')();G.start({name:'Report',nat:'England',pos:'W',side:'L',tier:3,seed:'report'});
     assert.equal(G.view('match'),null,'a child has no matches');toPro(G);
     const saw=new Set(),clock=m=>{const[a,b]=m.replace("'",'').split('+').map(Number);return a+(b||0)/100};let n=0,played=0;
     while(n++<520&&played<330){
@@ -538,6 +538,17 @@ const H=engine();assert.equal(H.load(unpack(good)),true,'the plain JSON file the
     for(const t of['After the first leg','On aggregate'])assert.ok(notes.has(t),[...notes].join(', '));
     const es=G.view('league',{lg:1,tab:'cups'});assert.deepEqual(es.cups.map(c=>c.name),['Champions League','Copa del Rey','Europa League']);assert.ok(es.cups[0].rows.some(x=>x.title.startsWith('Spanish clubs')));
     assert.deepEqual(G.view('league',{lg:101,tab:'cups'}).cups.map(c=>c.name),['Europa League']);
+  },
+  'managers: a club does not bring back a manager it sacked in the last 3 seasons, other clubs can'(){
+    const E=new Function(js+'\nreturn{GAME,sack,mgr,R,getST:()=>ST}')();E.GAME.start({name:'Boss',nat:'England',pos:'ST',tier:3,seed:'bridge'});toPro(E.GAME);
+    const ST=E.getST(),g=E.R('managers'),from=new Map(),back=[];let elsewhere=0,later=0;
+    for(let y=0;y<8;y++,ST.season++)for(let half=0;half<2;half++)for(const c of ST.W.clubs){   // everybody is sacked twice a season
+      const old=E.mgr(c),his=from.get(old)||from.set(old,new Map()).get(old);his.set(c.id,ST.season);
+      E.sack(c,g,'');const now=from.get(c.mgr);if(!now)continue;
+      const s=now.get(c.id);if(s==null)elsewhere++;else if(ST.season-s<=3)back.push(`${c.name}: ${c.mgr}, sacked ${ST.season-s} seasons ago`);else later++;
+    }
+    assert.equal(back.length,0,back.length+' came back, such as '+back.slice(0,3).join('; '));
+    assert.ok(elsewhere,'no sacked manager found another club');assert.ok(later,'nobody came back after 3 seasons');
   }
 };
 let bad=0;const only=process.env.ONLY;
