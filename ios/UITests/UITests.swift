@@ -48,7 +48,7 @@ final class UITests: XCTestCase {
     @MainActor private func seasonScreen(_ name: String, size: String) throws {
         let app = demo("-UIPreferredContentSizeCategoryName", size)
         continueAfterFailure = true   // the pictures help to see what is wrong
-        let shots = ProcessInfo.processInfo.environment["SHOTS"].map { URL(filePath: $0) }
+        let shots = ProcessInfo.processInfo.environment["SHOTS"].flatMap { $0.isEmpty ? nil : URL(filePath: $0) }
         func shoot(_ part: String) throws { if let shots { try XCUIScreen.main.screenshot().pngRepresentation.write(to: shots.appending(path: "\(name)-\(part).png")) } }
         func rows(_ id: String) -> [XCUIElement] { app.descendants(matching: .any).matching(identifier: id).allElementsBoundByIndex }
 
