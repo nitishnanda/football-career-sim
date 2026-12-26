@@ -49,20 +49,48 @@ import UIKit
         let engine = try await engine(until: until), career = try #require(try await engine.view("career") as CareerData?)
         let read = try await reading(engine, largestText: largestText)
         for item in read { print("VOICEOVER career \(largestText ? "largest" : "usual"): \(item)") }
-        #expect(career.trophies.isEmpty == (until == nil))
-        let one = "[\\d.,]+", season = "20\\d\\d/\\d\\d, .+, (1 app|(?!1 )\\d+ apps), (1 goal|(?!1 )\\d+ goals), (1 assist|(?!1 )\\d+ assists), (average rating [\\d.]+|no rating)"
-        let country = largestText ? ["Caps, \\d+", "Goals, \\d+", "Assists, \\d+", "Rating, .+"] : ["Caps \\d+, goals \\d+, assists \\d+, (average rating [\\d.]+|no rating yet)"]
+        if until != nil { #expect(!career.trophies.isEmpty) }   // the young player has one in some worlds
+        let one = "[\\d.,]+", season = "20\\d\\d/\\d\\d, .+, (1 app|(?!1 )\\d+ apps), (1 goal|(?!1 )\\d+ goals), (1 assist|(?!1 )\\d+ assists), (rating [\\d.]+|no rating)"
+        let club = "Club career, Apps \\d+, Goals \\d+, Assists \\d+, Rating [\\d.]+, Minutes [\\d,]+", country = career.country.caps == 0 ? "No matches for England yet" : "My country, Caps \\d+, Goals \\d+, Assists \\d+, Rating [\\d.]+"
         let expected = ["20\\d\\d/\\d\\d · Season \\d+", "Test Kid, overall \\d\\d\\. .+, Age \\d\\d, England", "Attributes"] + career.attributes.map { "\($0.label): \\d+, collapsed" }
             + ["When you peak"] + (largestText && (engine.season?.player.age ?? 0) >= 16 ? ["You, \\d\\d"] : [])
             + career.peaks.map { "\($0.label), best from age \\d\\d to \\d\\d\\. (Still to come|Behind you|You are there now, at \\d\\d)" }
             + ["Contract", "Wage, €\(one)k a week", "Runs until, 20\\d\\d", "Market value, €\(one)[Mk]", "Trophies"]
             + (career.trophies.isEmpty ? ["Nothing won yet"] : career.trophies.map { "\($0.name), won (once|\\d+ times): 20.+" })
-            + ["England"] + country + ["Seasons"] + career.seasons.filter { $0.ovr != nil }.map { _ in season } + ["Show childhood seasons"]
+            + ["Club career", club, "My country", country, "Season by season"] + career.seasons.filter { $0.ovr != nil }.map { _ in season + ": collapsed" } + ["Show childhood seasons"]
         let start = try #require(read.firstIndex { $0.contains(" · Season ") }, "\(read)"), found = Array(read[start...].prefix(expected.count))
         try #require(found.count == expected.count, "\(read)")
         for (item, pattern) in zip(found, expected) { #expect(item.range(of: "^(\(pattern))$", options: .regularExpression) != nil, "\(item) is not \(pattern)") }
         let bar = ["Career", "Your player and settings"]
         for item in read[..<start] + read[(start + expected.count)...] where !bar.contains(item) { Issue.record("one item too many: \(item)") }
+    }
+
+    private static let half = #"{"name":"%","apps":12,"goals":7,"assists":1,"cleanSheets":3,"minutes":1040,"avg":7.254,"won":8,"drawn":1,"lost":3}"#
+    private static let bare = #"{"name":"Before 2031/32","apps":90,"goals":40,"assists":11,"cleanSheets":null,"minutes":null,"avg":7.1,"won":null,"drawn":null,"lost":null}"#
+
+    /// A career with older seasons that only have totals: every line says what it knows, and a goalkeeper hears clean sheets.
+    @Test(arguments: [false, true], [false, true]) func readsTheStats(keeper: Bool, largestText: Bool) async throws {
+        try turnAccessibilityOn()
+        func line(_ name: String) -> String { Self.half.replacing("%", with: name) }
+        let opponents = (1...12).map { line("Club \($0)") }.joined(separator: ",")
+        let json = #"{"keeper":\#(keeper),"since":"2031/32","total":\#(line("Club career")),"sections":[{"key":"competition","title":"By competition","rows":[\#(line("FA Cup"))],"before":\#(Self.bare)},"#
+            + #"{"key":"opponent","title":"By opponent","rows":[\#(opponents)],"before":null}],"records":[{"label":"Debut","value":"2029/30","text":"For Arsenal. The match was not saved"},{"label":"Hat-tricks","value":"2","text":null}]}"#
+        let stats = try JSONDecoder().decode(StatsData.self, from: Data(json.utf8))
+        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene), window = UIWindow(windowScene: scene)
+        window.traitOverrides.preferredContentSizeCategory = largestText ? .accessibilityExtraExtraExtraLarge : .large
+        window.rootViewController = UIHostingController(rootView: ScrollView { VStack { StatsContent(stats: stats) } })
+        window.isHidden = false
+        defer { window.isHidden = true }
+        var read: [String] = []
+        for _ in 0..<100 where read.last?.hasPrefix("Hat-tricks") != true { try await Task.sleep(for: .milliseconds(100)); read = items(window) }
+        for item in read { print("VOICEOVER stats \(largestText ? "largest" : "usual"): \(item)") }
+        let did = keeper ? "3 clean sheets" : "7 goals, 1 assist", full = ", 12 apps, \(did), 1,040 minutes, rating 7.25, won 8, drawn 1, lost 3"
+        #expect(read.contains("FA Cup" + full))
+        #expect(read.contains("Before 2031/32, 90 apps, " + (keeper ? "" : "40 goals, 11 assists, ") + "rating 7.10"))
+        #expect(read.filter { $0.hasPrefix("Club ") && $0.hasSuffix(full) }.count == 10, "\(read)")
+        #expect(read.contains("Show all 12") && read.contains("Debut, 2029/30, For Arsenal. The match was not saved") && read.contains("Hat-tricks, 2"))
+        #expect(read.contains { $0.hasPrefix("The breakdown starts from 2031/32.") })
+        #expect(!read.contains { $0.contains("G") && $0.count < 3 }, "the column titles are read")
     }
 
     /// A goalkeeper's groups have nothing inside, and a child has no seasons, contract or trophies yet.

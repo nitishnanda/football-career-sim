@@ -103,9 +103,10 @@ function consult(){
   addMsg('club','Manager meeting: '+mgr(hc),`${mgr(hc)} sees you as ${ROLEN[r].toLowerCase()} next season at ${hc.name}. ${r==='starter'?'He wants to build the side around you.':r==='rotation'?'He expects you to push for a place.':'He suggests going out on loan for minutes.'}`);
   logArch('Met '+mgr(hc));
 }
+function matchDay(w){let d=new Date(Date.UTC(ST.season,7,15));while(d.getUTCDay()!==6)d=new Date(d.getTime()+864e5);return new Date(d.getTime()+(w-1)*7*864e5)}
+const matchYear=w=>matchDay(w).getUTCFullYear();
 function matchDate(w,key){
-  let d=new Date(Date.UTC(ST.season,7,15));while(d.getUTCDay()!==6)d=new Date(d.getTime()+864e5);
-  d=new Date(d.getTime()+(w-1)*7*864e5);
+  const d=matchDay(w);
   return['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getUTCDay()]+' '+d.getUTCDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()]+' · '+['12:30','15:00','17:30','20:00'][hashStr(w+'|'+key)%4];
 }
 

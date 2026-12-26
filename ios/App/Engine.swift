@@ -32,7 +32,7 @@ final class Engine: NSObject {
     private(set) var note: String?
     /// The sheet that is open. A decision opens its own; closing it leaves the decision waiting.
     var sheet: Sheet?
-    enum Sheet: String, Identifiable { case create, decision; var id: Self { self } }
+    enum Sheet: String, Identifiable { case create, decision, club, country; var id: Self { self } }
     /// Something to tell the player, shown as an alert.
     var message: String?
 

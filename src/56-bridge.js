@@ -358,25 +358,69 @@ const GAME=(()=>{
     for(const a of ST.me.aw)if(!/: #\d+$/.test(a.t))add('award',full(a.t),a.s);   // a place on the Ballon d'Or list is not a prize
     return out;
   }
+  const live=()=>ST.phase==='play'&&pend()!=='offers',keeper=()=>ST.me.pos==='GK';   // once the offers are in, the season has its row
   function seasons(){
-    const me=ST.me,row=(r,u18,p)=>({season:r.s,age:r.age,club:r.club+(u18?' U18':''),clubId:logo(r.club.replace(/ Academy$/,'')),apps:p.ap,goals:p.g,assists:p.a,avg:r.avg?r2(r.avg):null,ovr:r.youth?null:r.ovr,youth:!!(r.youth||u18),loan:!!r.loan});
+    const me=ST.me,row=(r,u18,p)=>({season:r.s,age:r.age,club:r.club+(u18?' U18':''),clubId:logo(r.club.replace(/ Academy$/,'')),apps:p.ap,goals:p.g,assists:p.a,cleanSheets:keeper()&&r.by?total(r.by[u18?'y':'c'])[4]:null,avg:r.avg?r2(r.avg):null,ovr:r.youth?null:r.ovr,youth:!!(r.youth||u18),loan:!!r.loan,groups:r.by?groupsOf(r.by,u18):null});
     const L=me.rows.map(r=>{const u18=!r.youth&&!r.ap&&!!r.y;return row(r,u18,u18?r.y:r)});
-    if(ST.phase==='play'&&pend()!=='offers')L.push(row({s:label(ST.season),age:me.age,club:clubName(),loan:me.parent>=0,avg:avg(my('rs'),my('rn')),ovr:me.ovr},me.role==='youth',{ap:my('ap'),g:my('g'),a:my('a')}));
+    if(live())L.push(row({s:label(ST.season),age:me.age,club:clubName(),loan:me.parent>=0,avg:avg(my('rs'),my('rn')),ovr:me.ovr,by:me.ss.by},me.role==='youth',{ap:my('ap'),g:my('g'),a:my('a')}));
     return L.reverse();
   }
+
+  /* ---------- career stats, from the totals of src/41-career-stats.js ---------- */
+  const NATC={Qualifier:'Qualifiers',Friendly:'Friendlies'},zero=()=>[0,0,0,0,0,0,0,0,0,0],plus=(a,b)=>a.map((x,i)=>x+b[i]),total=o=>Object.values(o).reduce(plus,zero());
+  // x is a line. Without the detail (a season from before it was saved) only matches, goals, assists and the rating are known
+  const lineOut=(name,x,detail=true)=>{const d=i=>detail?x[i]:null;return{name,apps:x[0],goals:x[2],assists:x[3],cleanSheets:keeper()?d(4):null,minutes:d(5),avg:avg(x[6],x[0]),won:d(7),drawn:d(8),lost:d(9)}};
+  const most=(a,b)=>b[1][0]-a[1][0]||(a[0]<b[0]?-1:1),linesOf=(o,sort=most)=>Object.entries(o).sort(sort).map(([k,x])=>lineOut(k,x));
+  const regroup=(L,f)=>{const o={};for(const by of L)for(const k in by)sumLine(o,f(k),by[k]);return o},natComp=k=>{const c=k.split('|')[0];return NATC[c]||c};
+  // a season's competitions: those of the team he was in, then the country's, then the other team's when he was in both
+  const groupsOf=(by,u18)=>[[null,u18?by.y:by.c],[ST.me.nat,regroup([by.n],natComp)],u18?['First team',by.c]:['Youth team, not in the totals',by.y]].map(([name,o])=>({name,rows:linesOf(o)})).filter(g=>g.rows.length);
+  function clubStats(){
+    const me=ST.me,S=me.cst,L=me.rows.filter(r=>!r.youth).map(r=>({s:r.s,club:r.club,by:r.by,x:r.by?total(r.by.c):[r.ap,0,r.g,r.a,0,0,(r.avg||0)*r.ap,0,0,0]}));
+    if(live())L.push({s:label(ST.season),club:clubName(),by:me.ss.by,x:me.ss.by?total(me.ss.by.c):[clubSS(me,'ap'),0,clubSS(me,'g'),clubSS(me,'a'),0,0,clubSS(me,'rs'),0,0,0]});
+    const full=L.filter(r=>r.by),bare=L.filter(r=>!r.by&&r.x[0]),since=bare.length?(full[0]||{s:label(ST.season+(live()?1:0))}).s:null;
+    const gap=bare.reduce((t,r)=>plus(t,r.x),zero()),all=L.reduce((t,r)=>plus(t,r.x),zero()),known=!since||full.some(r=>r.x[0]),before=since?lineOut('Before '+since,gap,false):null;
+    const clubs={},seen={};for(const r of L)if(r.x[0]){sumLine(clubs,r.club,r.x);if(r.by)seen[r.club]=1}
+    const best=(a,b)=>(keeper()?b[1][4]-a[1][4]:b[1][2]+b[1][3]-a[1][2]-a[1][3])||most(a,b),part=(key,title,rows,b)=>({key,title,rows,before:b});
+    return{keeper:keeper(),since,total:lineOut('Club career',all,known),sections:!all[0]?[]:[
+      part('club','By club',Object.entries(clubs).sort(most).map(([k,x])=>lineOut(k,x,!!seen[k])),null),
+      part('competition','By competition',linesOf(regroup(full.map(r=>r.by.c),k=>k)),before),
+      part('manager','By manager',linesOf(S.mgr),before),
+      part('opponent','By opponent',linesOf(S.opp,best),before),
+      part('venue','Home and away',['Home','Away','Neutral ground'].filter(k=>S.ha[k]).map(k=>lineOut(k,S.ha[k])),before)],
+      records:all[0]?records(since,L):[]};
+  }
+  function records(since,L){
+    const r=ST.me.cst.rec,from=since?'Counted since '+since:null,row=(label,value,...text)=>({label,value:String(value),text:text.filter(Boolean).join(' · ')||null});
+    const say=m=>(m.h?m.t+' '+m.gf+'–'+m.ga+' '+m.o:m.o+' '+m.ga+'–'+m.gf+' '+m.t)+' · '+m.c;
+    // when the match is from before this was saved, the season totals still tell which season it was
+    const first=(name,m,i)=>{const y=L.find(y=>y.x[i]);return m?row(name,m.s,say(m)):y?row(name,y.s,'For '+y.club+'. The match was not saved'):row(name,'None yet')};
+    const debut=first('Debut',r.deb,0),stars=row('Player of the match',r.pm,from,r.pmGap&&'Some matches of the first season counted are missing');
+    if(keeper())return[debut,stars];
+    return[debut,first('First goal',r.goal,2),row('Hat-tricks',r.hat,from),row('Most goals in a match',r.most?r.most.n:0,r.most&&say(r.most),r.most&&r.most.s,from),
+      row('Longest scoring streak',(r.best?r.best.n:0)+(r.best&&r.best.n===1?' match':' matches'),r.best&&r.best.s,from),stars];
+  }
+  function countryStats(){
+    const me=ST.me,L=me.rows.filter(r=>r.by).map(r=>({s:r.s,by:r.by}));if(live()&&me.ss.by)L.push({s:label(ST.season),by:me.ss.by});
+    const lists=L.map(r=>r.by.n),have=lists.reduce((t,o)=>plus(t,total(o)),zero()),all=[me.caps,0,me.ig,me.ina||0,have[4],have[5],me.natRs||0,have[7],have[8],have[9]],gap=all.map((x,i)=>x-have[i]);
+    const since=gap[0]>0?(L[0]||{s:label(ST.season+(live()?1:0))}).s:null,before=since?Object.assign(lineOut('Before '+since,gap,false),{avg:avg(gap[6],(me.natRn||0)-have[0])}):null;
+    return{keeper:keeper(),since,total:Object.assign(lineOut(me.nat,all,!since||have[0]>0),{avg:avg(me.natRs||0,me.natRn)}),sections:!all[0]?[]:[
+      {key:'competition',title:'By competition',rows:linesOf(regroup(lists,natComp)),before},
+      {key:'year',title:'By year',rows:linesOf(regroup(lists,k=>k.split('|')[1]),(a,b)=>b[0]-a[0]),before}],records:[]};
+  }
+  const stats=o=>o.of==='country'?countryStats():clubStats();
   // his playing style, or null until the coaches work it out (a career started with a random style)
   const style=me=>me.archHidden?null:Object.keys(ARX[me.pos]).find(n=>ARX[me.pos][n]===archOf(me))||null;
   // the ages at which each side of his game is within 1% of its best. These depend on his style and personal timing, never on how good he can get
   const peaks=me=>{const w=peakWindows(me);return[['ph','Physical'],['st','Output'],['te','Technical'],['iq','Football IQ']].map(([key,label])=>({key,label,from:w[key][0],to:w[key][1]}))};
   function career(){
-    const me=ST.me,rows=seasons(),A=me.gd||me.attr,ages=[];for(let a=16;a<=40;a++)ages.push([a,fOf(me,a)*archAge(me,a)]);const top=Math.max(...ages.map(x=>x[1]));
+    const me=ST.me,rows=seasons(),cs=clubStats(),ns=countryStats(),A=me.gd||me.attr,ages=[];for(let a=16;a<=40;a++)ages.push([a,fOf(me,a)*archAge(me,a)]);const top=Math.max(...ages.map(x=>x[1]));
     // the seasons count from the U18 team on: before that he has no rating
     return{when:ST.phase==='play'?label(ST.season)+' · Season '+rows.filter(r=>r.ovr!==null).length:when(),name:me.name,about:[pname(me),style(me),'Age '+me.age].filter(Boolean).join(' · '),
       ovr:me.ovr,peak:me.peak,style:style(me),value:fmtM(worth(me)),peaks:peaks(me),   // peak is the best rating so far
       attributes:groups().map(([k,l])=>({key:k,label:KL[k],value:A[k],parts:l.map(j=>({key:j,label:SL[j],value:me.sub[j]}))})),
       curve:ages.map(([age,x])=>({age,ability:Math.round(x/top*100)})),   // per cent of his own best, so it does not give away his hidden potential
       contract:me.ct?{until:me.ct.exp,wage:me.ct.w}:{until:null,wage:null},
-      trophies:trophies(),country:{name:me.nat,caps:me.caps,goals:me.ig,assists:me.ina||0,avg:avg(me.natRs||0,me.natRn)},seasons:rows};
+      trophies:trophies(),keeper:keeper(),club:Object.assign({since:cs.since},cs.total),country:{name:me.nat,caps:me.caps,goals:me.ig,assists:me.ina||0,cleanSheets:ns.total.cleanSheets,avg:ns.total.avg,since:ns.since},seasons:rows};
   }
 
   /* ---------- search, and the pages behind it ---------- */
@@ -465,7 +509,7 @@ const GAME=(()=>{
       options:p.opts.map((o,i)=>o.rej?null:offerOut(o,i)).filter(Boolean)};
   }
 
-  const VIEWS={season,match,inbox,message,team,league,career,search,browse,place,player,club:clubView,pending,choices};
+  const VIEWS={season,match,inbox,message,team,league,career,stats,search,browse,place,player,club:clubView,pending,choices};
   function view(name,params){
     if(!Object.prototype.hasOwnProperty.call(VIEWS,name))throw new Error('Unknown view: '+name);
     return ST||name==='choices'?VIEWS[name](params||{}):null;

@@ -12,6 +12,8 @@ struct SheetFrame<Content: View>: View {
     var intro: String?
     let leave: String
     var main: String?
+    /// Whether to show what the last choice led to.
+    var news = true
     var press: @MainActor () async -> Void = {}
     @ViewBuilder var content: Content
 
@@ -26,7 +28,7 @@ struct SheetFrame<Content: View>: View {
                         }
                         .padding(.horizontal, 4)
                         .id("top")
-                        NoteCard()
+                        if news { NoteCard() }
                         content
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
