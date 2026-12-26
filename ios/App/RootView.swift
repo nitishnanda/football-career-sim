@@ -12,7 +12,7 @@ struct RootView: View {
         ZStack(alignment: .topLeading) {
             EngineHost(webView: engine.webView).frame(width: 1, height: 1).accessibilityHidden(true)
             TabView(selection: $tab) {
-                Tab("Season", systemImage: "soccerball", value: .season) { SeasonView() }
+                Tab("Season", systemImage: "soccerball", value: .season) { SeasonView() }.badge(engine.season?.unread ?? 0)
                 Tab("Team", systemImage: "tshirt", value: .team) { TeamView() }
                 Tab("League", systemImage: "trophy", value: .league) { LeagueView() }
                 Tab("Career", systemImage: "chart.line.uptrend.xyaxis", value: .career) { CareerView() }

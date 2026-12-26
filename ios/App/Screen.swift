@@ -8,6 +8,8 @@ struct Screen<Content: View>: View {
     let title: String
     var subtitle: String?
     var titleMode = ToolbarTitleDisplayMode.automatic
+    /// How many messages are unread, on the tab that has the inbox.
+    var unread: Int?
     @ViewBuilder var content: Content
 
     var body: some View {
@@ -39,7 +41,13 @@ struct Screen<Content: View>: View {
             .toolbarTitleDisplayMode(titleMode)
             .toolbarBackground(Theme.background, for: .navigationBar)
             .toolbarBackgroundVisibility(.visible, for: .navigationBar)   // solid, or the rows behind it stay half visible
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { CareerMenu(textSize: textSize) } }
+            .toolbar {
+                if let unread {
+                    ToolbarItem(placement: .topBarTrailing) { InboxButton(unread: unread, textSize: textSize) }
+                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                }
+                ToolbarItem(placement: .topBarTrailing) { CareerMenu(textSize: textSize) }
+            }
             .navigationDestination(for: Page.self) { PageView(page: $0) }
         }
     }

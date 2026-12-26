@@ -64,7 +64,8 @@ const GAME=(()=>{
     acc:accept,rej:reject,ctr:counter,push,ask,
     cons:()=>{if(pend()==='offers'&&ST.bud>=1){consult();note=ST.inbox[0].body}},
     rein:v=>{const r=pend()==='offers'&&v!=null&&ST.pend.rein;if(r&&r.opts[+v]){reinvent(+v);note=ST.inbox.find(m=>m.title.startsWith('Reinvention: ')).body+' Your offers have changed to match.'}},
-    reinx:()=>{if(pend()==='offers'&&ST.pend.rein){reinventDecline();note='You are sticking with your game as it is.'}}
+    reinx:()=>{if(pend()==='offers'&&ST.pend.rein){reinventDecline();note='You are sticking with your game as it is.'}},
+    read:v=>{if(ST)for(const m of ST.inbox)if(v==='all'||m.id===+v)m.seen=1}   // the mark the website makes when a message is opened
   };
   function act(name,data){
     if(!Object.prototype.hasOwnProperty.call(ACTS,name))throw new Error('Unknown action: '+name);
@@ -161,8 +162,16 @@ const GAME=(()=>{
       focus:me.focus?{key:me.focus,label:fLabel(me.focus)}:null,focuses:focuses(),
       recent:(ST.mineLog||[]).slice(-14).reverse().map((l,i)=>Object.assign(logRow(l),{note:short(l.c)+(HOW[l.m]?' · '+HOW[l.m]:''),report:H[i]&&H[i].c===l.c&&H[i].wk===l.wk?matchKey(H[i]):null})),   // both lists get every match; one from an old save can lack a report
       table:c?table(c.lg).map((x,i)=>({pos:i+1,club:x.name,clubId:logo(x.name),p:played(x.t),gd:x.t.gf-x.t.ga,pts:x.t.p,me:x.id===me.cl})):[],
-      next:upcoming(1)[0]||null};
+      next:upcoming(1)[0]||null,unread:unreadMail(),news:(ST.news||[]).map(x=>({kind:x.k,text:x.t,when:week(x.s)}))};
   }
+
+  /* ---------- inbox ---------- */
+  const FROM={national:'National team',medical:'Medical staff',agent:'Your agent'};
+  const week=s=>s.replace(/ · wk (\d+)$/,(_,w)=>+w?' · Week '+w:'');   // stored as "2026/27 · wk 7". Week 0 is before the season
+  const unreadMail=()=>ST.inbox.filter(m=>!m.seen).length;   // the website counts the offers too: here they are a decision, with a sheet of their own
+  const mail=m=>({id:m.id,kind:m.t,from:FROM[m.t]||'Club',title:m.title,text:m.body,when:week(m.s),unread:!m.seen});
+  const inbox=()=>({unread:unreadMail(),messages:ST.inbox.map(mail),decisions:(ST.archive||[]).slice(0,30).map(a=>({text:a.t.replace('k/wk','k a week'),when:a.s}))});
+  function message(o){const m=ST.inbox.find(m=>m.id===+o.id);return m?mail(m):null}
 
   /* ---------- match report ---------- */
   const sgn=v=>{const x=r2(v);return(x<0?'−':'+')+Math.abs(x).toFixed(2)};
@@ -455,7 +464,7 @@ const GAME=(()=>{
       options:p.opts.map((o,i)=>o.rej?null:offerOut(o,i)).filter(Boolean)};
   }
 
-  const VIEWS={season,match,team,league,career,search,browse,place,player,club:clubView,pending,choices};
+  const VIEWS={season,match,inbox,message,team,league,career,search,browse,place,player,club:clubView,pending,choices};
   function view(name,params){
     if(!Object.prototype.hasOwnProperty.call(VIEWS,name))throw new Error('Unknown view: '+name);
     return ST||name==='choices'?VIEWS[name](params||{}):null;

@@ -6,7 +6,7 @@ struct SeasonView: View {
     @Environment(Engine.self) private var engine
 
     var body: some View {
-        Screen(title: "Season", subtitle: engine.season?.when, titleMode: .inlineLarge) {
+        Screen(title: "Season", subtitle: engine.season?.when, titleMode: .inlineLarge, unread: engine.season?.unread) {
             if let season = engine.season {
                 if engine.sheet == nil { NoteCard() }
                 if season.pending != nil { WaitingCard() }
@@ -15,6 +15,7 @@ struct SeasonView: View {
                 if season.phase == "play" { YourSeason(season: season) }
                 if !season.recent.isEmpty { RecentMatches(matches: season.recent) }
                 if let league = season.league, !season.table.isEmpty { LeagueTable(name: league, places: season.nearMe) }
+                if season.phase != "youth" { News(headlines: season.news) }
             }
         }
     }
@@ -257,6 +258,35 @@ private struct RecentMatch: View {
     private var spoken: String {
         let how = ["W": "Won", "L": "Lost"][match.result] ?? "Drew"
         return "\(how) \(match.gf) to \(match.ga) against \(match.opp). \(match.note.replacing(" · ", with: ", ")). " + (match.rating.map { "Your rating \($0.rating)" } ?? "No rating")
+    }
+}
+
+/// What happened elsewhere, newest first.
+private struct News: View {
+    @Environment(\.dynamicTypeSize) private var textSize
+    @ScaledMetric private var icon = 28.0
+    let headlines: [SeasonData.Headline]
+
+    var body: some View {
+        if headlines.isEmpty {
+            Card(title: "Around the leagues") { Text("Headlines appear as the season goes on.").foregroundStyle(Theme.secondary) }
+        } else {
+            ShortList(title: "Around the leagues", items: headlines, limit: 5, all: "Show the last \(headlines.count)") { headline, first in
+                if !first { Line() }
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Image(systemName: SeasonData.Headline.icon(headline.kind)).font(.callout).foregroundStyle(Theme.secondary).frame(width: icon)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(headline.text.replacing("–", with: "\u{2060}–\u{2060}")).fontWeight(headline.kind == "me" ? .bold : .regular)   // no line break inside a score
+                        Text(headline.when.stacked(textSize)).font(.footnote).foregroundStyle(Theme.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(.vertical, 12)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(headline.text + ". " + headline.when.replacing(" · ", with: ", "))
+                .accessibilityIdentifier("headline")
+            }
+        }
     }
 }
 

@@ -60,7 +60,7 @@ struct SaveStoreTests {
     }
 
     /// SwiftUI only describes its views once something like VoiceOver is on.
-    private func turnAccessibilityOn() throws {
+    func turnAccessibilityOn() throws {
         let path = "/usr/lib/libAccessibility.dylib", root = ProcessInfo.processInfo.environment["IPHONE_SIMULATOR_ROOT"] ?? ""
         let library = try #require(dlopen(root + path, RTLD_NOW) ?? dlopen(path, RTLD_NOW))
         let set = try #require(dlsym(library, "_AXSSetAutomationEnabled"))
@@ -68,7 +68,7 @@ struct SaveStoreTests {
     }
 
     /// Puts a screen in a window of its own and lists what VoiceOver stops at, once all the texts given are there. The bars can come later than the rest.
-    private func reading(_ view: some View, largestText: Bool, until texts: [String]) async throws -> [String] {
+    func reading(_ view: some View, largestText: Bool, until texts: [String]) async throws -> [String] {
         let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene), window = UIWindow(windowScene: scene)
         window.traitOverrides.preferredContentSizeCategory = largestText ? .accessibilityExtraExtraExtraLarge : .large
         window.rootViewController = UIHostingController(rootView: view)
@@ -119,18 +119,19 @@ struct SaveStoreTests {
         let engine = Engine(store: SaveStore(folder: folder()))
         await engine.boot()
         await engine.playDemo()
-        let read = try await reading(SeasonView().environment(engine), largestText: largestText, until: ["Recent matches"])
+        let read = try await reading(SeasonView().environment(engine), largestText: largestText, until: ["Recent matches", "Around the leagues"])
         for item in read { print("VOICEOVER \(largestText ? "largest" : "usual"): \(item)") }
         let stats = largestText ? ["Apps, \\d+", "Goals, \\d+", "Assists, \\d+", "Rating, .+"] : ["Apps \\d+, goals \\d+, assists \\d+, average rating [\\d.]+"]
         let match = "(Won|Drew|Lost) \\d+ to \\d+ against .+\\. (Your rating [\\d.]+|No rating)"
         let place = "Number \\d+, .+, \\d+ points, goal difference [+-]?\\d+(\\. Your club)?"
         let expected = ["20\\d\\d/\\d\\d · Matchday \\d+ of 38", "Last match, .+", "You .+", "Match report", "Your season"] + stats + ["Squad role, .+", "Fitness, .+", "Training focus", "Recent matches"]
             + Array(repeating: match, count: 4) + ["Show the last \\d+", "Premier League"] + Array(repeating: place, count: 5)
+            + ["Around the leagues"] + Array(repeating: "\\S.+\\. 20\\d\\d/\\d\\d(, Week \\d+)?", count: 5) + ["Show the last \\d+"]
         let start = try #require(read.firstIndex { $0.contains("Matchday") && $0.hasPrefix("20") }, "\(read)")
         let found = Array(read[start...].prefix(expected.count))
         try #require(found.count == expected.count, "\(read)")
         for (item, pattern) in zip(found, expected) { #expect(item.range(of: "^(\(pattern))$", options: .regularExpression) != nil, "\(item) is not \(pattern)") }
-        let bar = ["Season", "Your player and settings"]   // the navigation bar, which comes before or after the rest
+        let bar = ["Season", engine.season.map { largestText ? "Inbox, \($0.unread) unread" : "Inbox" }, "Your player and settings"]   // the navigation bar, which comes before or after the rest
         for item in read[..<start] + read[(start + expected.count)...] where !bar.contains(item) { Issue.record("one item too many: \(item)") }
     }
 }

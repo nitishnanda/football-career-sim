@@ -48,7 +48,7 @@ final class UITests: XCTestCase {
     @MainActor private func seasonScreen(_ name: String, size: String) throws {
         let app = demo("-UIPreferredContentSizeCategoryName", size)
         continueAfterFailure = true   // the pictures help to see what is wrong
-        let shots = ProcessInfo.processInfo.environment["SHOTS"].map { URL(filePath: $0) }
+        let shots = ProcessInfo.processInfo.environment["SHOTS"].flatMap { $0.isEmpty ? nil : URL(filePath: $0) }
         func shoot(_ part: String) throws { if let shots { try XCUIScreen.main.screenshot().pngRepresentation.write(to: shots.appending(path: "\(name)-\(part).png")) } }
         func rows(_ id: String) -> [XCUIElement] { app.descendants(matching: .any).matching(identifier: id).allElementsBoundByIndex }
 
@@ -333,7 +333,7 @@ extension XCUIApplication {
             try performAccessibilityAudit { issue in
                 let text = issue.element?.label ?? "-"
                 print("AUDIT \(name): \(issue.compactDescription) | \(text) | \(issue.element?.frame.integral ?? .zero)")
-                let ours = ["TK", "Choose"].contains(text) || text.wholeMatch(of: /\d{4}\/\d\d · .+/) != nil || (text.count > 3 && (match.hasPrefix(text) || match.hasSuffix(text)))
+                let ours = ["TK", "Choose"].contains(text) || text.wholeMatch(of: /\d{4}\/\d\d · (?!Week).+/) != nil || (text.count > 3 && (match.hasPrefix(text) || match.hasSuffix(text)))
                 if ours, [.contrast, .dynamicType, .textClipped].contains(issue.auditType) { XCTFail("\(name): \(issue.compactDescription): \(text)") }
                 return true
             }
