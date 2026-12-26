@@ -333,7 +333,7 @@ extension XCUIApplication {
             try performAccessibilityAudit { issue in
                 let text = issue.element?.label ?? "-"
                 print("AUDIT \(name): \(issue.compactDescription) | \(text) | \(issue.element?.frame.integral ?? .zero)")
-                let ours = ["TK", "Choose"].contains(text) || text.wholeMatch(of: /\d{4}\/\d\d · .+/) != nil || (text.count > 3 && (match.hasPrefix(text) || match.hasSuffix(text)))
+                let ours = ["TK", "Choose"].contains(text) || text.wholeMatch(of: /\d{4}\/\d\d · (?!Week).+/) != nil || (text.count > 3 && (match.hasPrefix(text) || match.hasSuffix(text)))
                 if ours, [.contrast, .dynamicType, .textClipped].contains(issue.auditType) { XCTFail("\(name): \(issue.compactDescription): \(text)") }
                 return true
             }

@@ -15,6 +15,14 @@ struct SeasonData: Decodable, Sendable {
     struct Match: Decodable, Sendable { var opp: String; var gf: Int; var ga: Int; var result: String; var rating: Double?; var note: String; var report: String? }
     struct Place: Decodable, Sendable { var pos: Int; var club: String; var gd: Int; var pts: Int; var me: Bool }
 
+    struct Headline: Decodable, Sendable {
+        var kind: String; var text: String; var when: String
+        /// The same subjects as on the website: a hat-trick, a big win, the player himself, an injury, a transfer, a new manager.
+        static func icon(_ kind: String) -> String {
+            ["hat": "soccerball", "big": "flame", "me": "star", "inj": "cross.case", "tr": "arrow.left.arrow.right", "mg": "chair"][kind] ?? "newspaper"
+        }
+    }
+
     var phase: String
     var pending: String?
     var when: String
@@ -28,6 +36,9 @@ struct SeasonData: Decodable, Sendable {
     var recent: [Match]
     var table: [Place]
     var next: Fixture?
+    /// Messages not opened yet.
+    var unread: Int
+    var news: [Headline]
 
     /// Five places to show: the top of the table, or the ones around the player's club when it is further down.
     var nearMe: [Place] { Self.near(table) }

@@ -163,6 +163,14 @@ final class Engine: NSObject {
         }
     }
 
+    /// Marks a message as read, by its id, or "all" of them. It waits for a running action, and leaves the outcome of the last one on the screen.
+    func read(_ message: Any) async {
+        while busy { try? await Task.sleep(for: .milliseconds(20)) }
+        let said = note
+        await act("read", message)
+        note = said
+    }
+
     /// Shows and saves what a run of send() changed.
     func catchUp() async { await work { try await self.changed() } }
 

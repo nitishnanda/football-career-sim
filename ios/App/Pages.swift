@@ -9,6 +9,8 @@ enum Page: Hashable {
     case place(key: String, name: String)
     /// The report of a match, by the key the game gave it.
     case match(key: String)
+    case inbox
+    case message(id: Int)
 }
 
 struct PageView: View {
@@ -26,6 +28,10 @@ struct PageView: View {
                     Loaded(name: "place", params: ["key": key], missing: "\(name) has not started yet.") { PlacePage(place: $0) }
                 case .match(let key):
                     Loaded(name: "match", params: ["key": key], missing: "The report of this match is no longer kept.") { MatchPage(match: $0) }
+                case .inbox:
+                    Loaded(name: "inbox") { InboxPage(inbox: $0) }
+                case .message(let id):
+                    Loaded(name: "message", params: ["id": "\(id)"], missing: "This message is no longer kept.") { MessagePage(message: $0) }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -38,7 +44,7 @@ struct PageView: View {
         .toolbar(removing: .title)   // the page starts with it, where a long name has room at every text size
     }
 
-    private var title: String { switch page { case .player(_, let name), .club(_, let name), .place(_, let name): name; case .match: "Match report" } }
+    private var title: String { switch page { case .player(_, let name), .club(_, let name), .place(_, let name): name; case .match: "Match report"; case .inbox: "Inbox"; case .message: "Message" } }
 }
 
 // MARK: - The pages. Every text comes ready-made from GAME.view('player'), 'club' and 'place'
