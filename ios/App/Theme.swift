@@ -10,9 +10,9 @@ enum Theme {
     static let win = Color(hex: 0xE5E5EA)
     static let dash = Color(hex: 0x8E8E93)
     /// Only on things you can tap, or that are active.
-    static let accent = Color(hex: 0xFF9F2E)
+    static let accent = Color(hex: 0xC6F135)
     /// Text and icons on top of the accent.
-    static let onAccent = Color(hex: 0x1A1002)
+    static let onAccent = Color(hex: 0x182000)
 
     static let radius: CGFloat = 26
     static let padding: CGFloat = 16
