@@ -256,6 +256,36 @@ struct SaveStoreTests {
         #expect(engine.season?.player.age == 9)
     }
 
+    /// What the taps you feel follow: one for a match, one for a run of them, and none for opening the app or anything else.
+    @Test func finishedMatchesAreCountedOnce() async throws {
+        let place = folder(), engine = Engine(store: SaveStore(folder: place))
+        await engine.boot()
+        await engine.playDemo()
+        #expect(engine.finished == .init(), "a tap for opening the app")
+        var shone = Set<Bool>(), count = 0
+        for _ in 0..<60 where shone.count < 2 {
+            if engine.season?.pending != nil { await engine.act("cont"); #expect(engine.finished.count == count, "a tap for a decision"); continue }
+            await engine.act("next")
+            count += 1
+            let last = try #require(engine.season?.last)
+            #expect(engine.finished == .init(count: count, shone: last.goals + last.assists > 0))
+            shone.insert(engine.finished.shone)
+        }
+        #expect(shone.count == 2, "only matches of one kind were played")
+        await engine.act("focus", "pas")
+        #expect(engine.finished.count == count)
+        if engine.season?.pending != nil { await engine.act("cont") }
+        await engine.act("blk")
+        #expect(engine.finished == .init(count: count + 1, shone: false), "skipping ahead is one light tap")
+        await engine.act("cont")
+        await engine.playSeason()
+        #expect(engine.finished == .init(count: count + 2, shone: false), "a season is one light tap")
+        await engine.settle()
+        let again = Engine(store: SaveStore(folder: place))
+        await again.boot()
+        #expect(again.finished == .init())
+    }
+
     @Test func unknownCallsAndBadFilesAreRefused() async throws {
         let engine = Engine(store: SaveStore(folder: folder()))
         await engine.boot()

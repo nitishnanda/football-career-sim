@@ -27,6 +27,7 @@ struct RootView: View {
             Group { switch sheet { case .create: CreateSheet(); case .decision: DecisionSheet(); case .club: StatsSheet(title: "Club career", of: "club"); case .country: StatsSheet(title: "My country", of: "country") } }.tint(Theme.accent).preferredColorScheme(.dark)
         }
         .modifier(Messages(active: engine.sheet == nil))
+        .sensoryFeedback(trigger: engine.finished) { $1.shone ? .success : .impact(weight: .light) }
     }
 }
 

@@ -30,6 +30,9 @@ final class Engine: NSObject {
     private(set) var progress: Double?
     /// What came of the last action, in the engine's words. Shown until the next one.
     private(set) var note: String?
+    /// Goes up once when play, skip or a whole season is done, for the tap that is felt. Shone is a match on its own that I scored or assisted in.
+    private(set) var finished = Finished()
+    struct Finished: Equatable { var count = 0; var shone = false }
     /// The sheet that is open. A decision opens its own; closing it leaves the decision waiting.
     var sheet: Sheet?
     enum Sheet: String, Identifiable { case create, decision, club, country; var id: Self { self } }
@@ -158,8 +161,11 @@ final class Engine: NSObject {
 
     func act(_ name: String, _ value: Any? = nil) async {
         await work {
+            let before = self.season?.last?.report
             self.note = try await self.send(name, value).note
             try await self.changed()
+            guard ["next", "blk"].contains(name), let last = self.season?.last, last.report != before else { return }
+            self.finished = Finished(count: self.finished.count + 1, shone: name == "next" && last.goals + last.assists > 0)
         }
     }
 
@@ -189,6 +195,7 @@ final class Engine: NSObject {
                 if !review { break }
             }
             self.keep(before)
+            self.finished = Finished(count: self.finished.count + 1)
         }
     }
 
