@@ -1,0 +1,134 @@
+{
+  "features" : [
+    "refractivity"
+  ],
+  "fill-specializations" : [
+    {
+      "value" : {
+        "linear-gradient" : [
+          "extended-srgb:0.82353,0.97647,0.30980,1.00000",
+          "extended-srgb:0.69804,0.87059,0.11765,1.00000"
+        ]
+      }
+    },
+    {
+      "appearance" : "dark",
+      "value" : {
+        "linear-gradient" : [
+          "extended-srgb:0.14510,0.20000,0.16471,1.00000",
+          "extended-srgb:0.04314,0.07059,0.05882,1.00000"
+        ]
+      }
+    },
+    {
+      "appearance" : "tinted",
+      "value" : "automatic"
+    }
+  ],
+  "groups" : [
+    {
+      "blur-material" : 0.16,
+      "layers" : [
+        {
+          "blend-mode" : "screen",
+          "glass" : false,
+          "image-name" : "Softbox.svg",
+          "name" : "Softbox and reflected light",
+          "opacity" : 0.96
+        },
+        {
+          "blend-mode" : "multiply",
+          "glass" : false,
+          "image-name" : "Falloff.svg",
+          "name" : "Form shadow",
+          "opacity" : 0.84
+        },
+        {
+          "glass" : true,
+          "image-name" : "MatchBall.png",
+          "name" : "V13 · Pitch cut"
+        }
+      ],
+      "lighting" : "combined",
+      "name" : "V13 football",
+      "position" : {
+        "scale" : 1.0199,
+        "translation-in-points" : [
+          0,
+          -9
+        ]
+      },
+      "refractivity" : {
+        "depth" : 0.25,
+        "enabled" : true,
+        "strength" : 0.23
+      },
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.078
+      },
+      "specular" : true,
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.088
+      }
+    },
+    {
+      "blur-material" : 0,
+      "layers" : [
+        {
+          "blend-mode" : "normal",
+          "glass" : false,
+          "image-name" : "Contact.svg",
+          "name" : "Contact shadow",
+          "opacity" : 1
+        },
+        {
+          "blend-mode" : "normal",
+          "glass" : false,
+          "image-name" : "Cast.svg",
+          "name" : "Soft cast shadow",
+          "opacity" : 0.97
+        },
+        {
+          "blend-mode" : "screen",
+          "glass" : false,
+          "image-name" : "Floor.svg",
+          "name" : "Reflected floor light",
+          "opacity-specializations" : [
+            {
+              "value" : 0.08
+            },
+            {
+              "appearance" : "dark",
+              "value" : 0.52
+            },
+            {
+              "appearance" : "tinted",
+              "value" : 0.64
+            }
+          ]
+        }
+      ],
+      "lighting" : "combined",
+      "name" : "Studio floor",
+      "refractivity" : {
+        "depth" : 0,
+        "enabled" : false,
+        "strength" : 0
+      },
+      "shadow" : {
+        "kind" : "none",
+        "opacity" : 0
+      },
+      "specular" : false,
+      "translucency" : {
+        "enabled" : false,
+        "value" : 0
+      }
+    }
+  ],
+  "supported-platforms" : {
+    "squares" : "shared"
+  }
+}

@@ -19,6 +19,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.footballcareersim.app
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon        # App/AppIcon.icon, made in Icon Composer
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: Info.plist        # only what the settings here cannot say
         SHOW_LOGOS: YES                   # club logos. Must be NO in an App Store build: xcodebuild SHOW_LOGOS=NO
