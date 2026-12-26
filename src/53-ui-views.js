@@ -176,9 +176,7 @@ function vAwards(lg,ps){
   const me=ST.me;let rows=[],title='',unit='';
   if(AWK==='bdo'){const r=race().slice(0,8),od=bdoOdds(r,8);rows=r.map((x,i)=>({n:x.n,c:x.c,me:x.me,w:od[i],line:x.g+' G · '+x.a+' A',id:x.id}));title="Ballon d'Or race";unit='across the top five leagues'}
   else if(AWK==='gb'){const r=ps.slice().sort((a,b)=>b.g-a.g||b.a-a.a).slice(0,8),top=r[0]?r[0].g:0;rows=r.map(p=>({n:p.n,c:p.cl,me:p.me,w:Math.exp((p.g-top)/2.2),line:p.g+' goals · '+p.ap+' apps',p}));title='Golden Boot race';unit=LGN[lg].n}
-  else{const r=ST.W.pl.filter(p=>p.cl>=0&&p.age<=21&&p.ap>=3&&club(p.cl).lg<NTOP).map(p=>({p,sc:pscore(p.pos,p.ap,p.g,p.a,p.rs/p.ap,p.eg,p.cs,0,p.ovr,1)}));
-    if(me.age<=21&&me.ss.lg.ap>=3&&club(me.cl).lg<NTOP)r.push({me:1,sc:pscore(me.pos,me.ss.lg.ap,me.ss.lg.g,me.ss.lg.a,me.ss.lg.rs/me.ss.lg.rn,0,me.ss.lg.cs,0,me.ovr,1),p:{n:me.name,cl:me.cl,g:me.ss.lg.g,a:me.ss.lg.a}});
-    r.sort((a,b)=>b.sc-a.sc);const t8=r.slice(0,8),top=t8[0]?t8[0].sc:1;rows=t8.map(x=>({n:x.p.n,c:x.p.cl,me:x.me,w:Math.exp((x.sc-top)/Math.max(2,Math.abs(top)*.2)),line:x.p.g+' G · '+x.p.a+' A',p:x.p}));title='Young player race';unit='under 21, top five leagues'}
+  else{const r=youngRace(),od=youngOdds(r);rows=od.map((w,i)=>({n:r[i].n,c:r[i].c,me:r[i].me,w,line:r[i].g+' G · '+r[i].a+' A',p:r[i].p}));title='Young player race';unit='under 21, top five leagues'}
   const tot=rows.reduce((s,r)=>s+r.w,0)||1;
   return G('pad s12',`${ico('🏆',title,unit)}<div style="margin-bottom:14px">${seg([['bdo',"Ballon d'Or"],['gb','Golden Boot'],['yp','Young player']],AWK,'awk')}</div>
   ${rows.map((r,i)=>`<div class="tile ${r.me?'me':''}" style="margin-bottom:8px"><div class="row sp"><div><span class="mono b">${i+1}</span> &nbsp;<b>${r.me?esc(r.n)+' · YOU':r.p?plink(r.p):esc(r.n)}</b> <span class="m sm">${esc(club(r.c).name)}</span></div><b class="mono" style="font-size:22px">${Math.round(r.w/tot*100)}%</b></div><div class="track"><i style="width:${Math.round(r.w/tot*100)}%"></i></div>${kk(r.line)}</div>`).join('')||'<div class="m sm">Too early in the season to tell.</div>'}`);
