@@ -11,7 +11,7 @@
 | 1 | Realism and speed (patches 0001-0008, 0011) | Code written, tested on a copy |
 | 2 | Club logos and repo tidy-up (0009, 0010) | Code written, tested on a copy |
 | 3 | iPhone app | Spec only. No Swift has been written or compiled |
-| 4 | The website's remaining features in the iPhone app | Tasks 10 to 14, in order |
+| 4 | The website's remaining features in the iPhone app | Tasks 10 to 14 with 11b, in order |
 
 ## Rules for every part
 
@@ -168,7 +168,8 @@ Use system fonts and Dynamic Type. Numbers use `.monospacedDigit()`. Every tap t
   - `team`: `{club, clubNo, clubId, summary, manager, board, ground, spot:{verb,men:[{id,name,full,me,ovr,avg,goals,starts}]}|null, formation, xi:[{id,name,short,pos,job,side,line,ovr,me}], squad:[…], stats:[{label,value}], scorers:[{id,name,value,me}], assists:[…], fixtures:[…]}`. `spot` is you and the man in your place, whoever starts first. `xi` runs from the attack (`line` 0) to the goalkeeper, left to right. `summary`, `verb` and each fixture's `note` are ready-to-show text, and `job` is the position in full for VoiceOver. `fixtures` has the club's own matches only, oldest first, each with `oppNo`
   - `league` with `{lg,tab,round}`: `{leagues:[{id,name,country,tier}], table, matches, leaders:{goals,assists,rating}, cup, race:[{name,club,pct}]}`. `race` uses `bdoOdds`.
   - Every player and club on `team` and `league` opens a page below: `id` is a player's number (null for your own), `clubNo`, `homeNo`, `awayNo` and `oppNo` a club's (null for an opponent not drawn yet), and a line of `cups` has `club:{id,name}` when it names one. `clubId`, `homeId`, `awayId` and `oppId` are the numbers of the logos.
-  - `career`: `{when, name, about, ovr, peak, style, value, peaks:[{key,label,from,to}], attributes:[{key,label,value,parts:[…]}], curve:[{age,ability}], contract:{until,wage}, trophies:[…], country:{name,caps,goals,assists,avg}, seasons:[…]}`. `when` ("2032/33 · Season 7") and `about` ("Striker · Poacher · Age 21") are ready-to-show text. `peak` is the best rating so far, `style` is null until the coaches report on a random style, `value` is ready-made text and `peaks` are the age ranges from `peakWindows`. Nothing here may give away the hidden potential (`me.pa`), so `value` leaves out the premium the engine adds for it.
+  - `career`: `{when, name, about, ovr, peak, style, value, peaks:[{key,label,from,to}], attributes:[{key,label,value,parts:[…]}], curve:[{age,ability}], contract:{until,wage}, trophies:[…], keeper, club:LINE+{since}, country:{name,caps,goals,assists,cleanSheets,avg,since}, seasons:[{…,cleanSheets,groups:[{name,rows:[LINE]}]|null}]}`. A `LINE` is `{name,apps,goals,assists,cleanSheets,minutes,avg,won,drawn,lost}`, with null for what was not saved. `since` is the season the detail starts from, or null when nothing is missing. `groups` is null when only the season's totals were kept. `when` ("2032/33 · Season 7") and `about` ("Striker · Poacher · Age 21") are ready-to-show text. `peak` is the best rating so far, `style` is null until the coaches report on a random style, `value` is ready-made text and `peaks` are the age ranges from `peakWindows`. Nothing here may give away the hidden potential (`me.pa`), so `value` leaves out the premium the engine adds for it.
+  - `stats` with `{of}` (`club` or `country`): `{keeper, since, total:LINE, sections:[{key,title,rows:[LINE],before:LINE|null}], records:[{label,value,text}]}`. `before` is what came before `since`, in one line. `records` has ready-to-show text and is empty for the country.
   - `search` with `{q}`: `{players:[{id,name,pos,job,age,club,clubId,ovr,text,me}], clubs:[{id,name,clubId,league,pts,text}]}`, at most 20 of each. `id` is the game's own number and opens the pages below; your own player has none.
   - `browse`: `{summary, countries:[{key,name,text}], europe:[{key,name,text}]}`, what Search shows before anything is typed. `europe` is empty until a season has started.
   - `place` with `{key}` from `browse`: `{name, groups:[{name,clubs:[{id,name,clubId,text,me}]}]}`, a group for each division in the order of its table. A European competition has one group without a name.
@@ -252,6 +253,32 @@ One branch and one PR per task, in this order. Stop after each PR and wait for N
 
 - [ ] The website's messages, with the unread count, and its headlines.
 - [ ] Bridge: `inbox`, `message` with `{id}`, the action `read`, and `unread` and `news` on `season`.
+
+### Task 11b: fuller career stats
+
+Comes before Task 12 (added 26 December 2026).
+
+**Save**
+
+- [ ] For every season, my stats per competition: apps, starts, goals, assists, clean sheets, minutes, rating and W/D/L. Club and country separately; country also by calendar year.
+- [ ] For club matches, running totals by opponent, by manager (whoever was in charge at the time) and by home, away or neutral ground.
+- [ ] For the records: debut, first goal, hat-tricks, most goals in a match, longest scoring streak, player of the match count.
+- [ ] Totals only, never every match. An old save gets the current season from its match log. Nothing is made up for the seasons before that.
+
+**Show**, on the Career tab, in this order: player, attributes, peaks, contract, trophies, Club career, My country, Season by season.
+
+- [ ] Club career: apps, goals, assists, minutes, average rating. Opens a sheet: by club, competition, manager, opponent (by goals plus assists, top 10 with "Show all"), home and away, records.
+- [ ] My country: opens a sheet by competition and by year.
+- [ ] Season by season: a season opens in place and shows each competition.
+
+**Rules**
+
+- Every row of a breakdown has W/D/L where it was recorded. Where detail was not saved, show the totals there are and the season the breakdown starts from.
+- Goalkeepers see clean sheets in place of goals and assists, and no scoring records.
+- Youth matches do not count in the club totals.
+- Compact tables at the normal text size; at large sizes each row's stats go under each other.
+- The breakdowns add up to the totals wherever the detail is complete (tested in `test/bridge.js`).
+- Bridge: `stats` with `{of}`, and `club`, `country` and `seasons` on `career`. The engine side is `src/41-career-stats.js`.
 
 ### Task 12: shot map, touch map and radar
 

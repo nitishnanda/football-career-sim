@@ -57,7 +57,7 @@ function newCareer(o){
   const t=o.tier==='random'||o.tier==null?TIERS[g.wpick([0,1,2,3],i=>[.45,.35,.17,.03][i])]:TIERS[+o.tier];
   const pa=clamp(g.norm(t.m,t.s),66,98);
   let arch=o.arch,hid=0;if(!arch||arch==='random'||!ARX[o.pos][arch]){arch=g.pick(Object.keys(ARX[o.pos]));hid=o.arch==='random'?1:0}
-  const me={name:o.name||'Player',nat:o.nat||'England',pos:o.pos,sd:o.pos==='W'||o.pos==='FB'?(o.side||(o.foot==='Left'?'L':'R')):undefined,arch,archHidden:hid,foot:o.foot||'Right',ht:o.ht||180,pa:Math.round(pa*10)/10,tier:t.n,age:7,gap:0,dev:{},sdev:{},base:0,cl:-1,parent:-1,role:'youth',form:[],inj:0,sus:0,rows:[],hon:[],aw:[],moves:[],focus:null,ss:null,trust:60,caps:0,ig:0,nr:null,tx:{},a0:null,tn:0,wf:o.foot==='Both'?5:3,frame:o.frame||'Athletic'};
+  const me={name:o.name||'Player',nat:o.nat||'England',pos:o.pos,sd:o.pos==='W'||o.pos==='FB'?(o.side||(o.foot==='Left'?'L':'R')):undefined,arch,archHidden:hid,foot:o.foot||'Right',ht:o.ht||180,pa:Math.round(pa*10)/10,tier:t.n,age:7,gap:0,dev:{},sdev:{},base:0,cl:-1,parent:-1,role:'youth',form:[],inj:0,sus:0,rows:[],hon:[],aw:[],moves:[],focus:null,ss:null,trust:60,caps:0,ig:0,nr:null,tx:{},cst:newStats(),a0:null,tn:0,wf:o.foot==='Both'?5:3,frame:o.frame||'Athletic'};
   me.brk=rollBrk(g,o.pos,t.n);
   // personal peak shifts in years for the physical, technical and IQ components (see COMPS): negative peaks early, positive late
   me.pks=clamp(Math.round(R(seed+'|pks').norm(0,2.2)*10)/10,-5,5);me.tks=clamp(Math.round(R(seed+'|tks').norm(0,2.2)*10)/10,-5,5);me.iqs=clamp(Math.round(R(seed+'|iqs').norm(0,3.2)*10)/10,-7,7);
@@ -132,7 +132,7 @@ function setupSeason(){
     const gy=R(ST.seed+'|L|yopp|'+ST.season),mc=club(ST.me.cl),opps=gy.shuffle(W.clubs.filter(x=>x.id!==mc.id&&LGN[x.lg].country===LGN[mc.lg].country&&LGN[x.lg].tier<=3).map(x=>x.id));
     let k=0;for(const sl of ST.slots)if(sl.t==='yth')ST.yopp[sl.w]=opps[k++%opps.length];
   }
-  const me=ST.me;me.ss={lg:z0(),cup:z0(),eu:z0(),yth:z0(),nat:z0()};me.a0=Object.assign({},me.attr);me.s0=Object.assign({},me.sub||{});
+  const me=ST.me;me.ss={lg:z0(),cup:z0(),eu:z0(),yth:z0(),nat:z0(),by:newBy()};me.a0=Object.assign({},me.attr);me.s0=Object.assign({},me.sub||{});
   const nr=natRole();if(nr&&!me.nr)addMsg('national','Senior call-up: '+me.nat,'The '+me.nat+' manager has included you in the squad for the coming internationals.');
   me.nr=nr;
 }
@@ -204,6 +204,7 @@ function mkReport(res,kind,lab,hc,ac,pl){
     }
   }
   ST.mineLog.push({c:lab,o:sd?hc.name:ac.name,h:sd?0:1,gf,ga,rt:res.me?res.me.rating:null,bd:res.me&&res.me.bd?res.me.bd.bs:null,g:res.me?res.me.g:0,a:res.me?res.me.a:0,m:pl.mode,mn:res.me?res.me.min:0,wk:r.wk});
+  if(res.me)careerAdd(ST.mineLog[ST.mineLog.length-1],mgr(club(me.cl)),!!(r.motm&&r.motm.me));
   ST.hist=ST.hist||[];ST.hist.unshift(r);if(ST.hist.length>40)ST.hist.pop();
   return r;
 }
@@ -326,7 +327,7 @@ function finishSeason(){
   me.aw.push(...aw.map(t=>({t,s:lab})));
   const tot=L.ap+C.ap+E.ap,rn=L.rn+C.rn+E.rn,rsum=L.rs+C.rs+E.rs;
   const avg=rn?rsum/rn:Y.rn?Y.rs/Y.rn:0;
-  const row={s:lab,age:me.age,club:club(me.cl).name,loan:me.parent>=0,ap:tot,g:L.g+C.g+E.g,a:L.a+C.a+E.a,avg,ovr:me.ovr,hon:hon.length,rank,y:Y.ap?{ap:Y.ap,g:Y.g,a:Y.a}:null};
+  const row={s:lab,age:me.age,club:club(me.cl).name,loan:me.parent>=0,ap:tot,g:L.g+C.g+E.g,a:L.a+C.a+E.a,avg,ovr:me.ovr,hon:hon.length,rank,y:Y.ap?{ap:Y.ap,g:Y.g,a:Y.a}:null,by:ss.by};
   me.rows.push(row);
   const H={s:lab,champs:tabs.map(t=>t[0].name),ucl:club(ucl).name,uel:club(uel).name,bdo:{n:rows[0].n,c:club(rows[0].c).name,me:!!rows[0].me},boots,top:tabs.map(t=>t.slice(0,3).map(c=>c.name))};
   ST.hof.push(H);

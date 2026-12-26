@@ -1,0 +1,49 @@
+/* My career in totals, for the Career tab. Single matches are not kept.
+   A line is [apps, starts, goals, assists, clean sheets, minutes, rating sum, won, drawn, lost], of the matches I played in.
+   A season has them per competition: me.ss.by while it runs, and `by` on its row in me.rows after that. A row without `by` is from before this was saved.
+     by = {c: club matches, n: country matches under "World Cup|2030" (the calendar year), y: youth matches}
+   me.cst has what runs through the whole career, club matches only: opp, mgr (whoever was in charge that day), ha (Home, Away, Neutral ground) and rec, the records. */
+const newBy=()=>({c:{},n:{},y:{}});
+const newStats=()=>({opp:{},mgr:{},ha:{},rec:{hat:0,most:null,run:0,best:null,pm:0,pmGap:0,deb:null,goal:null}});
+const sumLine=(o,k,x)=>{const l=o[k]=o[k]||x.map(()=>0);x.forEach((v,i)=>{l[i]=Math.round((l[i]+v)*1000)/1000})};   // a save keeps 3 decimals
+const logKind=l=>/^U18 /.test(l.c)?'y':l.c.startsWith(ST.me.nat+' · ')||/^(World Cup|European Championship) · /.test(l.c)?'n':'c';
+// "PL · Matchday 3" is the Premier League, and the groups of a division are one competition
+const logComp=l=>{const[c,part]=l.c.split(' · '),k=logKind(l);if(k==='n')return c===ST.me.nat?part:c;const lg=/ · Matchday \d+$/.test(l.c)&&LGN.find(x=>x.s===c);return lg?lg.n.replace(/ G\d$/,''):c};
+// l is a line of ST.mineLog for a match I played in, boss my club's manager that day, best whether I was the player of the match
+function careerAdd(l,boss,best){
+  const me=ST.me,by=me.ss.by;if(!by)return;
+  const k=logKind(l),comp=logComp(l),x=[1,l.m==='start'?1:0,l.g,l.a,me.pos==='GK'&&!l.ga&&l.mn>=60?1:0,l.mn,l.rt,l.gf>l.ga?1:0,l.gf===l.ga?1:0,l.gf<l.ga?1:0];
+  sumLine(by[k],k==='n'?comp+'|'+matchYear(l.wk):comp,x);if(k!=='c')return;
+  const S=me.cst,r=S.rec,old=me.rows.filter(y=>!y.youth&&!y.by),m={s:label(ST.season),c:comp,t:club(me.cl).name,o:l.o,h:l.h,gf:l.gf,ga:l.ga};
+  sumLine(S.opp,l.o,x);sumLine(S.mgr,boss,x);sumLine(S.ha,/ · Final$/.test(l.c)?'Neutral ground':l.h?'Home':'Away',x);
+  if(!r.deb&&!old.some(y=>y.ap))r.deb=m;   // a first time is only known when nothing before it is missing
+  if(l.g&&!r.goal&&!old.some(y=>y.g))r.goal=m;
+  if(l.g>=3)r.hat++;
+  if(l.g>(r.most?r.most.n:0))r.most=Object.assign({n:l.g},m);
+  r.run=l.g?r.run+1:0;if(r.run>(r.best?r.best.n:0))r.best={n:r.run,s:m.s};
+  if(best)r.pm++;
+}
+// a save from before all this: the season it is in comes from the match log, if the log agrees with the season's totals. Older seasons keep only what they have
+function fillStats(){
+  const me=ST.me,ss=me.ss;if(me.cst)return;me.cst=newStats();if(!ss)return;
+  const log=ST.mineLog,mine=log.filter(l=>l.rt!=null),KINDS={c:['lg','cup','eu'],n:['nat'],y:['yth']},F={ap:()=>1,st:l=>l.m==='start'?1:0,g:l=>l.g,a:l=>l.a,mn:l=>l.mn};
+  const agrees=Object.keys(KINDS).every(k=>Object.keys(F).every(f=>mine.filter(l=>logKind(l)===k).reduce((t,l)=>t+F[f](l),0)===KINDS[k].reduce((t,x)=>t+ss[x][f],0)));
+  if(!agrees||mine.some(l=>l.wk==null))return;
+  ss.by=newBy();const row=me.rows[me.rows.length-1];if(row&&!row.youth&&row.s===label(ST.season))row.by=ss.by;   // the season is over, the next one has not begun
+  log.forEach((l,i)=>{
+    if(l.rt==null)return;const h=ST.hist[log.length-1-i],rep=h&&h.c===l.c&&h.wk===l.wk&&h.motm;   // only the last 40 reports are kept
+    if(!rep&&logKind(l)==='c')me.cst.rec.pmGap=1;
+    careerAdd(l,bossAt(l.wk),!!(rep&&rep.me));
+  });
+}
+// who managed my club in week w of this season, going back through the changes the game told me about
+// shortcut: a manager another club took is only found while its headline is kept (the last 40), else his matches count for the man who came after him. It only touches the one season an old save is opened in
+function bossAt(w){
+  const c=club(ST.me.cl),now=label(ST.season)+' · wk ',at=s=>s.startsWith(now)?+s.slice(now.length):-1,ch=[];
+  for(const m of ST.inbox)if(m.title.startsWith('New manager: '))ch.push({w:at(m.s),now:m.title.slice(13),old:m.body.split(' has been sacked')[0]});
+  let name=mgr(c);
+  for(const n of ST.news){const m=n.k==='mg'&&/; (.+) takes over \(from (.+)\)$/.exec(n.t);if(m&&m[2]===c.name)ch.push({w:at(n.s),now:null,old:m[1]})}
+  ch.sort((a,b)=>b.w-a.w);
+  for(const x of ch)if(x.w>=w&&(x.now===null||x.now===name))name=x.old;
+  return name;
+}
