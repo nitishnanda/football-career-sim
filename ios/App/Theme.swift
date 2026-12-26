@@ -39,7 +39,7 @@ extension EdgeInsets {
 struct Heading: View {
     let text: String
     init(_ text: String) { self.text = text }
-    var body: some View { Text(text).font(.title2.bold()).padding(.horizontal, 4).accessibilityAddTraits(.isHeader) }
+    var body: some View { Text(text).font(.title2.bold()).accessibilityAddTraits(.isHeader) }
 }
 
 /// The thin line between two rows.
@@ -80,7 +80,7 @@ struct Pair<Leading: View, Trailing: View>: View {
             trailing
         }
         .multilineTextAlignment(tall ? .leading : .trailing)
-        .padding(.vertical, tall ? 12 : 4)
+        .padding(.vertical, tall ? 12 : 10)
         .frame(minHeight: 48)
     }
 }

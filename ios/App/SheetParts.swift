@@ -26,7 +26,6 @@ struct SheetFrame<Content: View>: View {
                             Text(title).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader).accessibilityIdentifier("sheet-title")
                             if let intro { Text(intro.stacked(textSize)).foregroundStyle(Theme.secondary).accessibilityLabel(intro) }
                         }
-                        .padding(.horizontal, 4)
                         .id("top")
                         if news { NoteCard() }
                         content

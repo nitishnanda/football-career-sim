@@ -61,7 +61,7 @@ struct ScoreCard: View {
             .accessibilityLabel(match.you + tally.spoken + (match.rating.map { ". Your rating \($0.rating)" } ?? ""))
             if isLast { LinkRow(page: .match(key: match.report), title: "Match report", first: false, identifier: "match-report") }
         }
-        .padding(EdgeInsets(top: 16, leading: 18, bottom: 6, trailing: 18))
+        .padding(EdgeInsets(top: 16, leading: Theme.padding, bottom: 6, trailing: Theme.padding))
         .card()
     }
 

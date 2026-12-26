@@ -116,7 +116,6 @@ struct PageTitle: View {
                 if let note { Text(note.stacked(textSize)).font(.subheadline).foregroundStyle(Theme.secondary) }
             }
         }
-        .padding(.horizontal, 4)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([title, note?.replacing(" · ", with: ", ")].compactMap(\.self).joined(separator: ", "))
         .accessibilityAddTraits(.isHeader)

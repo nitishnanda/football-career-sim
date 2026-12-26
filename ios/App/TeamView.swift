@@ -136,7 +136,7 @@ private struct LineUp: View {
         VStack(alignment: .leading, spacing: 10) {
             top {
                 Heading("Likely line-up").frame(maxWidth: .infinity, alignment: .leading)
-                if let formation { Text(formation).font(.subheadline).foregroundStyle(Theme.secondary).padding(.horizontal, 4).accessibilityLabel("Formation \(formation)") }
+                if let formation { Text(formation).font(.subheadline).foregroundStyle(Theme.secondary).accessibilityLabel("Formation \(formation)") }
             }
             if tall {
                 Card(inset: .rows) {

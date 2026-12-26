@@ -223,7 +223,6 @@ private struct RoundPicker: View {
                 step("Next round", "chevron.right", shown + 1)
             }
         }
-        .padding(.leading, 4)
     }
 
     private func step(_ label: String, _ icon: String, _ to: Int) -> some View {
@@ -451,7 +450,7 @@ private struct DrawList: View {
 private struct Note: View {
     let text: String
     init(_ text: String) { self.text = text }
-    var body: some View { Text(text).font(.footnote).foregroundStyle(Theme.secondary).padding(.horizontal, 4) }
+    var body: some View { Text(text).font(.footnote).foregroundStyle(Theme.secondary) }
 }
 
 /// The logo next to a club's name in a list. With logos off there is nothing: initials would be too small to read.
