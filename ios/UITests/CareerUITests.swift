@@ -9,6 +9,67 @@ final class CareerUITests: XCTestCase {
     @MainActor func testAVeteranWithTrophies() throws { try career("veteran", size: Self.usual, ["-until", "retire"]) }
     @MainActor func testAVeteranAtTheLargestTextSize() throws { try career("veteran-largest", size: Self.largest, ["-until", "retire"]) }
 
+    @MainActor func testTheStats() throws { try stats("stats", size: Self.usual) }
+    @MainActor func testTheStatsAtTheLargestTextSize() throws { try stats("stats-largest", size: Self.largest) }
+
+    /// Both sheets, and a season that opens in place.
+    @MainActor private func stats(_ name: String, size: String) throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo", "-tab", "career", "-until", "retire", "-UIPreferredContentSizeCategoryName", size]
+        app.launch()
+        let later = app.buttons["Decide later"].firstMatch
+        XCTAssertTrue(later.waitForExistence(timeout: 180))
+        later.tap()
+        XCTAssertTrue(later.waitForNonExistence(timeout: 10))
+        func all(_ id: String) -> XCUIElementQuery { app.descendants(matching: .any).matching(identifier: id) }
+        for (sheet, sections) in [("club", ["By club", "By competition", "By manager", "By opponent", "Home and away", "Records"]), ("country", ["By competition", "By year"])] {
+            let card = app.buttons["open-" + sheet].firstMatch
+            reach(app, card, at: size == Self.usual ? 0.5 : 0.1)
+            if folder != nil { try picture(name + "-card-" + sheet) }
+            card.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: size == Self.usual ? 0.5 : 0.1)).tap()
+            XCTAssertTrue(all("stat-line").firstMatch.waitForExistence(timeout: 20))
+            for title in sections { XCTAssertTrue(app.staticTexts[title].exists, title) }
+            for line in all("stat-line").allElementsBoundByIndex.map(\.label) {
+                XCTAssertNotNil(line.range(of: "^.+, [\\d,]+ apps?, \\d+ goals?, \\d+ assists?, [\\d,]+ minutes?, rating \\d\\.\\d\\d, won \\d+, drawn \\d+, lost \\d+$", options: .regularExpression), line)
+            }
+            try shootSheet(app, name + "-" + sheet)
+            if sheet == "club" {
+                XCTAssertEqual(all("record").count, 6)
+                let more = app.buttons["more-opponent"].firstMatch, before = all("stat-line").count
+                reach(app, more)
+                more.tap()
+                XCTAssertGreaterThan(all("stat-line").count, before)
+            }
+            app.buttons["Close"].firstMatch.tap()
+            XCTAssertTrue(app.buttons["Close"].firstMatch.waitForNonExistence(timeout: 10))
+        }
+        let season = app.buttons.matching(identifier: "season-row").firstMatch
+        reach(app, season)
+        season.tap()
+        XCTAssertTrue(all("stat-line").firstMatch.waitForExistence(timeout: 5))
+        wait(for: [expectation(for: NSPredicate(format: "value == 'expanded'"), evaluatedWith: season)], timeout: 5)
+        if folder != nil { for _ in 0..<6 where season.frame.minY > 250 { drag(app, (season.frame.minY - 180) / 2) } }
+        try picture(name + "-season")
+        reach(app, season)
+        season.tap()
+        XCTAssertTrue(all("stat-line").firstMatch.waitForNonExistence(timeout: 5))
+    }
+
+    /// The sheet a page at a time, and back to the top.
+    @MainActor private func shootSheet(_ app: XCUIApplication, _ name: String) throws {
+        guard folder != nil else { return }
+        try app.audit(name)
+        let title = app.descendants(matching: .any)["sheet-title"].firstMatch
+        for page in 1...40 {
+            try picture(name + String(format: "-%02d", page))
+            let before = title.frame.minY
+            drag(app, 480)
+            if abs(title.frame.minY - before) < 120 { break }
+        }
+        for _ in 0..<60 where title.frame.minY < 60 { drag(app, -480) }
+    }
+
     @MainActor private func career(_ name: String, size: String, _ options: [String] = []) throws {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -76,10 +137,10 @@ final class CareerUITests: XCTestCase {
     }
 
     /// Scrolls until the element is between the bars.
-    @MainActor private func reach(_ app: XCUIApplication, _ element: XCUIElement) {
+    @MainActor private func reach(_ app: XCUIApplication, _ element: XCUIElement, at: CGFloat = 0.5) {
         for _ in 0..<60 {
-            let middle = element.frame.midY, bar = app.buttons.matching(NSPredicate(format: "identifier IN {'next', 'choose'}")).firstMatch.frame.minY
-            if middle > 150, middle < bar - 20, element.isHittable { return }
+            let middle = element.frame.minY + element.frame.height * at, bar = app.buttons.matching(NSPredicate(format: "identifier IN {'next', 'choose'}")).firstMatch.frame.minY
+            if middle > 150, middle < bar - 20, at != 0.5 || element.isHittable { return }   // a card taller than the screen is not hittable in its middle
             drag(app, (middle < app.frame.midY ? -1 : 1) * ((0...app.frame.maxY).contains(middle) ? 130 : 400))
         }
         XCTFail("cannot reach \(element)")

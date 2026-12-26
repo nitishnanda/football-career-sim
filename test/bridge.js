@@ -222,7 +222,7 @@ const tests={
     const cur=sumOf(b[0].groups.filter(g=>g.name===null).flatMap(g=>g.rows));assert.equal(old.club.total.minutes,cur.minutes);assert.equal(old.club.total.won,cur.won);
     for(const k of['competition','manager','opponent','venue']){const s=section(old.club,k);assert.equal(s.before.name,'Before '+now);assert.equal(s.before.apps,full.club.total.apps-cur.apps);assert.deepEqual([s.before.minutes,s.before.won,s.before.cleanSheets],[null,null,null])}
     assert.equal(section(old.club,'club').before,null);
-    const R=recordOf(old.club),F=recordOf(full.club);assert.equal(R.Debut.value,F.Debut.value);assert.match(R.Debut.text,/not saved/);for(const k of['Hat-tricks','Most goals in a match','Longest scoring streak','Player of the match'])assert.ok(R[k].text.includes('Since '+now),R[k].text);
+    const R=recordOf(old.club),F=recordOf(full.club);assert.equal(R.Debut.value,F.Debut.value);assert.match(R.Debut.text,/not saved/);for(const k of['Hat-tricks','Most goals in a match','Longest scoring streak','Player of the match'])assert.ok(R[k].text.includes('Counted since '+now),R[k].text);
     // it goes on counting from there, and a second load changes nothing
     I.act('next');for(let i=0;i<30;i++){const p=I.view('pending');if(p)answer(I,p,stay);else I.act('next')}addsUp(I,'old save played on');
     const J=engine();assert.equal(J.load(I.save()),true);sameButAverages(J.view('stats',{of:'club'}),I.view('stats',{of:'club'}));

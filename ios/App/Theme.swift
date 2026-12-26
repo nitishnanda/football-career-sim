@@ -62,8 +62,8 @@ struct Card<Content: View>: View {
 }
 
 extension String {
-    /// Puts each part of "one · two" on its own line when the text is very large, so that no dot is left hanging.
-    func stacked(_ textSize: DynamicTypeSize) -> String { textSize.isAccessibilitySize ? replacing(" · ", with: "\n") : self }
+    /// Puts each part of "one · two" on its own line when the text is very large, so that no dot is left hanging and no score is split.
+    func stacked(_ textSize: DynamicTypeSize) -> String { textSize.isAccessibilitySize ? replacing(" · ", with: "\n").replacing("–", with: "\u{2060}–\u{2060}") : self }
 }
 
 /// Two things at either end of a line, or under each other when the text is very large.

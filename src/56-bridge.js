@@ -390,7 +390,7 @@ const GAME=(()=>{
       records:all[0]?records(since,L):[]};
   }
   function records(since,L){
-    const r=ST.me.cst.rec,from=since?'Since '+since:null,row=(label,value,...text)=>({label,value:String(value),text:text.filter(Boolean).join(' · ')||null});
+    const r=ST.me.cst.rec,from=since?'Counted since '+since:null,row=(label,value,...text)=>({label,value:String(value),text:text.filter(Boolean).join(' · ')||null});
     const say=m=>(m.h?m.t+' '+m.gf+'–'+m.ga+' '+m.o:m.o+' '+m.ga+'–'+m.gf+' '+m.t)+' · '+m.c;
     // when the match is from before this was saved, the season totals still tell which season it was
     const first=(name,m,i)=>{const y=L.find(y=>y.x[i]);return m?row(name,m.s,say(m)):y?row(name,y.s,'For '+y.club+'. The match was not saved'):row(name,'None yet')};

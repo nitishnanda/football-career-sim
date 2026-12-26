@@ -24,7 +24,7 @@ struct RootView: View {
         .tint(Theme.accent)
         .preferredColorScheme(.dark)
         .sheet(item: $engine.sheet) { sheet in
-            Group { switch sheet { case .create: CreateSheet(); case .decision: DecisionSheet() } }.tint(Theme.accent).preferredColorScheme(.dark)
+            Group { switch sheet { case .create: CreateSheet(); case .decision: DecisionSheet(); case .club: StatsSheet(title: "Club career", of: "club"); case .country: StatsSheet(title: "My country", of: "country") } }.tint(Theme.accent).preferredColorScheme(.dark)
         }
         .modifier(Messages(active: engine.sheet == nil))
     }

@@ -20,8 +20,12 @@ struct CareerView: View {
                     }
                 }
                 Trophies(trophies: career.trophies)
-                Country(country: career.country)
-                if !career.seasons.isEmpty { Seasons(seasons: career.seasons) }
+                let club = career.club, country = career.country, keeper = career.keeper
+                Totals(title: "Club career", total: StatLine(name: "", apps: club.apps, goals: club.goals, assists: club.assists, cleanSheets: club.cleanSheets, minutes: club.minutes, avg: club.avg), keeper: keeper, minutes: true,
+                       since: club.since, more: "Clubs, competitions and records", none: "No club matches yet", sheet: .club)
+                Totals(title: "My country", total: StatLine(name: "", apps: country.caps, goals: country.goals, assists: country.assists, cleanSheets: country.cleanSheets, avg: country.avg), keeper: keeper, apps: "Caps",
+                       since: country.since, more: "Competitions and years", none: "No matches for \(country.name) yet", sheet: .country)
+                if !career.seasons.isEmpty { Seasons(seasons: career.seasons, keeper: keeper, since: club.since ?? country.since) }
             }
         }
     }
@@ -233,57 +237,87 @@ private struct Trophies: View {
     }
 }
 
-private struct Country: View {
-    @Environment(\.dynamicTypeSize) private var textSize
-    let country: CareerData.Country
+/// A card of totals that opens the sheet with everything behind them.
+private struct Totals: View {
+    @Environment(Engine.self) private var engine
+    let title: String
+    let total: StatLine
+    let keeper: Bool
+    var apps = "Apps"
+    var minutes = false
+    let since: String?
+    let more: String
+    let none: String
+    let sheet: Engine.Sheet
 
     var body: some View {
-        let average = country.avg?.formatted(.number.precision(.fractionLength(2)))
-        let shown = [("Caps", "\(country.caps)"), ("Goals", "\(country.goals)"), ("Assists", "\(country.assists)"), ("Rating", average ?? "–")]
-        Card(title: country.name, inset: .rows) {
-            if textSize.isAccessibilitySize {
-                ForEach(shown, id: \.0) { Row(label: $0, value: $1, first: $0 == "Caps") }
-            } else {
-                HStack(spacing: 0) {
-                    ForEach(shown, id: \.0) { name, value in
-                        VStack(spacing: 0) {
-                            Text(value).font(.title.bold()).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-                            Text(name).font(.footnote).foregroundStyle(Theme.secondary)
-                        }
-                        .frame(maxWidth: .infinity)
+        Card(title: title, inset: .rows) {
+            if total.apps == 0 { Text(none).foregroundStyle(Theme.secondary).padding(.vertical, 8).frame(minHeight: 48) } else {
+                Button { engine.sheet = sheet } label: {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Tiles(facts: total.facts(keeper: keeper, apps: apps))
+                        if minutes { Row(label: "Minutes", value: total.minutes?.formatted() ?? "–") }
+                        if let partial { Text(partial).font(.footnote).foregroundStyle(Theme.secondary).padding(.bottom, 12) }
+                        Line()
+                        HStack(spacing: 12) { Text(more).frame(maxWidth: .infinity, alignment: .leading); Arrow() }.padding(.vertical, 8).frame(minHeight: 48)
                     }
+                    .multilineTextAlignment(.leading)
+                    .contentShape(.rect)
                 }
-                .padding(.top, 16)
-                .padding(.bottom, 14)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Caps \(country.caps), goals \(country.goals), assists \(country.assists), " + (average.map { "average rating \($0)" } ?? "no rating yet"))
-                .accessibilityIdentifier("country")
+                .buttonStyle(.plain)
+                .accessibilityLabel(([title] + facts + [partial].compactMap(\.self)).joined(separator: ", "))
+                .accessibilityHint(more)
+                .accessibilityIdentifier("open-" + sheet.rawValue)
             }
         }
     }
+
+    private var facts: [String] { total.facts(keeper: keeper, apps: apps).map { "\($0.label) \($0.value == "–" ? "not known" : $0.value)" } + (minutes ? ["Minutes \(total.minutes?.formatted() ?? "not known")"] : []) }
+
+    /// The totals that leave out the seasons before they were saved.
+    private var partial: String? {
+        let what = [minutes ? "minutes" : nil, keeper ? "clean sheets" : nil].compactMap(\.self).joined(separator: " and ")
+        return since.flatMap { what.isEmpty ? nil : "\(what.prefix(1).uppercased() + what.dropFirst()) count from \($0)." }
+    }
 }
 
-/// Newest first. The childhood years are behind a button once there is something better to show.
+/// Newest first. Pressing one shows its competitions and closes the one that was open. The childhood years are behind a button once there is something better to show.
 private struct Seasons: View {
+    @Environment(\.accessibilityReduceMotion) private var calm
     @Environment(\.dynamicTypeSize) private var textSize
-    @ScaledMetric(relativeTo: .subheadline) private var year = 56.0
-    @ScaledMetric(relativeTo: .subheadline) private var apps = 38.0
-    @ScaledMetric(relativeTo: .subheadline) private var number = 32.0
-    @ScaledMetric(relativeTo: .subheadline) private var rating = 54.0
+    @ScaledMetric(relativeTo: .subheadline) private var year = 52.0
+    @ScaledMetric(relativeTo: .subheadline) private var apps = 36.0
+    @ScaledMetric(relativeTo: .subheadline) private var number = 30.0
+    @ScaledMetric(relativeTo: .subheadline) private var rating = 48.0
+    @ScaledMetric(relativeTo: .subheadline) private var chevron = 22.0
     @State private var all = false
+    @State private var open: String?
     let seasons: [CareerData.Season]
+    let keeper: Bool
+    /// The season the competitions are known from, when there are older ones.
+    let since: String?
 
     var body: some View {
         let played = seasons.filter { $0.ovr != nil }, shown = all || played.isEmpty ? seasons : played
-        Card(title: "Seasons", inset: .rows) {
-            if !tall {
-                columns("Season", "Club", "Apps", "G", "A", "Rating", club: Theme.secondary)
+        Card(title: "Season by season", inset: .rows) {
+            if !textSize.stacksColumns {
+                columns("Season", "Club", keeper ? ["Apps", "CS"] : ["Apps", "G", "A"], "Rating", club: Theme.secondary) { Color.clear.frame(height: 0) }
                     .font(.footnote.weight(.semibold))
                     .padding(.top, 12).padding(.bottom, 8)
                     .accessibilityHidden(true)   // each row says what its numbers are
             }
             ForEach(shown, id: \.season) { season in
-                row(season)
+                let isOpen = open == season.season
+                if season.ovr == nil {
+                    row(season).accessibilityElement(children: .ignore).accessibilityLabel(spoken(season)).accessibilityIdentifier("season-row")   // childhood was never more than its totals
+                } else {
+                    Button { withAnimation(calm ? nil : .snappy) { open = isOpen ? nil : season.season } } label: { row(season).contentShape(.rect) }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(spoken(season))
+                        .accessibilityValue(isOpen ? "expanded" : "collapsed")
+                        .accessibilityIdentifier("season-row")
+                    if isOpen { competitions(season) }
+                }
                 if season.season != shown.last?.season { Line() }
             }
             if shown.count < seasons.count {
@@ -296,42 +330,60 @@ private struct Seasons: View {
         }
     }
 
-    /// Six columns run out of room before the accessibility sizes start.
-    private var tall: Bool { textSize >= .xxLarge }
+    @ViewBuilder private func competitions(_ season: CareerData.Season) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let groups = season.groups {
+                if groups.isEmpty { note("No matches played.") }
+                ForEach(groups, id: \.name) { group in
+                    if let name = group.name { Text(name).font(.subheadline.weight(.semibold)).padding(.top, 14).accessibilityAddTraits(.isHeader) }
+                    StatTable(rows: group.rows, keeper: keeper)
+                }
+            } else { note("Only the totals of this season were saved." + (since.map { " The breakdown starts from \($0)." } ?? "")) }
+        }
+        .padding(.horizontal, 12)
+        .background(Theme.background.opacity(0.4), in: .rect(cornerRadius: 14))
+        .padding(.horizontal, -8)
+        .padding(.bottom, 12)
+    }
 
-    private func columns(_ season: String, _ name: String, _ games: String, _ goals: String, _ assists: String, _ average: String, club: Color = .white) -> some View {
+    private func note(_ text: String) -> some View { Text(text).font(.subheadline).foregroundStyle(Theme.secondary).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("season-note") }
+
+    private func columns(_ season: String, _ name: String, _ numbers: [String], _ average: String, club: Color = .white, @ViewBuilder arrow: () -> some View) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 0) {
             Text(season).frame(width: year, alignment: .leading)
             Text(name).foregroundStyle(club).frame(maxWidth: .infinity, alignment: .leading)
-            Text(games).frame(width: apps, alignment: .trailing)
-            Text(goals).frame(width: number, alignment: .trailing)
-            Text(assists).frame(width: number, alignment: .trailing)
+            ForEach(Array(numbers.enumerated()), id: \.offset) { Text($1).frame(width: $0 == 0 ? apps : number, alignment: .trailing) }
             Text(average).fontWeight(.semibold).foregroundStyle(club).frame(width: rating, alignment: .trailing)
+            arrow().frame(width: chevron, alignment: .trailing)
         }
         .foregroundStyle(Theme.secondary)
+        .multilineTextAlignment(.leading)
         .monospacedDigit()
     }
 
-    private func row(_ season: CareerData.Season) -> some View {
-        let average = season.avg?.formatted(.number.precision(.fractionLength(2))), club = season.club + (season.loan ? " (loan)" : "")
-        let numbers = [(season.apps, "app"), (season.goals, "goal"), (season.assists, "assist")].map { "\($0) \($1)" + ($0 == 1 ? "" : "s") }
-        return Group {
-            if tall {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(season.season).foregroundStyle(Theme.secondary)
-                    Text(club).fontWeight(.semibold)
-                    Text((numbers + (average.map { ["rating \($0)"] } ?? [])).joined(separator: " · ").stacked(textSize)).foregroundStyle(Theme.secondary)
-                }
-                .monospacedDigit()
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, 12)
-            } else {
-                columns(String(season.season.dropFirst(2)), club, "\(season.apps)", "\(season.goals)", "\(season.assists)", average ?? "–").font(.subheadline).padding(.vertical, 13)
+    private func line(_ season: CareerData.Season) -> StatLine { StatLine(name: season.club + (season.loan ? " (loan)" : ""), apps: season.apps, goals: season.goals, assists: season.assists, cleanSheets: season.cleanSheets, avg: season.avg) }
+
+    private func spoken(_ season: CareerData.Season) -> String { "\(season.season), " + line(season).spoken(keeper: keeper) + (season.avg == nil ? ", no rating" : "") }
+
+    @ViewBuilder private func row(_ season: CareerData.Season) -> some View {
+        let line = line(season)
+        if textSize.stacksColumns {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack { Text(season.season).foregroundStyle(Theme.secondary).frame(maxWidth: .infinity, alignment: .leading); arrow(season) }
+                Text(line.name).fontWeight(.semibold)
+                Text(line.parts(keeper: keeper).joined(separator: " · ").stacked(textSize)).foregroundStyle(Theme.secondary)
             }
+            .multilineTextAlignment(.leading)
+            .monospacedDigit()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 12)
+        } else {
+            columns(String(season.season.dropFirst(2)), line.name, ["\(line.apps)"] + (keeper ? [line.cleanSheets.map(String.init) ?? "–"] : ["\(line.goals)", "\(line.assists)"]), line.average ?? "–") { arrow(season) }
+                .font(.subheadline).padding(.vertical, 13)
         }
-        .contentShape(.accessibility, .rect)   // or a finger finds only the text, not the whole row
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(season.season), \(club), \(numbers.joined(separator: ", ")), " + (average.map { "average rating \($0)" } ?? "no rating"))
-        .accessibilityIdentifier("season-row")
+    }
+
+    @ViewBuilder private func arrow(_ season: CareerData.Season) -> some View {
+        if season.ovr != nil { Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent).rotationEffect(.degrees(open == season.season ? 180 : 0)) }
     }
 }
