@@ -2585,6 +2585,15 @@ function race(){
   for(const r of rows)r.sc=bdoAdj(r.sc,r.me,r.n);
   return rows.sort((a,b)=>b.sc-a.sc);
 }
+// the best young players in the top divisions, 21 or under, on this season's league form. The chances are shared between the first eight. The website and the app both show it
+const YPN=8;
+function youngRace(){
+  const me=ST.me,L=me.ss.lg,row=(p,avg,eg)=>({n:p.n,c:p.cl,g:p.g,a:p.a,p,sc:pscore(p.pos,p.ap,p.g,p.a,avg,eg,p.cs,0,p.ovr,1)}),ok=(age,ap,c)=>age<=21&&ap>=3&&club(c).lg<NTOP;
+  const rows=ST.W.pl.filter(p=>p.cl>=0&&ok(p.age,p.ap,p.cl)).map(p=>row(p,p.rs/p.ap,p.eg));
+  if(ok(me.age,L.ap,me.cl))rows.push(Object.assign(row({n:me.name,cl:me.cl,pos:me.pos,ap:L.ap,g:L.g,a:L.a,cs:L.cs,ovr:me.ovr},L.rs/L.rn,0),{me:1,p:null}));
+  return rows.sort((a,b)=>b.sc-a.sc);
+}
+function youngOdds(rows){const top=rows.length?rows[0].sc:0,a=rows.slice(0,YPN).map(r=>Math.exp((r.sc-top)/Math.max(2,Math.abs(top)*.2))),s=a.reduce((x,y)=>x+y,0)||1;return a.map(x=>x/s)}
 // league position, cup round and Europe status for a candidate's club -- what powers the Ballon d'Or race's expand view
 function clubCompStatus(cid){
   const c=club(cid),lg=c.lg,t=table(lg),pos=t.findIndex(x=>x.id===cid)+1;
@@ -4694,9 +4703,7 @@ function vAwards(lg,ps){
   const me=ST.me;let rows=[],title='',unit='';
   if(AWK==='bdo'){const r=race().slice(0,8),od=bdoOdds(r,8);rows=r.map((x,i)=>({n:x.n,c:x.c,me:x.me,w:od[i],line:x.g+' G · '+x.a+' A',id:x.id}));title="Ballon d'Or race";unit='across the top five leagues'}
   else if(AWK==='gb'){const r=ps.slice().sort((a,b)=>b.g-a.g||b.a-a.a).slice(0,8),top=r[0]?r[0].g:0;rows=r.map(p=>({n:p.n,c:p.cl,me:p.me,w:Math.exp((p.g-top)/2.2),line:p.g+' goals · '+p.ap+' apps',p}));title='Golden Boot race';unit=LGN[lg].n}
-  else{const r=ST.W.pl.filter(p=>p.cl>=0&&p.age<=21&&p.ap>=3&&club(p.cl).lg<NTOP).map(p=>({p,sc:pscore(p.pos,p.ap,p.g,p.a,p.rs/p.ap,p.eg,p.cs,0,p.ovr,1)}));
-    if(me.age<=21&&me.ss.lg.ap>=3&&club(me.cl).lg<NTOP)r.push({me:1,sc:pscore(me.pos,me.ss.lg.ap,me.ss.lg.g,me.ss.lg.a,me.ss.lg.rs/me.ss.lg.rn,0,me.ss.lg.cs,0,me.ovr,1),p:{n:me.name,cl:me.cl,g:me.ss.lg.g,a:me.ss.lg.a}});
-    r.sort((a,b)=>b.sc-a.sc);const t8=r.slice(0,8),top=t8[0]?t8[0].sc:1;rows=t8.map(x=>({n:x.p.n,c:x.p.cl,me:x.me,w:Math.exp((x.sc-top)/Math.max(2,Math.abs(top)*.2)),line:x.p.g+' G · '+x.p.a+' A',p:x.p}));title='Young player race';unit='under 21, top five leagues'}
+  else{const r=youngRace(),od=youngOdds(r);rows=od.map((w,i)=>({n:r[i].n,c:r[i].c,me:r[i].me,w,line:r[i].g+' G · '+r[i].a+' A',p:r[i].p}));title='Young player race';unit='under 21, top five leagues'}
   const tot=rows.reduce((s,r)=>s+r.w,0)||1;
   return G('pad s12',`${ico('🏆',title,unit)}<div style="margin-bottom:14px">${seg([['bdo',"Ballon d'Or"],['gb','Golden Boot'],['yp','Young player']],AWK,'awk')}</div>
   ${rows.map((r,i)=>`<div class="tile ${r.me?'me':''}" style="margin-bottom:8px"><div class="row sp"><div><span class="mono b">${i+1}</span> &nbsp;<b>${r.me?esc(r.n)+' · YOU':r.p?plink(r.p):esc(r.n)}</b> <span class="m sm">${esc(club(r.c).name)}</span></div><b class="mono" style="font-size:22px">${Math.round(r.w/tot*100)}%</b></div><div class="track"><i style="width:${Math.round(r.w/tot*100)}%"></i></div>${kk(r.line)}</div>`).join('')||'<div class="m sm">Too early in the season to tell.</div>'}`);
@@ -5456,21 +5463,29 @@ const GAME=(()=>{
     const c=mine(),want=o.lg!=null?+o.lg:c?c.lg:0,eu=EUL.find(x=>x[0]===want),lg=LGN[want]?want:0,tabs=['table','matches','leaders','cups'],on=t=>!tabs.includes(o.tab)||o.tab===t;
     const home=c?LGN[c.lg].country:CO[0],near=l=>l.country===home?-1:CO.indexOf(l.country);   // his own country first
     const out={leagues:LGN.map((l,id)=>({id,name:l.n,country:l.country,tier:l.tier})).sort((a,b)=>near(a)-near(b)||a.tier-b.tier).concat(EUL.map(([id,k])=>({id,name:EUN[k],country:'Europe',tier:1}))),
-      table:[],tableNote:null,rounds:[],matches:[],matchNote:null,leaders:{goals:[],assists:[],rating:[]},cup:null,cups:[],race:[]};
-    if(on('leaders')&&ST.me.ss){const rows=race(),od=bdoOdds(rows,10);   // the first ten, and me wherever I am
-      out.race=rows.map((r,i)=>[r,i]).filter(([r,i])=>i<10||r.me).map(([r,i])=>({rank:i+1,id:r.me?null:r.id,name:r.n,club:club(r.c).name,clubId:logo(club(r.c).name),goals:r.g,assists:r.a,pct:i<10?Math.round(od[i]*100):null,me:!!r.me}))}
+      table:[],tableNote:null,rounds:[],matches:[],matchNote:null,leaders:{goals:[],assists:[],rating:[]},cup:null,cups:[],race:[],young:[]};
+    if(on('leaders')&&ST.me.ss){
+      // the ones the chances are shared between, and me wherever I am
+      const runners=(rows,od)=>rows.map((r,i)=>[r,i]).filter(([r,i])=>i<od.length||r.me).map(([r,i])=>({rank:i+1,id:r.me?null:r.id??r.p.id,name:r.n,club:club(r.c).name,clubId:logo(club(r.c).name),goals:r.g,assists:r.a,pct:i<od.length?Math.round(od[i]*100):null,me:!!r.me}));
+      const all=race(),young=youngRace();out.race=runners(all,bdoOdds(all,10));out.young=runners(young,youngOdds(young))}
     return Object.assign(out,eu?europe(eu[1],on,o.round):domestic(lg,on,o.round));
   }
 
   /* ---------- career ---------- */
   const groups=()=>ST.me.pos==='GK'||!ST.me.sub?(ST.me.pos==='GK'?GKK:OUTK).map(k=>[k,[]]):GROUPS;
   const focusKeys=()=>groups().flatMap(([k,l])=>l.length?l:[k]);
+  // the biggest first, in the order of the website's cabinet: Europe and the national team, the top divisions, the cups, then the lower divisions
+  const HONOURS=[['ucl','Champions League'],['wc','World Cup'],['euro','European Championship'],...LGN.filter(l=>l.tier===1).map(l=>['league',l.n]),['uel','Europa League'],...Object.values(CUPN).map(n=>['cup',n]),...LGN.filter(l=>l.tier>1).sort((a,b)=>a.tier-b.tier).map(l=>['league',l.n])];
+  const AWARDS=[['bdo',"Ballon d'Or"],['kopa','Kopa Trophy'],['gboy','Golden Boy'],['yashin','Yashin Trophy'],['gboot','Golden Boot'],['potsn','Player of the Season']];
   function trophies(){
-    const by={},out=[],add=(kind,t,s)=>{const k=kind+t;if(!by[k])out.push(by[k]={name:t,kind,count:0,seasons:[]});by[k].count++;by[k].seasons.push(s)};
-    for(const h of ST.me.hon)add('trophy',h.t,h.s);
-    const full=t=>{const m=/^(.+)( Golden Boot| Player of the Season)$/.exec(t),l=m&&LGN.find(x=>x.s===m[1]);return l?l.n+m[2]:t};   // stored as "PL Golden Boot"
-    for(const a of ST.me.aw)if(!/: #\d+$/.test(a.t))add('award',full(a.t),a.s);   // a place on the Ballon d'Or list is not a prize
-    return out;
+    // an award of a league is stored as "PL Golden Boot": the leagues share one tile, and each says when he won it there
+    const split=t=>{const m=/^(.+) (Golden Boot|Player of the Season)$/.exec(t);return m?[m[2],(LGN.find(x=>x.s===m[1])||{n:m[1]}).n]:[t,null]};
+    const list=(kind,order,won)=>{
+      const by=new Map();for(const[name,league,s]of won){const t=by.get(name)||by.set(name,new Map()).get(name);t.set(league,(t.get(league)||[]).concat(s))}
+      const at=n=>{const i=order.findIndex(x=>x[1]===n);return i<0?order.length:i};
+      return[...by].sort((a,b)=>at(a[0])-at(b[0])).map(([name,t])=>{const w=[...t].map(([league,seasons])=>({league,seasons}));return{key:(order[at(name)]||[kind])[0],name,kind,count:w.reduce((n,x)=>n+x.seasons.length,0),won:w}});
+    };
+    return list('trophy',HONOURS,ST.me.hon.map(h=>[h.t,null,h.s])).concat(list('award',AWARDS,ST.me.aw.filter(a=>!/: #\d+$/.test(a.t)).map(a=>[...split(a.t),a.s])));   // a place on the Ballon d'Or list is not a prize
   }
   const live=()=>ST.phase==='play'&&pend()!=='offers',keeper=()=>ST.me.pos==='GK';   // once the offers are in, the season has its row
   function seasons(){
