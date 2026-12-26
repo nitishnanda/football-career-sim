@@ -59,6 +59,10 @@ import UIKit
                 let line = row.label + ", " + row.shown
                 #expect(read.filter { $0 == line }.count == 1, "\(line) is not one item")
             }
+            // his own rating opens the card, and the best player has a card of his own under the breakdown
+            let best = try #require(match.best)
+            let order = ["Your rating", "Your rating, \(breakdown.rating.rating)", breakdown.rows[0].label + ", " + breakdown.rows[0].shown, "How it adds up", "Best on the pitch", "Best on the pitch: \(best.name), \(best.rating.rating)"]
+            #expect(read.filter(order.contains) == order)
         case .teams:
             let men = match.teams.flatMap(\.men).count
             #expect(read.filter { $0.contains(", rating ") }.count == men)

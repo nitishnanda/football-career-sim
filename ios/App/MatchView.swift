@@ -121,8 +121,20 @@ private struct Rating: View {
     let match: MatchData
 
     var body: some View {
-        Card(title: match.breakdown == nil ? "Ratings" : "Your rating", inset: .rows) {
-            if let best = match.best { LinkRow(page: nil, title: best.name, note: "Best on the pitch", value: best.rating.rating, strong: best.me, first: true, spoken: "Best on the pitch: \(best.name), \(best.rating.rating)", identifier: "best") {} }
+        if let rating = match.score.rating { mine(rating) }
+        if let best = match.best {
+            Card(title: "Best on the pitch", inset: .rows) {
+                LinkRow(page: nil, title: best.name, value: best.rating.rating, strong: best.me, first: true, spoken: "Best on the pitch: \(best.name), \(best.rating.rating)", identifier: "best")
+            }
+        }
+    }
+
+    private func mine(_ rating: Double) -> some View {
+        Card(title: "Your rating", inset: .rows) {
+            Pair { Text("You").fontWeight(.bold) } trailing: { RatingPill(rating: rating) }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Your rating, \(rating.rating)")
+                .accessibilityIdentifier("my-rating")
             ForEach(match.warnings, id: \.self) { warning in Line(); Text(warning).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading) }
             if let verdict = match.verdict {
                 Line()

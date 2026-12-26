@@ -50,6 +50,9 @@ final class MatchUITests: XCTestCase {
 
         check("event", 0...20, "[\\d+]+ minutes?, (goal for .+, .+\\. \\d+ to \\d+|You .+)")
         check("side", 5...5, "(Impact|Shooting|Passing|Dribbling|Defending), [+−]\\d\\.\\d\\d")
+        check("my-rating", 1...1, "Your rating, [\\d.]+")
+        check("best", 1...1, "Best on the pitch: .+, [\\d.]+")
+        XCTAssertLessThan(all("side").last?.frame.maxY ?? .infinity, all("best").first?.frame.minY ?? 0, "the best player is not under my rating")
         try shoot(app, name + "-overview")
         let adds = app.descendants(matching: .any)["adds-up"].firstMatch
         reach(app, adds)
