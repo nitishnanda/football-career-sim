@@ -18,6 +18,7 @@ struct MatchPage: View {
         case .overview:
             Timeline(match: match)
             Rating(match: match)
+            if let touches = match.touches { TouchMap(touches: touches) }
         case .teams:
             if match.teams.allSatisfy(\.men.isEmpty) { Card { Text("The line-ups of this match were not kept.").foregroundStyle(Theme.secondary) } }
             else { ForEach(match.teams, id: \.home) { LineUp(team: $0) } }

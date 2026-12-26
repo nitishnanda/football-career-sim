@@ -10,6 +10,12 @@ struct SeasonData: Decodable, Sendable {
         var report: String
     }
     struct Stats: Decodable, Sendable { var apps: Int; var goals: Int; var assists: Int; var avg: Double? }
+    /// His club shots on half a pitch, 100 by 62 with the goal at the top. The first group is all of them, and the others do not overlap.
+    struct Shots: Decodable, Sendable {
+        struct Group: Decodable, Sendable { var key: String; var label: String; var shots: Int; var goals: Int; var rate: String? }
+        struct Shot: Decodable, Sendable { var x: Double; var y: Double; var kind: String; var goal: Bool; var last: Bool }
+        var groups: [Group]; var shots: [Shot]
+    }
     struct Focus: Decodable, Sendable { var key: String; var label: String }
     struct FocusGroup: Decodable, Sendable { var name: String?; var options: [Focus] }
     struct Match: Decodable, Sendable { var opp: String; var gf: Int; var ga: Int; var result: String; var rating: Double?; var goals: Int; var assists: Int; var note: String; var report: String? }
@@ -23,6 +29,8 @@ struct SeasonData: Decodable, Sendable {
         }
     }
 
+    /// Nil for a goalkeeper and before the first team.
+    var shots: Shots?
     var phase: String
     var pending: String?
     var when: String

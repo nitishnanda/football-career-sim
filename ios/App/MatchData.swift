@@ -17,6 +17,14 @@ struct MatchData: Decodable, Sendable {
     /// share is the home side's part of the two together, in per cent.
     struct Stat: Decodable, Sendable { var label: String; var home: String; var away: String; var share: Double }
 
+    /// Where he was, on a pitch of 100 by 64, attacking to the right. shots are those that did not go in.
+    struct Touches: Decodable, Sendable {
+        struct Spot: Decodable, Sendable { var x: Double; var y: Double; var minute: String? }
+        /// L or R for a wide player.
+        var side: String?
+        var touches: [Spot]; var goals: [Spot]; var assists: [Spot]; var shots: [Spot]; var facts: [Fact]
+    }
+
     var score: SeasonData.Last
     var ticks: [Tick]
     /// His time on the pitch, or nil when he did not play.
@@ -26,6 +34,8 @@ struct MatchData: Decodable, Sendable {
     var verdict: Verdict?
     var warnings: [String]
     var breakdown: Breakdown?
+    /// Nil when he did not play.
+    var touches: Touches?
     var teams: [Team]
     var stats: [Stat]
 }

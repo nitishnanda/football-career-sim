@@ -63,6 +63,13 @@ import UIKit
             let best = try #require(match.best)
             let order = ["Your rating", "Your rating, \(breakdown.rating.rating)", breakdown.rows[0].label + ", " + breakdown.rows[0].shown, "How it adds up", "Best on the pitch", "Best on the pitch: \(best.name), \(best.rating.rating)"]
             #expect(read.filter(order.contains) == order)
+            let touches = try #require(match.touches)
+            #expect(touches.goals.count == score.goals)
+            #expect(touches.assists.count == score.assists)
+            let after = read.drop { !$0.hasPrefix("Best on the pitch: ") }.dropFirst()
+            #expect(after.first == "Touch map")
+            #expect(after.filter { $0.hasPrefix("Drawing of your touches") }.count == 1)
+            #expect(Array(after.suffix(touches.facts.count)) == touches.facts.map { "\($0.label), \($0.value)" })
         case .teams:
             let men = match.teams.flatMap(\.men).count
             #expect(read.filter { $0.contains(", rating ") }.count == men)

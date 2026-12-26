@@ -320,9 +320,12 @@ private struct LeadersPart: View {
         if !league.race.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 Card(title: "Ballon d'Or race", inset: .rows) {
-                    ForEach(Array(league.race.prefix(5).enumerated()), id: \.offset) { LeaderRow(rank: $0 + 1, id: $1.id, name: $1.name, club: $1.club, clubId: $1.clubId, value: "\($1.pct)%", me: $1.me) }
+                    ForEach(league.race.filter { $0.rank <= 5 || $0.me }, id: \.rank) { man in
+                        LeaderRow(rank: man.rank, id: man.id, name: man.name, club: man.club, clubId: man.clubId, value: man.pct.map { "\($0)%" } ?? "–", me: man.me,
+                                  note: "\(man.goals) goal\(man.goals == 1 ? "" : "s") · \(man.assists) assist\(man.assists == 1 ? "" : "s")")
+                    }
                 }
-                Note("The chance of winning it as things stand, for players in the top divisions.")
+                Note("The chance of winning it as things stand, for players in the top divisions. The goals and assists are from the league. European trophies and Champions League knockout ties count for more than domestic form. A league title adds less than winning the Champions League.")
             }
         }
     }
@@ -345,11 +348,12 @@ private struct LeaderRow: View {
     let clubId: Int?
     let value: String
     let me: Bool
+    var note: String?
 
     var body: some View {
         VStack(spacing: 0) {
             if rank > 1 { Line() }
-            PageLink(page: .player(id: id, name: name), spoken: "Number \(rank), \(name), \(club), \(value)" + (me ? ". You" : ""), identifier: "leader-row") {
+            PageLink(page: .player(id: id, name: name), spoken: ["Number \(rank)", name, club, note?.replacing(" · ", with: ", "), value == "–" ? "outside the top ten" : value].compactMap(\.self).joined(separator: ", ") + (me ? ". You" : ""), identifier: "leader-row") {
                 if textSize.isAccessibilitySize {
                     VStack(alignment: .leading, spacing: 8) { HStack(spacing: 12) { place; Spacer(minLength: 0); number; Arrow() }; names }.padding(.vertical, 14)
                 } else {
@@ -360,7 +364,7 @@ private struct LeaderRow: View {
         }
     }
 
-    private var place: some View { Text("\(rank)").font(.footnote.bold()).monospacedDigit().frame(width: circle, height: circle).background(Theme.fill, in: .circle) }
+    private var place: some View { Text("\(rank)").font(.footnote.bold()).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, 2).frame(width: circle, height: circle).background(Theme.fill, in: .circle) }
 
     private var number: some View { Text(value).fontWeight(me ? .bold : .semibold).monospacedDigit().fixedSize() }
 
@@ -368,6 +372,7 @@ private struct LeaderRow: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(name)
             HStack(spacing: 6) { ClubLogo(clubId: clubId, size: 16); Text(club) }.font(.footnote).foregroundStyle(Theme.secondary)
+            if let note { Text(note.stacked(textSize)).font(.footnote).foregroundStyle(Theme.secondary) }
         }
     }
 }

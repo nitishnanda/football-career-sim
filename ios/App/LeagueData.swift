@@ -16,7 +16,8 @@ struct LeagueData: Decodable, Sendable {
     }
     struct Leader: Decodable, Sendable { var id: Int?; var name: String; var club: String; var clubId: Int?; var value: Double; var me: Bool }
     struct Leaders: Decodable, Sendable { var goals: [Leader]; var assists: [Leader]; var rating: [Leader] }
-    struct Runner: Decodable, Sendable { var id: Int?; var name: String; var club: String; var clubId: Int?; var pct: Int; var me: Bool }
+    /// The first ten, and the player himself wherever he is. Without a pct he is outside the ten the vote is between.
+    struct Runner: Decodable, Sendable { var rank: Int; var id: Int?; var name: String; var club: String; var clubId: Int?; var goals: Int; var assists: Int; var pct: Int?; var me: Bool }
     struct Club: Decodable, Sendable { var id: Int; var name: String }
     /// club is the one the line names, if it names one.
     struct Line: Decodable, Sendable { var title: String; var text: String?; var value: String; var club: Club? }
