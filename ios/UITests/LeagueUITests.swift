@@ -194,6 +194,8 @@ final class LeagueUITests: XCTestCase {
         try app.scrollViews.firstMatch.debugDescription.write(to: folder.appending(path: name + ".txt"), atomically: true, encoding: .utf8)
         RunLoop.current.run(until: .now + 3)   // the club logos arrive
         let parts = app.segmentedControls.firstMatch
+        var top = -CGFloat.infinity
+        while parts.frame.minY > top + 2 { top = parts.frame.minY; drag(app, -480) }   // to the very top: text half behind the bar fails the contrast check
         try app.audit(name)
         for page in 1...40 {
             if page < 5 { try picture(name + String(format: "-%02d", page)) }   // a long table goes on in the same way

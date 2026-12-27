@@ -349,17 +349,17 @@ Tick items off as they land. Each PR branches from the one before: `app-bugs`, `
 
 ## PR 4, a real U18 team (game and app)
 
-- [ ] 12. Use the clubs and fixtures from `u18Table` for my own U18 matches, so I play top-flight academies home and away and the table uses my real results. Before: every U18 match is at home against random clubs. Fit the season to the size of each country's league.
-- [ ] 13. If I'm not picked for a U18 match, show the result with "You were not in the squad". Before: it's skipped.
-- [ ] 14. Give my club a lasting U18 squad: about 20 players with fixed names, positions, ages and ratings, who build up apps, goals, assists and ratings. Give the other U18 teams lasting names for their scorers.
-- [ ] 15. While I'm in the U18s, the Team tab shows the U18s: my spot, likely line-up, squad, stats and fixtures. Add a switch at the top to see the first team.
-- [ ] 16. Add the U18 league to the league menu, with its table, matches and leaders. Open it by default while I'm in the U18s.
+- [x] 12. Use the clubs and fixtures from `u18Table` for my own U18 matches, so I play top-flight academies home and away and the table uses my real results. Before: every U18 match is at home against random clubs. Fit the season to the size of each country's league.
+- [x] 13. If I'm not picked for a U18 match, show the result with "You were not in the squad". Before: it's skipped.
+- [x] 14. Give my club a lasting U18 squad: about 20 players with fixed names, positions, ages and ratings, who build up apps, goals, assists and ratings. Give the other U18 teams lasting names for their scorers.
+- [x] 15. While I'm in the U18s, the Team tab shows the U18s: my spot, likely line-up, squad, stats and fixtures. Add a switch at the top to see the first team.
+- [x] 16. Add the U18 league to the league menu, with its table, matches and leaders. Open it by default while I'm in the U18s.
 
 ## PR 5, clubs from other countries
 
-- [ ] 17. Add the strongest clubs from the other leagues in that folder, with their real squads and managers for each season from 2013/14, rated on the same scale as everyone else. Add enough to fill all three European competitions, up to 108 places. They only play in Europe: no league of their own, and they can't make me offers for now. After the last real season, keep them going like other clubs.
-- [ ] 18. Give each country the number of places it really had in each season. Places that belonged to countries we don't have go to the best remaining clubs from the added leagues.
-- [ ] 19. Use badges where we have them, initials where we don't. Tell Nitish how much bigger the app and save files get.
+- [x] 17. Add the strongest clubs from the other leagues in that folder, with their real squads and managers for each season from 2013/14, rated on the same scale as everyone else. Add enough to fill all three European competitions, up to 108 places. They only play in Europe: no league of their own, and they can't make me offers for now. After the last real season, keep them going like other clubs.
+- [x] 18. Give each country the number of places it really had in each season. Places that belonged to countries we don't have go to the best remaining clubs from the added leagues.
+- [x] 19. Use badges where we have them, initials where we don't. Tell Nitish how much bigger the app and save files get.
 
 ## PR 6, real Champions League and Europa League formats
 
