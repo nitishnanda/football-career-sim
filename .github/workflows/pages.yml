@@ -43,6 +43,9 @@ jobs:
       - name: Careers that start in 2013
         run: node test/history.js
 
+      - name: Check the U18 league
+        run: node test/u18.js
+
       - name: Build
         run: |
           python3 scripts/build.py

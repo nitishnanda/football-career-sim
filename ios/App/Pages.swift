@@ -2,6 +2,9 @@ import SwiftUI
 
 /// The pages that open from a name anywhere in the app: NavigationLink(value: Page...) or a LinkRow, inside a Screen.
 enum Page: Hashable {
+    /// The page of a man in a team, or nothing for one of the U18s, who has no id and no page.
+    static func man(_ id: Int?, _ name: String, me: Bool) -> Page? { id == nil && !me ? nil : .player(id: id, name: name) }
+
     /// Without an id it is the player himself. The name goes along because the game gives the number of a player who stops to a new one.
     case player(id: Int?, name: String)
     case club(id: Int, name: String)

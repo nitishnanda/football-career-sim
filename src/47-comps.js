@@ -128,31 +128,6 @@ function playEuSlot(s,inSen,decide,report){
   return rep;
 }
 
-/* ---------- U18 league standings (Premier League-style academy table) ---------- */
-// a lightweight simulated table across every top-flight club's academy side in a country, seeded off the save so
-// it reads the same every time; the player's own club's row uses their actual record instead of a simulated one
-function u18Clubs(country){return ST.W.clubs.filter(c=>LGN[c.lg].country===country&&LGN[c.lg].tier===1)}
-function u18WeeksPlayed(){
-  if(!ST.slots)return 0;
-  let n=0;for(let i=0;i<ST.si;i++)if(ST.slots[i].t==='yth')n++;
-  return n;
-}
-function u18Table(country){
-  const clubs=u18Clubs(country);
-  if(clubs.length<2)return[];
-  const arr=clubs.map(c=>c.id).slice(),n=arr.length,rounds=[];
-  for(let r=0;r<n-1;r++){const m=[];for(let i=0;i<n/2;i++){let h=arr[i],a=arr[n-1-i];if(r%2&&i===0)[h,a]=[a,h];m.push([h,a])}rounds.push(m);arr.splice(1,0,arr.pop())}
-  const full=rounds.concat(rounds.map(m=>m.map(([h,a])=>[a,h]))),played=Math.min(full.length,u18WeeksPlayed());
-  const tab={};clubs.forEach(c=>tab[c.id]={w:0,d:0,l:0,gf:0,ga:0,p:0});
-  for(let wk=0;wk<played;wk++)for(const[h,a]of full[wk]){
-    const g=R(ST.seed+'|L|u18|'+country+'|'+ST.season+'|'+wk+'|'+h+'|'+a),diff=(club(h).base-club(a).base)/10;
-    const hg=g.pois(clamp(1.3+diff*.15,.3,3.5)),ag=g.pois(clamp(1.1-diff*.15,.3,3.5)),H=tab[h],A=tab[a];
-    H.gf+=hg;H.ga+=ag;A.gf+=ag;A.ga+=hg;
-    if(hg>ag){H.w++;H.p+=3;A.l++}else if(hg<ag){A.w++;A.p+=3;H.l++}else{H.d++;A.d++;H.p++;A.p++}
-  }
-  return clubs.map(c=>({id:c.id,t:tab[c.id]})).sort((a,b)=>b.t.p-a.t.p||(b.t.gf-b.t.ga)-(a.t.gf-a.t.ga)||b.t.gf-a.t.gf);
-}
-
 /* ---------- where a competition stands, in words ---------- */
 function euStage(k){
   const e=ST.eu[k];if(e.win!=null)return'Finished';

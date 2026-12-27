@@ -91,7 +91,7 @@ const GAME=(()=>{
 
   /* ---------- fixtures ---------- */
   // my club's next n matches. A cup round past the next one has not been drawn, so it is not listed.
-  function upcoming(n){
+  function upcoming(n,yth=ST.me.role==='youth'){
     const me=ST.me,out=[];if(ST.phase!=='play'||me.cl<0)return out;
     const lg=club(me.cl).lg,add=(comp,w,o,home,name)=>out.push({opp:name||(o!=null?club(o).name:'Opponent TBC'),oppId:o!=null?logo(club(o).name):null,home,comp,date:matchDate(w,o!=null&&!home?o:me.cl)});
     let cup=false;
@@ -99,7 +99,7 @@ const GAME=(()=>{
       const s=ST.slots[i];
       if(s.t==='int'){if(me.nr)add(me.nat+' · International break',s.w,null,true);continue}
       if(s.t==='tour'){if(me.nr&&!(ST.tour&&!ST.tour.alive))add(TNAME(ST.season+1),s.w,null,true);continue}
-      if(me.role==='youth'){if(s.t==='yth'){const o=ST.yopp?ST.yopp[s.w]:null;add('U18 League · Match '+s.w/2,s.w,o,true,o!=null?club(o).name+' U18':null)}continue}
+      if(yth){const f=s.t==='yth'&&u18Match(s);if(f)add('U18 League · Match '+f.n,s.w,f.o,f.h,f.o!=null?club(f.o).name+' U18':null);continue}
       if(s.t==='lg'&&s.w<=LGN[lg].md){const f=fixtures(lg)[s.w-1].find(x=>x[0]===me.cl||x[1]===me.cl),h=f[0]===me.cl;add(LGN[lg].n+' · Matchday '+s.w,s.w,h?f[1]:f[0],h)}
       if(s.t==='cup'){if(cup)continue;if(cupRoundOf(ST.cup[topLg(lg)],s.r)>=0)cup=true}
       if(s.t==='cup'||s.t==='eu'){const f=slotFixture(s,me.cl);if(f&&!f.bye)add(f.c,s.w,f.o,f.h)}
@@ -109,10 +109,14 @@ const GAME=(()=>{
   // matches already played this season, oldest first
   const nation=l=>l.c.startsWith(ST.me.nat+' · ')||/^(World Cup|European Championship) · /.test(l.c);
   const logRow=l=>({opp:l.o,oppId:nation(l)?null:badge(l.o),comp:comp(l.c),home:!!l.h,gf:l.gf,ga:l.ga,result:wdl(l.gf,l.ga),rating:l.rt});
-  function results(){
+  function results(yth=ST.me.role==='youth'){
     const me=ST.me;if(!ST.res||me.cl<0)return[];
     const log=ST.mineLog||[],row=(l,w)=>Object.assign(logRow(l),{date:matchDate(w,me.cl)});
-    if(me.role==='youth')return log.map(l=>row(l,l.wk));
+    if(yth&&!ST.u18)return log.map(l=>row(l,l.wk));
+    if(yth)return log.filter(l=>!/^U18 /.test(l.c)).map(l=>[l.wk,row(l,l.wk)]).concat(Object.entries(ST.u18.res).map(([n,[h,a,hg,ag]])=>{   // his U18 team played before he came back to it too
+      const home=h===me.cl,o=club(home?a:h).name,gf=home?hg:ag,ga=home?ag:hg,c='U18 League · Match '+n,l=log.find(x=>x.c===c);
+      return[2*n+.2,{opp:o+' U18',oppId:logo(o),home,comp:c,date:matchDate(2*n,home?me.cl:club(a===me.cl?h:a).id),gf,ga,result:wdl(gf,ga),rating:l?l.rt:null}];
+    })).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
     // the league comes from the results table (it has the weeks before I joined the first team too), the rest from my own match log
     const lg=club(me.cl).lg,inLg=l=>/ · Matchday \d+$/.test(l.c),out=log.filter(l=>!inLg(l)&&!/^U18 /.test(l.c)).map(l=>[l.wk,row(l,l.wk)]);
     for(const w in ST.res[lg]||{}){
@@ -144,7 +148,7 @@ const GAME=(()=>{
   // when I scored and assisted: "23', 67'"
   const myMin=(l,k)=>(l.evs||[]).filter(e=>e[k]).map(e=>(e.mt||e.m)+"'").join(', ')||null;
   function mySay(l){
-    if(!l.st)return l.mp==='out'?'You missed it'+(l.why?': '+l.why.toLowerCase():''):l.mp==='dnp'?'You stayed on the bench':'You did not play';
+    if(!l.st)return l.mp==='out'?'You missed it'+(l.why?': '+l.why.toLowerCase():''):l.mp==='dnp'?l.k==='yth'?'You were not in the squad':'You stayed on the bench':'You did not play';
     const m=((l.lu||[])[l.sd]||[]).find(x=>x.me),full=m?m.off==null:l.min>=90;
     return l.mp==='sub'?'You came on for '+plural(l.min,'minute'):full?'You played the whole match':'You played '+plural(l.min,'minute');
   }
@@ -180,15 +184,15 @@ const GAME=(()=>{
     return{club:clubName(),clubId:logo(clubName()),age:me.age,role:ROLEN[me.role],ahead:aheadOfMe().map(p=>({name:p.n,ovr:p.ovr})),first:upcoming(1)[0]||null,u18:{apps:u18Sum('ap'),goals:u18Sum('g'),assists:u18Sum('a')}};
   }
   function season(){
-    const me=ST.me,c=mine(),H=ST.hist||[];
-    return{phase:ST.phase,pending:pend(),when:when(),league:c?LGN[c.lg].n:null,
+    const me=ST.me,c=mine(),H=ST.hist||[],y=in18(),T=!c?[]:y?u18Table(c.lg).map(x=>({id:x.id,name:club(x.id).name,t:x.t})):table(c.lg);
+    return{phase:ST.phase,pending:pend(),when:when(),league:c?y?u18Name(c.lg):LGN[c.lg].n:null,
       player:{name:me.name,club:clubName(),clubId:logo(clubName()),pos:plab(me),age:me.age,ovr:me.ovr,gain:gain(),role:ROLEN[me.role]},check:checkCard(),promotion:promotion(),
       last:ST.last?scoreOut(ST.last):null,
       fitness:me.inj>0?'Injured, '+plural(me.inj,'matchday')+' out':me.sus>0?'Suspended':cond()+'%',
       stats:{apps:my('ap'),goals:my('g'),assists:my('a'),avg:avg(my('rs'),my('rn'))},shots:shots(),
       focus:me.focus?{key:me.focus,label:fLabel(me.focus)}:null,focuses:focuses(),
-      recent:(ST.mineLog||[]).slice(-14).reverse().map((l,i)=>Object.assign(logRow(l),{goals:l.g||0,assists:l.a||0,note:short(l.c)+(HOW[l.m]?' · '+HOW[l.m]:''),report:H[i]&&H[i].c===l.c&&H[i].wk===l.wk?matchKey(H[i]):null})),   // both lists get every match; one from an old save can lack a report
-      table:c?table(c.lg).map((x,i)=>({pos:i+1,club:x.name,clubId:logo(x.name),p:played(x.t),gd:x.t.gf-x.t.ga,pts:x.t.p,me:x.id===me.cl})):[],
+      recent:(ST.mineLog||[]).slice(-14).reverse().map((l,i)=>Object.assign(logRow(l),{goals:l.g||0,assists:l.a||0,note:short(l.c)+(HOW[l.m]?' · '+(l.m==='dnp'&&logKind(l)==='y'?'not in the squad':HOW[l.m]):''),report:H[i]&&H[i].c===l.c&&H[i].wk===l.wk?matchKey(H[i]):null})),   // both lists get every match; one from an old save can lack a report
+      table:T.map((x,i)=>({pos:i+1,club:x.name,clubId:logo(x.name),p:played(x.t),gd:x.t.gf-x.t.ga,pts:x.t.p,me:x.id===me.cl})),
       next:upcoming(1)[0]||null,ahead:[...new Set(upcoming(12).map(f=>f.oppId).filter(Boolean))],unread:unreadMail(),news:(ST.news||[]).map(x=>({kind:x.k,text:x.t,when:week(x.s)}))};
   }
 
@@ -248,38 +252,50 @@ const GAME=(()=>{
   /* ---------- team ---------- */
   const FORM='4-2-3-1',LINES=[['ST'],['LW','AM','RW'],['DM','CM'],['LB','CB','RB'],['GK']],ACROSS=LINES.flat();   // how SLOTS stand on the pitch: from the front, left to right
   const job=(pos,sd)=>SIDED[pos]&&sd?(sd==='L'?'Left ':'Right ')+POSN[pos].toLowerCase():POSN[pos];   // "Left winger", for reading out
-  const inSquad=()=>ST.phase==='play'&&ST.me.role!=='youth';
+  const inSquad=()=>ST.phase==='play'&&ST.me.role!=='youth',in18=()=>ST.phase==='play'&&ST.me.role==='youth'&&!!ST.u18;   // in the U18s of a season that has their league
   // the likely line-up, picked like the match engine picks it: one winger and one full-back per flank, me on my own flank when I would start.
   // side is the flank a wide player lines up on, line his row on the pitch (0 is the attack). man is whoever has my place, or would have it without me
-  function lineup(c){
+  function lineup(c,yth){
     const me=ST.me,bp=byPos(c),used={},pair={};for(const k in SIDED)pair[k]=flankPair(bp[k]||[]);
     const xi=[];for(const pos of SLOTS){const k=used[pos]=used[pos]||0;used[pos]++;const p=(pair[pos]||bp[pos]||[])[k];if(p)xi.push({p,pos,sd:SIDED[pos]?(k?'R':'L'):null})}
     const spot=xi.filter(x=>x.pos===me.pos&&(!x.sd||x.sd===me.sd)).sort((a,b)=>a.p.ovr-b.p.ovr)[0],man=spot?spot.p:null;
-    if(spot&&inSquad()&&!(me.inj>0||me.sus>0)&&(me.role==='starter'||me.ovr>man.ovr)){spot.p=me;spot.me=true}
-    const row=x=>{const pos=plab({pos:x.pos,sd:x.sd}),name=x.me?me.name:x.p.n;return{id:x.me?null:x.p.id,name,short:x.me?'You':surname(name),pos,job:job(x.pos,x.sd),side:x.sd,line:LINES.findIndex(l=>l.includes(pos)),ovr:x.p.ovr,me:!!x.me}};
+    if(spot&&(yth||inSquad())&&!(me.inj>0||me.sus>0)&&(yth||me.role==='starter'||me.ovr>man.ovr)){spot.p=me;spot.me=true}
+    const row=x=>{const pos=plab({pos:x.pos,sd:x.sd}),name=x.me?me.name:x.p.n;return{id:x.me?null:idOf(x.p),name,short:x.me?'You':surname(name),pos,job:job(x.pos,x.sd),side:x.sd,line:LINES.findIndex(l=>l.includes(pos)),ovr:x.p.ovr,me:!!x.me}};
     return{man,ahead:!!(spot&&spot.me),xi:xi.map(row).sort((a,b)=>ACROSS.indexOf(a.pos)-ACROSS.indexOf(b.pos))};
   }
-  // me against him, whoever starts first. Only first-team games count, so a youth player has none yet
-  function versus({man,ahead}){
+  const idOf=p=>p.id<0?null:p.id;   // a U18 player has no page of his own
+  // me against him, whoever starts first. Only the games of the team shown count, so a youth player has none for the first team yet
+  function versus({man,ahead},yth){
     const me=ST.me;if(!man||ST.phase!=='play'||!me.ss)return null;
-    const k=x=>clubSS(me,x),you={id:null,name:'You',full:me.name,me:true,ovr:me.ovr,avg:avg(k('rs'),k('rn')),goals:k('g'),starts:k('st')},him={id:man.id,name:surname(man.n),full:man.n,me:false,ovr:man.ovr,avg:avg(man.rs,man.ap),goals:man.g,starts:man.st|0};
+    const k=x=>yth?me.ss.yth[x]||0:clubSS(me,x),you={id:null,name:'You',full:me.name,me:true,ovr:me.ovr,avg:avg(k('rs'),k('rn')),goals:k('g'),starts:k('st')},him={id:idOf(man),name:surname(man.n),full:man.n,me:false,ovr:man.ovr,avg:avg(man.rs,man.ap),goals:man.g,starts:man.st|0};
     return{verb:ahead?'start ahead of':'starts ahead of',men:ahead?[you,him]:[him,you]};
   }
-  function squad(c){
-    const me=ST.me,L=c.sq.map(id=>ST.W.pl[id]).map(p=>({id:p.id,name:p.n,pos:plab(p),job:job(p.pos,p.sd),age:p.age,ovr:p.ovr,apps:p.ap,goals:p.g,assists:p.a,avg:avg(p.rs,p.ap),me:false}));
-    if(inSquad())L.push({id:null,name:me.name,pos:plab(me),job:job(me.pos,me.sd),age:me.age,ovr:me.ovr,apps:my('ap'),goals:my('g'),assists:my('a'),avg:avg(my('rs'),my('rn')),me:true});
+  function squad(men,withMe){
+    const me=ST.me,L=men.map(p=>({id:idOf(p),name:p.n,pos:plab(p),job:job(p.pos,p.sd),age:p.age||p.yrs,ovr:p.ovr,apps:p.ap,goals:p.g,assists:p.a,avg:avg(p.rs,p.ap),me:false}));
+    if(withMe)L.push({id:null,name:me.name,pos:plab(me),job:job(me.pos,me.sd),age:me.age,ovr:me.ovr,apps:my('ap'),goals:my('g'),assists:my('a'),avg:avg(my('rs'),my('rn')),me:true});
+    // what he has done, for a list whose players have no page to show it
+    for(const p of L)p.did=p.id===null&&p.apps?[plural(p.apps,'game'),p.goals&&plural(p.goals,'goal'),p.assists&&plural(p.assists,'assist'),p.avg.toFixed(2)].filter(Boolean).join(' · '):null;
     return L.sort((a,b)=>b.ovr-a.ovr);
   }
+  // what the U18s of my club have done: a table row with the clean sheets and the record at home and away, like the one a club has
+  function record18(id){
+    const t={p:0,w:0,d:0,l:0,gf:0,ga:0,cs:0};
+    for(const[h,,hg,ag]of Object.values(ST.u18.res)){
+      const at=h===id?'h':'a',[f,g]=h===id?[hg,ag]:[ag,hg],r=wdl(f,g).toLowerCase();t.gf+=f;t.ga+=g;t[r]++;t[at+r]=(t[at+r]|0)+1;t.p+=r==='w'?3:r==='d'?1:0;if(!g)t.cs++;
+    }
+    return t;
+  }
   const country=f=>f.comp.startsWith(ST.me.nat+' · ')||/^(World Cup|European Championship)/.test(f.comp);   // my country's games are not the club's
-  function team(){
-    const c=mine();if(!c)return{club:clubName(),clubNo:null,clubId:logo(clubName()),summary:null,manager:null,board:null,ground:null,spot:null,formation:null,xi:[],squad:[],stats:[],scorers:[],assists:[],fixtures:[]};
-    const t=c.t,L=lineup(c),sq=squad(c),rec=(...a)=>a.map(x=>x|0).join('–');
+  // side 'first' shows the first team to a player of the U18s, who otherwise gets his own
+  function team(o){
+    const c=mine(),inYouth=!!c&&in18(),yth=inYouth&&o.side!=='first';if(!c)return{youth:false,inYouth,club:clubName(),clubNo:null,clubId:logo(clubName()),summary:null,manager:null,board:null,ground:null,spot:null,formation:null,xi:[],squad:[],stats:[],scorers:[],assists:[],fixtures:[]};
+    const t=yth?record18(c.id):c.t,L=lineup(yth?u18Side(c.id):c,yth),sq=squad(yth?ST.u18.sq:c.sq.map(id=>ST.W.pl[id]),yth||inSquad()),place=yth?u18Table(c.lg).findIndex(x=>x.id===c.id)+1:posOf(c),rec=(...a)=>a.map(x=>x|0).join('–');
     const top=(k,k2)=>sq.filter(p=>p[k]>0).sort((a,b)=>b[k]-a[k]||b[k2]-a[k2]).slice(0,3).map(p=>({id:p.id,name:p.name,value:p[k],me:p.me}));
-    return{club:c.name,clubNo:c.id,clubId:logo(c.name),summary:LGN[c.lg].n+' · '+(played(t)?ordE(posOf(c))+' · '+plural(t.p,'point'):'Pre-season'),manager:mgr(c),board:boardGoal(c).t,ground:c.gd||null,
-      spot:versus(L),formation:FORM,xi:L.xi,squad:sq,
+    return{youth:yth,inYouth,club:c.name,clubNo:c.id,clubId:logo(c.name),summary:(yth?u18Name(c.lg):LGN[c.lg].n)+' · '+(played(t)?ordE(place)+' · '+plural(t.p,'point'):'Pre-season'),manager:mgr(c),board:boardGoal(c).t,ground:c.gd||null,
+      spot:versus(L,yth),formation:FORM,xi:L.xi,squad:sq,
       stats:[['Won',t.w],['Drawn',t.d],['Lost',t.l],['Points',t.p],['Goals scored',t.gf],['Goals let in',t.ga],['Clean sheets',t.cs|0],['Home',rec(t.hw,t.hd,t.hl)],['Away',rec(t.aw,t.ad,t.al)]].map(([label,v])=>({label,value:String(v)})),
       scorers:top('goals','assists'),assists:top('assists','goals'),
-      fixtures:results().map(f=>Object.assign(f,{note:(f.home?'Home · ':'Away · ')+f.comp.replace(/^.+ · (Matchday \d+)$/,'$1')})).concat(upcoming(60).map(f=>Object.assign(f,{gf:null,ga:null,result:null,rating:null,note:f.comp}))).filter(f=>!country(f)).map(f=>Object.assign(f,{oppNo:clubNo(f.opp)}))};
+      fixtures:results(yth).map(f=>Object.assign(f,{note:(f.home?'Home · ':'Away · ')+f.comp.replace(/^.+ · (Match(day)? \d+)$/,'$1')})).concat(upcoming(60,yth).map(f=>Object.assign(f,{gf:null,ga:null,result:null,rating:null,note:yth?f.comp.replace('U18 League · ',''):f.comp}))).filter(f=>!country(f)).map(f=>Object.assign(f,{oppNo:clubNo(f.opp)}))};
   }
 
   /* ---------- league ---------- */
@@ -370,17 +386,29 @@ const GAME=(()=>{
     if(on('cups')){const n=e.rounds.length;out.cup={name:EUN[k],status:euStage(k),round:n?EUR[n-1]:null,winner:e.win!=null?club(e.win).name:null,ties:n?e.rounds[n-1].map(tieOut):[]};out.cups=[euCup(k,me.cl>=0?LGN[club(me.cl).lg].country:CO[0])].filter(Boolean)}
     return out;
   }
+  // the U18 league of a division
+  function academy(lg,on,round){
+    const me=ST.me,fx=u18Rounds(lg),n=fx.length,done=Math.min(n,u18WeeksPlayed()),out={id:1000+lg,name:u18Name(lg),when:label(ST.season)+' · '+(done?'Match '+done+' of '+n:'Not started')};
+    if(on('table')){out.table=u18Table(lg).map((x,i)=>rowOut(club(x.id),x.t,i,played(x.t)));out.tableNote='The U18 teams of the clubs in the '+LGN[lg].n+'. '+(ST.u18?'Each pair meets once a season.':'Your own matches count from next season.')}
+    if(on('matches')){
+      out.rounds=fx.map((_,i)=>({round:i+1,name:'Match '+(i+1)}));
+      out.matches=rounds(round,done,n).flatMap(w=>(w<=done?u18Results(lg,w,fx[w-1]):fx[w-1]).map(([h,a,hg,ag])=>({round:w,name:'Match '+w,date:matchDate(2*w,h),home:club(h).name,homeId:logo(club(h).name),homeNo:h,away:club(a).name,awayId:logo(club(a).name),awayNo:a,hg:hg==null?null:hg,ag:ag==null?null:ag,pens:false,note:null,played:hg!=null,me:h===me.cl||a===me.cl})));
+    }
+    if(on('leaders')&&ST.u18)out.leaders=Object.assign(leaders(u18Scorers(lg).map(x=>({id:null,ap:0,rs:0,...x}))),{rating:[]});   // only his own team's ratings are known
+    return out;
+  }
   // tab (table, matches, leaders, cups) fills only that part, which is quicker; without it everything is filled
   function league(o){
-    const c=mine(),want=o.lg!=null?+o.lg:c?c.lg:0,eu=EUL.find(x=>x[0]===want),lg=LGN[want]?want:0,tabs=['table','matches','leaders','cups'],on=t=>!tabs.includes(o.tab)||o.tab===t;
+    const c=mine(),want=o.lg!=null?+o.lg:c?c.lg+(in18()?1000:0):0,eu=EUL.find(x=>x[0]===want),yth=ST.phase==='play'&&!!LGN[want-1000],lg=yth?want-1000:LGN[want]?want:0,tabs=['table','matches','leaders','cups'],on=t=>!tabs.includes(o.tab)||o.tab===t;
     const home=c?LGN[c.lg].country:CO[0],near=l=>l.country===home?-1:CO.indexOf(l.country);   // his own country first
-    const out={leagues:LGN.map((l,id)=>({id,name:l.n,country:l.country,tier:l.tier})).sort((a,b)=>near(a)-near(b)||a.tier-b.tier).concat(EUL.map(([id,k])=>({id,name:EUN[k],country:'Europe',tier:1}))),
+    const young=ST.phase==='play'?LGN.map((l,i)=>({id:1000+i,name:u18Name(i),country:l.country,tier:l.tier+10})).filter(x=>x.tier===11||c&&x.id===1000+c.lg):[];   // after the divisions: the top U18 league of each country, and his own club's
+    const out={leagues:LGN.map((l,id)=>({id,name:l.n,country:l.country,tier:l.tier})).concat(young).sort((a,b)=>near(a)-near(b)||a.tier-b.tier).concat(EUL.map(([id,k])=>({id,name:EUN[k],country:'Europe',tier:1}))),
       table:[],tableNote:null,rounds:[],matches:[],matchNote:null,leaders:{goals:[],assists:[],rating:[]},cup:null,cups:[],race:[],young:[]};
-    if(on('leaders')&&ST.me.ss){
+    if(on('leaders')&&ST.me.ss&&!yth){
       // the ones the chances are shared between, and me wherever I am
       const runners=(rows,od)=>rows.map((r,i)=>[r,i]).filter(([r,i])=>i<od.length||r.me).map(([r,i])=>({rank:i+1,id:r.me?null:r.id??r.p.id,name:r.n,club:club(r.c).name,clubId:logo(club(r.c).name),goals:r.g,assists:r.a,pct:i<od.length?Math.round(od[i]*100):null,me:!!r.me}));
-      const all=race(),young=youngRace();out.race=runners(all,bdoOdds(all,10));out.young=runners(young,youngOdds(young))}
-    return Object.assign(out,eu?europe(eu[1],on,o.round):domestic(lg,on,o.round));
+      const all=race(),kids=youngRace();out.race=runners(all,bdoOdds(all,10));out.young=runners(kids,youngOdds(kids))}
+    return Object.assign(out,eu?europe(eu[1],on,o.round):yth?academy(lg,on,o.round):domestic(lg,on,o.round));
   }
 
   /* ---------- career ---------- */

@@ -6,6 +6,48 @@ final class TeamUITests: XCTestCase {
     @MainActor func testTheTeamScreen() throws { try teamScreen("team", size: "UICTContentSizeCategoryL") }
     @MainActor func testTheTeamScreenAtTheLargestTextSize() throws { try teamScreen("team-largest", size: "UICTContentSizeCategoryAccessibilityXXXL") }
 
+    @MainActor func testTheU18Team() throws { try youthTeam("u18-team", size: "UICTContentSizeCategoryL") }
+    @MainActor func testTheU18TeamAtTheLargestTextSize() throws { try youthTeam("u18-team-largest", size: "UICTContentSizeCategoryAccessibilityXXXL") }
+
+    /// In the U18s: his own team first, every part of it, then the first team behind the switch.
+    @MainActor private func youthTeam(_ name: String, size: String) throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo", "-tab", "team", "-until", "u18", "-UIPreferredContentSizeCategoryName", size]
+        app.launch()
+        let play = app.buttons["next"].firstMatch
+        XCTAssertTrue(play.waitForExistence(timeout: 180))
+        wait(for: [expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: play)], timeout: 180)
+        continueAfterFailure = true
+
+        func rows(_ id: String) -> [String] { app.descendants(matching: .any).matching(identifier: id).allElementsBoundByIndex.map(\.label) }
+        func show(_ part: String) {
+            for _ in 0..<40 where !app.buttons[part].isHittable || app.buttons[part].frame.minY < 100 { drag(app, -500) }
+            app.buttons[part].tap()
+        }
+        XCTAssertTrue(app.buttons["U18s"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["U18s"].isSelected)
+        XCTAssertEqual(rows("line-up").filter { $0.contains("(you)") }.count, 1)
+        XCTAssertEqual(rows("squad-row").count, 7)
+        XCTAssertTrue(rows("squad-row").contains { $0.contains(" game") }, "nobody's games are shown")
+        try shoot(app, name + "-squad")
+        show("Stats")
+        XCTAssertTrue(app.staticTexts["Top scorers"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Board expects"].exists)
+        try shoot(app, name + "-stats")
+        show("Fixtures")
+        XCTAssertTrue(app.staticTexts["Coming up"].firstMatch.waitForExistence(timeout: 5))
+        for label in rows("coming-row") + rows("result-row") { XCTAssertNotNil(label.range(of: " U18", options: .literal), label) }
+        try shoot(app, name + "-fixtures")
+        show("First team")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'coming-row' AND NOT label CONTAINS 'U18'")).firstMatch.waitForExistence(timeout: 10))
+        for label in rows("coming-row") + rows("result-row") { XCTAssertNil(label.range(of: " U18"), label) }
+        show("Squad")
+        XCTAssertTrue(app.buttons["squad-row"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(rows("line-up").filter { $0.contains("(you)") }.isEmpty)
+        try shoot(app, name + "-first")
+    }
+
     @MainActor private func teamScreen(_ name: String, size: String) throws {
         continueAfterFailure = false
         let app = XCUIApplication()

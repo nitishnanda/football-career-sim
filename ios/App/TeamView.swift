@@ -5,17 +5,23 @@ import SwiftUI
 struct TeamView: View {
     @Environment(Engine.self) private var engine
     @State private var part = Part.squad
+    @State private var firstTeam = false   // while he is in the U18s: look at the first team instead
     @State private var summary: String?
 
     private enum Part: String, CaseIterable { case squad = "Squad", stats = "Stats", fixtures = "Fixtures" }
 
     var body: some View {
         Screen(title: engine.season?.player.club ?? "Team", subtitle: summary, titleMode: .inlineLarge) {
-            Loaded(name: "team") { (team: TeamData) in
+            Loaded(name: "team", params: firstTeam ? ["side": "first"] : [:]) { (team: TeamData) in
                 Group {
                     if team.squad.isEmpty {
                         Card { Text("Your team shows up here once you have joined an academy.") }
                     } else {
+                        if team.inYouth {
+                            Picker("Team", selection: $firstTeam) { Text("U18s").tag(false); Text("First team").tag(true) }
+                                .pickerStyle(.segmented)
+                                .controlSize(.large)
+                        }
                         Picker("Show", selection: $part) { ForEach(Part.allCases, id: \.self) { Text($0.rawValue) } }
                             .pickerStyle(.segmented)
                             .controlSize(.large)
@@ -41,8 +47,8 @@ private struct SquadPart: View {
         if let spot = team.spot { YourSpot(spot: spot) }
         LineUp(formation: team.formation, men: team.xi)
         ShortList(title: "Squad", items: team.squad, limit: 7, all: "Show all \(team.squad.count) players") { man, first in
-            LinkRow(page: .player(id: man.id, name: man.name), title: man.name.orYou(man.me), note: "Age \(man.age)", value: "\(man.ovr)", strong: man.me, first: first,
-                    spoken: "\(man.name.orYou(man.me)), \(man.job), age \(man.age), overall \(man.ovr)", identifier: "squad-row") { Mark(text: man.pos, size: 36, style: .caption) }
+            LinkRow(page: .man(man.id, man.name, me: man.me), title: man.name.orYou(man.me), note: (["Age \(man.age)"] + (man.did.map { [$0] } ?? [])).joined(separator: " · "), value: "\(man.ovr)", strong: man.me, first: first,
+                    spoken: "\(man.name.orYou(man.me)), \(man.job), age \(man.age), overall \(man.ovr)" + (man.did.map { ", " + $0.replacing(" · ", with: ", ") } ?? ""), identifier: "squad-row") { Mark(text: man.pos, size: 36, style: .caption) }
         }
     }
 }
@@ -101,10 +107,9 @@ private struct YourSpot: View {
 
     private func name(_ side: Int, _ alignment: Alignment) -> some View {
         let man = spot.men[side]
-        return NavigationLink(value: Page.player(id: man.id, name: man.full)) {
-            Text(man.name).fontWeight(.bold).padding(.vertical, 4).frame(maxWidth: .infinity, minHeight: 48, alignment: alignment).contentShape(.rect)
+        return PageLink(page: .man(man.id, man.full, me: man.me), spoken: man.name, identifier: "spot-name") {
+            Text(man.name).fontWeight(.bold).padding(.vertical, 4).frame(maxWidth: .infinity, minHeight: 48, alignment: alignment)
         }
-        .buttonStyle(.plain)
     }
 
     private func number(_ line: Measure, _ side: Int) -> Text {
@@ -176,7 +181,7 @@ private struct LineUp: View {
         .background { Markings().stroke(Theme.divider, lineWidth: 1.5) }
     }
 
-    private func page(_ man: TeamData.Man) -> Page { .player(id: man.id, name: man.name) }
+    private func page(_ man: TeamData.Man) -> Page? { .man(man.id, man.name, me: man.me) }
 
     private func spoken(_ man: TeamData.Man) -> String { "\(man.job), \(man.name.orYou(man.me)), overall \(man.ovr)" }
 }
@@ -226,9 +231,11 @@ private struct StatsPart: View {
         leaders("Top scorers", team.scorers, none: "No goals yet")
         leaders("Most assists", team.assists, none: "No assists yet")
         Card(title: "The club", inset: .rows) {
-            LinkRow(page: team.clubNo.map { .club(id: $0, name: team.club) }, title: team.club, note: team.summary, first: true) { ClubBadge(name: team.club, clubId: team.clubId, size: 40) }
-            Row(label: "Manager", value: team.manager ?? "–")
-            Row(label: "Board expects", value: team.board ?? "–")
+            LinkRow(page: team.clubNo.map { .club(id: $0, name: team.club) }, title: team.club, note: team.youth ? nil : team.summary, first: true) { ClubBadge(name: team.club, clubId: team.clubId, size: 40) }
+            if !team.youth {
+                Row(label: "Manager", value: team.manager ?? "–")
+                Row(label: "Board expects", value: team.board ?? "–")
+            }
             Row(label: "Ground", value: team.ground ?? "–")
         }
     }
@@ -243,7 +250,7 @@ private struct StatsPart: View {
         Card(title: title, inset: .rows) {
             if men.isEmpty { Text(none).foregroundStyle(Theme.secondary).frame(minHeight: 48) }
             ForEach(Array(men.enumerated()), id: \.offset) { index, man in
-                LinkRow(page: .player(id: man.id, name: man.name), title: man.name.orYou(man.me), value: "\(man.value)", strong: man.me, first: index == 0,
+                LinkRow(page: .man(man.id, man.name, me: man.me), title: man.name.orYou(man.me), value: "\(man.value)", strong: man.me, first: index == 0,
                         spoken: "\(man.name.orYou(man.me)), \(man.value)", identifier: "top-row")
             }
         }

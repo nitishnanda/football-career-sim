@@ -5,10 +5,33 @@ final class LeagueUITests: XCTestCase {
     @MainActor func testTheLeagueScreen() throws { try leagueScreen("league", size: "UICTContentSizeCategoryL") }
     @MainActor func testTheLeagueScreenAtTheLargestTextSize() throws { try leagueScreen("league-largest", size: "UICTContentSizeCategoryAccessibilityXXXL") }
 
-    @MainActor private func launch(size: String) -> XCUIApplication {
+    @MainActor func testTheU18League() throws { try youthLeague("u18-league", size: "UICTContentSizeCategoryL") }
+    @MainActor func testTheU18LeagueAtTheLargestTextSize() throws { try youthLeague("u18-league-largest", size: "UICTContentSizeCategoryAccessibilityXXXL") }
+
+    /// The tab opens on the U18 league while he plays in it. It has no cups; the other competitions are in the menu.
+    @MainActor private func youthLeague(_ name: String, size: String) throws {
+        let app = launch(["-until", "u18"], size: size), title = any(app, "competition").value as? String ?? ""
+        func show(_ part: String) { toTop(app); app.buttons[part].firstMatch.tap() }
+        XCTAssertTrue(title.hasPrefix("U18 "), title)
+        XCTAssertFalse(app.buttons["Cups"].exists)
+        XCTAssertEqual(labels(app, "league-row").filter { $0.hasSuffix("Your club") }.count, 1)
+        try shoot(app, name + "-table")
+        show("Matches")
+        XCTAssertTrue((any(app, "round").value as? String ?? "").hasPrefix("Match "))
+        try shoot(app, name + "-matches")
+        show("Leaders")
+        XCTAssertTrue(app.staticTexts["Assists"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Ballon d'Or race"].exists)
+        XCTAssertTrue((6...10).contains(labels(app, "leader-row").count), "\(labels(app, "leader-row").count) leaders")
+        try shoot(app, name + "-leaders")
+        try pick(app, [String(title.dropFirst(4))], name)
+        XCTAssertTrue(app.buttons["Cups"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor private func launch(_ more: [String] = [], size: String) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-demo", "-tab", "league", "-UIPreferredContentSizeCategoryName", size]
+        app.launchArguments = ["-demo", "-tab", "league", "-UIPreferredContentSizeCategoryName", size] + more
         app.launch()
         let next = app.buttons["next"].firstMatch, end = Date.now.addingTimeInterval(180)
         while !(next.exists && next.isEnabled && any(app, "competition").exists) {

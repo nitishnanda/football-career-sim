@@ -27,6 +27,23 @@ import UIKit
         #expect([last.home, last.away].contains(newest.opp), "the newest result is not on top")
     }
 
+    /// While he is in the U18s the tab opens on them, and the first team is one tap away.
+    @Test func theU18sComeFirstWhileHeIsThere() async throws {
+        let engine = await opened()
+        await engine.playDemo(until: "u18")
+        let young = try #require(try await engine.view("team") as TeamData?), first = try #require(try await engine.view("team", ["side": "first"]) as TeamData?)
+        #expect(young.youth && young.inYouth && !first.youth && first.inYouth)
+        #expect(young.squad.count == 21 && young.squad.filter(\.me).count == 1 && !first.squad.contains(where: \.me))
+        let mate = try #require(young.squad.first { !$0.me && $0.did != nil })
+        #expect(mate.did?.wholeMatch(of: /\d+ games?( · \d+ goals?)?( · \d+ assists?)? · \d\.\d\d/) != nil, "\(mate.did ?? "")")
+        #expect(Page.man(mate.id, mate.name, me: mate.me) == nil, "one of the U18s has no page")
+        #expect(young.comingUp.contains(where: \.home) && young.comingUp.contains { !$0.home })
+        let league = try #require(try await engine.view("league") as LeagueData?), season = try #require(engine.season)
+        #expect(league.youth && league.name.hasPrefix("U18 ") && league.name == season.league)
+        #expect(league.table.first(where: \.me)?.pts == season.table.first(where: \.me)?.pts)
+        #expect(league.cups.isEmpty && !league.leaders.goals.isEmpty && !league.leaders.assists.isEmpty)
+    }
+
     /// What VoiceOver stops at, in its order: every row is one item.
     @Test(arguments: [false, true]) func readsEachRowAsOneItem(largestText: Bool) async throws {
         try turnAccessibilityOn()

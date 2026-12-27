@@ -1,7 +1,7 @@
 import Foundation
 
 struct LeagueData: Decodable, Sendable {
-    // clubNo, homeNo and awayNo open the page of a club, the id of a player opens his; without one it is the player himself.
+    // clubNo, homeNo and awayNo open the page of a club, the id of a player opens his; without one it is the player himself, or one of the U18s, who have no page.
     struct League: Decodable, Sendable { var id: Int; var name: String; var country: String }
     struct Place: Decodable, Sendable {
         var pos: Int; var club: String; var clubId: Int?; var clubNo: Int; var w: Int; var d: Int; var l: Int; var gd: Int; var pts: Int; var me: Bool
@@ -25,6 +25,8 @@ struct LeagueData: Decodable, Sendable {
     struct Draw: Decodable, Sendable { var name: String; var round: String?; var ties: [Match] }
 
     var id: Int
+    /// The U18 leagues have ids from 1000. They have no cups, and only goals and assists to lead in.
+    var youth: Bool { id >= 1000 }
     var name: String
     var when: String
     var leagues: [League]

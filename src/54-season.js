@@ -27,10 +27,10 @@ function vSeasonHero(){
   const me=ST.me,mc=club(me.cl),nf=nextFixObj(),oc=nf&&nf.o!=null&&!nf.y?club(nf.o):null,l=LGN[mc.lg],pos=posOf(mc);
   let t=mc.t,pl=t.w+t.d+t.l,md=l.md||38,lbl=esc(l.n)+' season',rc2=esc(mc.name)+' record';
   if(me.role==='youth'){
-    if(l.tier===1){
-      // top-flight academy: same simulated U18 Premier League table shown on the League page, so the two always agree
-      const rows=u18Table(l.country),mine=rows.find(r=>r.id===mc.id);
-      t=mine?mine.t:{w:0,d:0,l:0,gf:0,ga:0,p:0};md=u18Clubs(l.country).length-1||19;
+    if(ST.u18||l.tier===1){
+      // the table on the League page, so the two always agree
+      const rows=u18Table(mc.lg),mine=rows.find(r=>r.id===mc.id);
+      t=mine?mine.t:{w:0,d:0,l:0,gf:0,ga:0,p:0};md=u18Clubs(mc.lg).length-1;
     }else{
       const y=ST.mineLog.filter(x=>/U18/.test(x.c)),tot=ST.slots.filter(x=>x.t==='yth').length;
       let w=0,d=0,lo=0,gf=0,ga=0;y.forEach(x=>{gf+=x.gf;ga+=x.ga;x.gf>x.ga?w++:x.gf<x.ga?lo++:d++});
@@ -47,7 +47,7 @@ function vSeasonHero(){
   const lr=ST.last;let lastBox='';
   if(lr){
     const gf=lr.sd?lr.ag:lr.hg,ga=lr.sd?lr.hg:lr.ag,res=gf>ga?'W':gf<ga?'L':'D',opp=lr.sd?lr.h:lr.a;
-    const stat=lr.st?`${lr.st.g}G ${lr.st.a}A`:lr.mp==='dnp'?'Unused sub':lr.mp==='out'?(lr.why||'Missed'):'Did not feature';
+    const stat=lr.st?`${lr.st.g}G ${lr.st.a}A`:lr.mp==='dnp'?unused(lr):lr.mp==='out'?(lr.why||'Missed'):'Did not feature';
     lastBox=`<div class="box ${res==='W'?'good':res==='L'?'bad':''}"><span class="k">Last match</span><b>${res} ${gf}-${ga}</b><span class="k">${lr.sd?'@':'vs'} ${esc(opp)} · ${stat}</span></div>`;
   }
   return G('shero',`<div class="k" style="font-size:13px;letter-spacing:.14em">${label(ST.season)} season</div>
@@ -93,7 +93,7 @@ function vSeasonBdo(){
 }
 function vStream(){
   const L=ST.mineLog.slice(-3).reverse(),r=ST.last,s=r&&r.st,me=ST.me;
-  const rows=L.map(l=>{const w=l.gf>l.ga?'W':l.gf<l.ga?'L':'D',sub=l.m==='out'?'OUT':l.m==='dnp'?'UNUSED':[l.g?l.g+' G':'',l.a?l.a+' A':''].filter(Boolean).join(' · ')||l.mn+' MIN';
+  const rows=L.map(l=>{const w=l.gf>l.ga?'W':l.gf<l.ga?'L':'D',sub=l.m==='out'?'OUT':l.m==='dnp'?unused(l).toUpperCase():[l.g?l.g+' G':'',l.a?l.a+' A':''].filter(Boolean).join(' · ')||l.mn+' MIN';
     return`<div class="res"><span class="wl ${w}">${w}</span><div class="g1"><div class="t">${l.h?'VS':'@'} ${esc(l.o)}</div>${kk(esc(l.c.split(' · ')[0])+' · '+sub)}</div><span class="sc">${l.gf} - ${l.ga}</span>${l.rt!=null?rb(l.rt):''}</div>`}).join('');
   const feat=s?`<div class="tile"><div class="row sp"><span class="k">Featured line: ${esc(r.h===club(me.cl).name||r.sd===0?'vs '+r.a:'@ '+r.h)}</span><span>${r.motm&&s.rating>=r.motm.r?'<span class="pill hot">★ '+s.rating.toFixed(1)+' Best on pitch</span>':rb(s.rating)} <span class="m">${r.min} min</span></span></div>
     <div class="stats4 mt"><div class="tile"><b>${s.g}</b>${kk('Goals')}</div><div class="tile"><b>${s.a}</b>${kk('Assists')}</div><div class="tile"><b>${s.kp}</b>${kk('Key passes')}</div><div class="tile"><b>${s.sh}</b>${kk('Shots')}</div></div>

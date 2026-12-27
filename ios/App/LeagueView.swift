@@ -6,7 +6,7 @@ struct LeagueView: View {
     @Environment(\.dynamicTypeSize) private var textSize
     @State private var width: CGFloat = 0
     @State private var part = Part.table
-    @State private var competition: Int?   // nil is the league his club plays in
+    @State private var competition: Int?   // nil is the league he plays in, which is the U18 one while he is there
     @State private var round: Int?         // nil is the next round and the last one
     @State private var header: Header?
 
@@ -26,6 +26,7 @@ struct LeagueView: View {
                 let big = textSize.isAccessibilitySize   // then the title is too big for the bar
                 // iOS hides an item that is too wide behind a "…", so in the bar the title gets just the room next to the player's button
                 let title = TitleMenu(league: league, width: big ? nil : max(0, width - 112)) { competition = $0; round = nil }
+                let parts = Part.allCases.filter { $0 != .cups || !league.youth }
                 VStack(alignment: .leading, spacing: 16) {
                     if big {
                         VStack(alignment: .leading, spacing: 4) {
@@ -33,7 +34,7 @@ struct LeagueView: View {
                             Text(league.when.stacked(textSize)).accessibilityLabel(league.when).font(.subheadline).foregroundStyle(Theme.secondary)
                         }
                     }
-                    Picker("Show", selection: $part) { ForEach(Part.allCases, id: \.self) { Text($0.rawValue) } }
+                    Picker("Show", selection: $part) { ForEach(parts, id: \.self) { Text($0.rawValue) } }
                         .pickerStyle(.segmented)
                         .controlSize(.large)
                     VStack(alignment: .leading, spacing: 28) {
@@ -45,7 +46,7 @@ struct LeagueView: View {
                         }
                     }
                 }
-                .onChange(of: Header(name: league.name, when: league.when), initial: true) { header = $1 }
+                .onChange(of: Header(name: league.name, when: league.when), initial: true) { header = $1; if !parts.contains(part) { part = .table } }
                 .toolbar(removing: .title)   // the menu takes its place: in the system's own title spots it is centred, or shown twice after a scroll
                 .toolbar {
                     if !big {
@@ -311,9 +312,9 @@ private struct LeadersPart: View {
     var body: some View {
         let leaders = league.leaders
         list("Goals", leaders.goals.prefix(5)) { "\(Int($0))" }
-        // the game counts only goals in Europe
+        // the game counts only goals in Europe, and has no ratings of the other U18 teams
+        if league.id < 100 || league.youth { list("Assists", leaders.assists.prefix(5)) { "\(Int($0))" } }
         if league.id < 100 {
-            list("Assists", leaders.assists.prefix(5)) { "\(Int($0))" }
             list("Average rating", leaders.rating.prefix(3)) { $0.formatted(.number.precision(.fractionLength(2))) }
         }
         race("Ballon d'Or race", league.race, of: "ten", note: "The chance of winning it as things stand, for players in the top divisions. The goals and assists are from the league. European trophies and Champions League knockout ties count for more than domestic form. A league title adds less than winning the Champions League.")
@@ -360,16 +361,20 @@ private struct LeaderRow: View {
     var body: some View {
         VStack(spacing: 0) {
             if rank > 1 { Line() }
-            PageLink(page: .player(id: id, name: name), spoken: ["Number \(rank)", name, club, note?.replacing(" · ", with: ", "), value == "–" ? "outside the top \(outside)" : value].compactMap(\.self).joined(separator: ", ") + (me ? ". You" : ""), identifier: "leader-row") {
+            PageLink(page: page, spoken: ["Number \(rank)", name, club, note?.replacing(" · ", with: ", "), value == "–" ? "outside the top \(outside)" : value].compactMap(\.self).joined(separator: ", ") + (me ? ". You" : ""), identifier: "leader-row") {
                 if textSize.isAccessibilitySize {
-                    VStack(alignment: .leading, spacing: 8) { HStack(spacing: 12) { place; Spacer(minLength: 0); number; Arrow() }; names }.padding(.vertical, 14)
+                    VStack(alignment: .leading, spacing: 8) { HStack(spacing: 12) { place; Spacer(minLength: 0); number; arrow }; names }.padding(.vertical, 14)
                 } else {
-                    HStack(spacing: 12) { place; names.frame(maxWidth: .infinity, alignment: .leading); number; Arrow() }.padding(.vertical, 8).frame(minHeight: 60)
+                    HStack(spacing: 12) { place; names.frame(maxWidth: .infinity, alignment: .leading); number; arrow }.padding(.vertical, 8).frame(minHeight: 60)
                 }
             }
             .fontWeight(me ? .bold : .regular)
         }
     }
+
+    private var page: Page? { .man(id, name, me: me) }
+
+    @ViewBuilder private var arrow: some View { if page != nil { Arrow() } }
 
     private var place: some View { Text("\(rank)").font(.footnote.bold()).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, 2).frame(width: circle, height: circle).background(Theme.fill, in: .circle) }
 

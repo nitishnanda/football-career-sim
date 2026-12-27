@@ -75,7 +75,7 @@ function teamBlk(c,right){
 }
 function nextFixObj(){
   const me=ST.me;
-  if(me.role==='youth'){const s=ST.slots.slice(ST.si).find(x=>x.t==='yth');return s?{c:'U18 League · Match '+s.w/2,o:(ST.yopp&&ST.yopp[s.w]!=null)?ST.yopp[s.w]:null,h:true,w:s.w,y:1,k:'yth'}:null}
+  if(me.role==='youth'){const s=ST.slots.slice(ST.si).find(x=>x.t==='yth'),f=s&&u18Match(s);return f?{c:'U18 League · Match '+f.n,o:f.o,h:f.h,w:s.w,y:1,k:'yth'}:null}
   const lg=club(me.cl).lg;
   for(let i=ST.si;i<ST.slots.length;i++){
     const s=ST.slots[i];
@@ -85,13 +85,15 @@ function nextFixObj(){
   }
   return null;
 }
+// a match he did not play in: the U18s have no bench to stay on
+const unused=l=>/^U18 /.test(l.c)?'Not in squad':'Unused sub';
 // the next n scheduled fixtures, across every competition, for the calendar strip
 function nextFixList(n){
   const me=ST.me,out=[];
   if(me.role==='youth'){
     for(let i=ST.si;i<ST.slots.length&&out.length<n;i++){
       const s=ST.slots[i];
-      if(s.t==='yth')out.push({c:'U18 League · Match '+(s.w/2),o:(ST.yopp&&ST.yopp[s.w]!=null)?ST.yopp[s.w]:null,h:true,w:s.w,y:1});
+      if(s.t==='yth'){const f=u18Match(s);if(f)out.push({c:'U18 League · Match '+f.n,o:f.o,h:f.h,w:s.w,y:1})}
       else if(s.t==='int'&&me.nr)out.push({c:me.nat+' · international break',o:null,h:true,w:s.w,nat:1});
     }
     return out;

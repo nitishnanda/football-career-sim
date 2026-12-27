@@ -123,28 +123,30 @@ function setupSeason(){
     const lm=EULPW.indexOf(w);if(lm>=0)ST.slots.push({t:'eu',p:'lp',m:lm+1,w});
     EUKOW.forEach((ws,rd)=>{const li=ws.indexOf(w);if(li>=0)ST.slots.push({t:'eu',p:'ko',rd,leg:li+1,w})});
     ST.slots.push({t:'lg',w});
-    if(w<=38){if(w%2===0)ST.slots.push({t:'yth',w});if(INTW.includes(w))ST.slots.push({t:'int',w})}
+    if(w%2===0)ST.slots.push({t:'yth',w});
+    if(INTW.includes(w))ST.slots.push({t:'int',w});
   }
   if((ST.season+1)%2===0)for(let r=0;r<7;r++)ST.slots.push({t:'tour',r,w:47+r});
   ST.si=0;ST.last=null;ST.mineLog=[];ST.tour=null;ST.bud=2;
-  ST.yopp={};
-  if(ST.me.cl>=0){
-    const gy=R(ST.seed+'|L|yopp|'+ST.season),mc=club(ST.me.cl),opps=gy.shuffle(W.clubs.filter(x=>x.id!==mc.id&&LGN[x.lg].country===LGN[mc.lg].country&&LGN[x.lg].tier<=3).map(x=>x.id));
-    let k=0;for(const sl of ST.slots)if(sl.t==='yth')ST.yopp[sl.w]=opps[k++%opps.length];
-  }
+  delete ST.yopp;ST.u18=ST.me.cl>=0?{sq:u18Squad(ST.me.cl),res:{}}:null;
   const me=ST.me;me.ss={lg:z0(),cup:z0(),eu:z0(),yth:z0(),nat:z0(),by:newBy()};me.a0=Object.assign({},me.attr);me.s0=Object.assign({},me.sub||{});
   const nr=natRole();if(nr&&!me.nr)addMsg('national','Senior call-up: '+me.nat,'The '+me.nat+' manager has included you in the squad for the coming internationals.');
   me.nr=nr;
 }
+// n clubs in n-1 rounds, each pair once. alt lets every club switch between home and away
+function roundRobin(arr,alt){
+  const n=arr.length,rounds=[];
+  for(let r=0;r<n-1;r++){
+    const m=[];
+    for(let i=0;i<n/2;i++){let h=arr[i],a=arr[n-1-i];if(i?alt&&i%2:r%2)[h,a]=[a,h];m.push([h,a])}
+    rounds.push(m);arr.splice(1,0,arr.pop());
+  }
+  return rounds;
+}
 function fixtures(lg){
   if(ST._fxs!==ST.season){ST._fx=[];ST._fxs=ST.season}
   if(ST._fx[lg])return ST._fx[lg];
-  const g=R(ST.seed+'|L|fix|'+ST.season+'|'+lg),arr=g.shuffle(ST.W.clubs.filter(c=>c.lg===lg).map(c=>c.id)),n=arr.length,rounds=[];
-  for(let r=0;r<n-1;r++){
-    const m=[];
-    for(let i=0;i<n/2;i++){let h=arr[i],a=arr[n-1-i];if(i?ST.fxv&&i%2:r%2)[h,a]=[a,h];m.push([h,a])}
-    rounds.push(m);arr.splice(1,0,arr.pop());
-  }
+  const g=R(ST.seed+'|L|fix|'+ST.season+'|'+lg),arr=g.shuffle(ST.W.clubs.filter(c=>c.lg===lg).map(c=>c.id)),rounds=roundRobin(arr,ST.fxv);
   return ST._fx[lg]=rounds.concat(rounds.map(m=>m.map(([h,a])=>[a,h])));
 }
 /* ---------- playing time ---------- */
@@ -235,7 +237,9 @@ function runSlot(){
     rep=natMatch(rk,me.nat,on,me.nat+' · '+['Qualifier','Friendly','Qualifier','Nations League'][INTW.indexOf(s.w)],false,false).rep;
   }else if(s.t==='tour'&&me.nr){
     rep=tourSlot(s);
-  }else if(s.t==='yth'&&me.role==='youth'&&me.cl>=0){
+  }else if(s.t==='yth'&&ST.u18){
+    rep=playU18(s,decidePlay,mkReport);
+  }else if(s.t==='yth'&&me.role==='youth'&&me.cl>=0){   // a season saved before ST.u18
     const rk=ST.season+'|yth'+s.w,g=R(ST.seed+'|L|yth|'+rk),c=club(me.cl),opp=W.clubs[ST.yopp&&ST.yopp[s.w]]||g.pick(W.clubs.filter(x=>x.id!==c.id));
     const nm=()=>{const p=POOLS[g.pick(Object.keys(POOLS))];return g.pick(p[0])+' '+g.pick(p[1])};
     const mk=b=>SLOTS.map(pos=>({p:{id:'y',n:nm(),ovr:Math.round(b+g.norm(0,3)),pos},pos,min:90,from:1}));
