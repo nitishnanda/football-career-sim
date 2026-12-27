@@ -9,10 +9,13 @@ final class CareerUITests: XCTestCase {
     @MainActor func testAVeteranWithTrophies() throws { try career("veteran", size: Self.usual, ["-until", "retire"]) }
     @MainActor func testAVeteranAtTheLargestTextSize() throws { try career("veteran-largest", size: Self.largest, ["-until", "retire"]) }
 
+    @MainActor func testAGoalkeeper() throws { try career("goalkeeper", size: Self.usual, ["-keeper", "-until", "retire"]) }
+    @MainActor func testAGoalkeeperAtTheLargestTextSize() throws { try career("goalkeeper-largest", size: Self.largest, ["-keeper", "-until", "retire"]) }
+
     @MainActor func testTheStats() throws { try stats("stats", size: Self.usual) }
     @MainActor func testTheStatsAtTheLargestTextSize() throws { try stats("stats-largest", size: Self.largest) }
 
-    /// Both sheets, and a season that opens in place.
+    /// Both sheets, each behind its side of the switch.
     @MainActor private func stats(_ name: String, size: String) throws {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -24,10 +27,14 @@ final class CareerUITests: XCTestCase {
         XCTAssertTrue(later.waitForNonExistence(timeout: 10))
         func all(_ id: String) -> XCUIElementQuery { app.descendants(matching: .any).matching(identifier: id) }
         for (sheet, sections) in [("club", ["By club", "By competition", "By manager", "By opponent", "Home and away", "Records"]), ("country", ["By competition", "By year"])] {
-            let card = app.buttons["open-" + sheet].firstMatch
-            reach(app, card, at: size == Self.usual ? 0.5 : 0.1)
-            if folder != nil { try picture(name + "-card-" + sheet) }
-            card.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: size == Self.usual ? 0.5 : 0.1)).tap()
+            let side = app.buttons[sheet.capitalized].firstMatch, link = app.buttons["open-" + sheet].firstMatch
+            reach(app, side)
+            side.tap()
+            XCTAssertTrue(link.waitForExistence(timeout: 5))
+            XCTAssertEqual(all("country-status").count, sheet == "country" ? 1 : 0)
+            reach(app, link)
+            try picture(name + "-link-" + sheet)
+            link.tap()
             XCTAssertTrue(all("stat-line").firstMatch.waitForExistence(timeout: 20))
             for title in sections { XCTAssertTrue(app.staticTexts[title].exists, title) }
             for line in all("stat-line").allElementsBoundByIndex.map(\.label) {
@@ -44,16 +51,6 @@ final class CareerUITests: XCTestCase {
             app.buttons["Close"].firstMatch.tap()
             XCTAssertTrue(app.buttons["Close"].firstMatch.waitForNonExistence(timeout: 10))
         }
-        let season = app.buttons.matching(identifier: "season-row").firstMatch
-        reach(app, season)
-        season.tap()
-        XCTAssertTrue(all("stat-line").firstMatch.waitForExistence(timeout: 5))
-        wait(for: [expectation(for: NSPredicate(format: "value == 'expanded'"), evaluatedWith: season)], timeout: 5)
-        if folder != nil { for _ in 0..<6 where season.frame.minY > 250 { drag(app, (season.frame.minY - 180) / 2) } }
-        try picture(name + "-season")
-        reach(app, season)
-        season.tap()
-        XCTAssertTrue(all("stat-line").firstMatch.waitForNonExistence(timeout: 5))
     }
 
     /// The sheet a page at a time, and back to the top.
@@ -88,7 +85,31 @@ final class CareerUITests: XCTestCase {
         XCTAssertTrue(all("player").firstMatch.waitForExistence(timeout: 30))
         try shoot(app, name)
 
-        // one group at a time, like the mockup
+        // a drag along the line and a tap on it both pick a season, for the number and for the card
+        let points = all("season-point").allElementsBoundByIndex, overall = all("overall").firstMatch, card = app.buttons["season-card"].firstMatch
+        func shows(_ point: XCUIElement) {
+            let season = String(point.label.prefix(7))
+            wait(for: [expectation(for: NSPredicate(format: "label CONTAINS %@", "in " + season), evaluatedWith: overall)], timeout: 5)
+            XCTAssertTrue(card.label.hasPrefix(season + ", age "), card.label)
+            XCTAssertTrue(point.isSelected)
+        }
+        let newest = try XCTUnwrap(points.last), oldest = try XCTUnwrap(points.first)
+        if options.contains("retire") { XCTAssertGreaterThan(points.count, 17) }
+        reach(app, newest)
+        shows(newest)
+        newest.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5)).press(forDuration: 0.05, thenDragTo: oldest.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5)), withVelocity: 300, thenHoldForDuration: 0.2)
+        shows(oldest)
+        try picture(name + "-oldest")
+        newest.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5)).tap()
+        shows(newest)
+
+        // the pages behind it
+        try open(app, card, name + "-season", at: size == Self.usual ? 0.5 : 0.05)
+        try open(app, app.buttons["peaks"].firstMatch, name + "-peaks")
+        try open(app, app.buttons["link-Contract and transfers"].firstMatch, name + "-contract")
+        if options.contains("-keeper") { return }   // his groups have no parts, and his trophies are like anybody's
+
+        // one group at a time
         let pace = app.buttons["attribute-pac"].firstMatch, shooting = app.buttons["attribute-sho"].firstMatch
         reach(app, pace)
         XCTAssertTrue((pace.value as? String)?.hasSuffix("collapsed") == true)
@@ -120,16 +141,27 @@ final class CareerUITests: XCTestCase {
             XCTAssertTrue(all("trophy-seasons").firstMatch.waitForNonExistence(timeout: 5))
         }
 
-        XCTAssertEqual(all("peak").count, 4)
-        if folder != nil { drag(app, 200); try picture(name + "-peak") }   // the pages above can cut the chart in two
-        let more = app.buttons["Show childhood seasons"].firstMatch, before = all("season-row").count
-        XCTAssertGreaterThan(before, 2)
-        reach(app, more)
-        more.tap()
-        XCTAssertTrue(more.waitForNonExistence(timeout: 5))
-        XCTAssertEqual(all("season-row").count, before + 8, "the years from 7 to 14")
-        for row in ["peak", "season-row"] { XCTAssertGreaterThan(all(row).firstMatch.frame.height, 37, "\(row) is too small to find with a finger") }
         if folder != nil { try app.audit(name) }
+    }
+
+    /// Opens a page, leaves pictures of all of it, and comes back.
+    @MainActor private func open(_ app: XCUIApplication, _ link: XCUIElement, _ name: String, at: CGFloat = 0.5) throws {
+        reach(app, link, at: at)
+        link.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: at)).tap()
+        let title = app.descendants(matching: .any)["page-title"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 20), "\(link) opens nothing")
+        if name.hasSuffix("-season") { XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "stat-line").firstMatch.exists) }
+        if name.hasSuffix("-peaks") { XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "peak").count, 4) }
+        if folder != nil {
+            for page in 1...20 {
+                try picture(name + String(format: "-%02d", page))
+                let before = title.frame.minY
+                drag(app, 480)
+                if abs(title.frame.minY - before) < 60 { break }
+            }
+        }
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(title.waitForNonExistence(timeout: 10))
     }
 
     private var folder: URL? { ProcessInfo.processInfo.environment["SHOTS"].flatMap { $0.isEmpty ? nil : URL(filePath: $0) } }
@@ -143,7 +175,7 @@ final class CareerUITests: XCTestCase {
     /// The whole screen, a page at a time, and back to the top.
     @MainActor private func shoot(_ app: XCUIApplication, _ name: String) throws {
         guard folder != nil else { return }
-        let end = app.buttons["Show childhood seasons"].firstMatch
+        let end = app.buttons["link-Contract and transfers"].firstMatch
         for page in 1...30 {
             try picture(name + String(format: "-%02d", page))
             if end.frame.maxY < app.frame.maxY - 100 { break }
@@ -163,7 +195,7 @@ final class CareerUITests: XCTestCase {
     }
 
     @MainActor private func drag(_ app: XCUIApplication, _ points: CGFloat) {
-        let from = app.coordinate(withNormalizedOffset: .init(dx: 0.03, dy: points > 0 ? 0.75 : 0.25))   // the edge, away from the buttons
+        let from = app.coordinate(withNormalizedOffset: .init(dx: 0.9, dy: points > 0 ? 0.75 : 0.25))   // away from the edges, which go back a page or grab the scroll bar
         from.press(forDuration: 0.05, thenDragTo: from.withOffset(.init(dx: 0, dy: -points)), withVelocity: 900, thenHoldForDuration: 0.2)
     }
 }
