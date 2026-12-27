@@ -291,6 +291,15 @@ function race(){
   for(const r of rows)r.sc=bdoAdj(r.sc,r.me,r.n);
   return rows.sort((a,b)=>b.sc-a.sc);
 }
+// the best young players in the top divisions, 21 or under, on this season's league form. The chances are shared between the first eight. The website and the app both show it
+const YPN=8;
+function youngRace(){
+  const me=ST.me,L=me.ss.lg,row=(p,avg,eg)=>({n:p.n,c:p.cl,g:p.g,a:p.a,p,sc:pscore(p.pos,p.ap,p.g,p.a,avg,eg,p.cs,0,p.ovr,1)}),ok=(age,ap,c)=>age<=21&&ap>=3&&club(c).lg<NTOP;
+  const rows=ST.W.pl.filter(p=>p.cl>=0&&ok(p.age,p.ap,p.cl)).map(p=>row(p,p.rs/p.ap,p.eg));
+  if(ok(me.age,L.ap,me.cl))rows.push(Object.assign(row({n:me.name,cl:me.cl,pos:me.pos,ap:L.ap,g:L.g,a:L.a,cs:L.cs,ovr:me.ovr},L.rs/L.rn,0),{me:1,p:null}));
+  return rows.sort((a,b)=>b.sc-a.sc);
+}
+function youngOdds(rows){const top=rows.length?rows[0].sc:0,a=rows.slice(0,YPN).map(r=>Math.exp((r.sc-top)/Math.max(2,Math.abs(top)*.2))),s=a.reduce((x,y)=>x+y,0)||1;return a.map(x=>x/s)}
 // league position, cup round and Europe status for a candidate's club -- what powers the Ballon d'Or race's expand view
 function clubCompStatus(cid){
   const c=club(cid),lg=c.lg,t=table(lg),pos=t.findIndex(x=>x.id===cid)+1;

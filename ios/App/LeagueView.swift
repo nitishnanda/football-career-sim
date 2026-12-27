@@ -317,15 +317,21 @@ private struct LeadersPart: View {
             list("Assists", leaders.assists.prefix(5)) { "\(Int($0))" }
             list("Average rating", leaders.rating.prefix(3)) { $0.formatted(.number.precision(.fractionLength(2))) }
         }
-        if !league.race.isEmpty {
+        race("Ballon d'Or race", league.race, of: "ten", note: "The chance of winning it as things stand, for players in the top divisions. The goals and assists are from the league. European trophies and Champions League knockout ties count for more than domestic form. A league title adds less than winning the Champions League.")
+        race("Young Player race", league.young, of: "eight", note: "The best players of 21 or under in the top divisions, on their league form this season. The percentages compare the first eight.")
+    }
+
+    /// The first five, and the player himself wherever he is. Nothing when it is too early in the season to tell.
+    @ViewBuilder private func race(_ title: String, _ men: [LeagueData.Runner], of size: String, note: String) -> some View {
+        if !men.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
-                Card(title: "Ballon d'Or race", inset: .rows) {
-                    ForEach(league.race.filter { $0.rank <= 5 || $0.me }, id: \.rank) { man in
+                Card(title: title, inset: .rows) {
+                    ForEach(men.filter { $0.rank <= 5 || $0.me }, id: \.rank) { man in
                         LeaderRow(rank: man.rank, id: man.id, name: man.name, club: man.club, clubId: man.clubId, value: man.pct.map { "\($0)%" } ?? "–", me: man.me,
-                                  note: "\(man.goals) goal\(man.goals == 1 ? "" : "s") · \(man.assists) assist\(man.assists == 1 ? "" : "s")")
+                                  note: "\(man.goals) goal\(man.goals == 1 ? "" : "s") · \(man.assists) assist\(man.assists == 1 ? "" : "s")", outside: size)
                     }
                 }
-                Note("The chance of winning it as things stand, for players in the top divisions. The goals and assists are from the league. European trophies and Champions League knockout ties count for more than domestic form. A league title adds less than winning the Champions League.")
+                Note(note)
             }
         }
     }
@@ -349,11 +355,13 @@ private struct LeaderRow: View {
     let value: String
     let me: Bool
     var note: String?
+    /// How many a race is between, for a player who is not one of them.
+    var outside = "ten"
 
     var body: some View {
         VStack(spacing: 0) {
             if rank > 1 { Line() }
-            PageLink(page: .player(id: id, name: name), spoken: ["Number \(rank)", name, club, note?.replacing(" · ", with: ", "), value == "–" ? "outside the top ten" : value].compactMap(\.self).joined(separator: ", ") + (me ? ". You" : ""), identifier: "leader-row") {
+            PageLink(page: .player(id: id, name: name), spoken: ["Number \(rank)", name, club, note?.replacing(" · ", with: ", "), value == "–" ? "outside the top \(outside)" : value].compactMap(\.self).joined(separator: ", ") + (me ? ". You" : ""), identifier: "leader-row") {
                 if textSize.isAccessibilitySize {
                     VStack(alignment: .leading, spacing: 8) { HStack(spacing: 12) { place; Spacer(minLength: 0); number; Arrow() }; names }.padding(.vertical, 14)
                 } else {

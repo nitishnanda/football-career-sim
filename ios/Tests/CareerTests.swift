@@ -52,11 +52,17 @@ import UIKit
         if until != nil { #expect(!career.trophies.isEmpty) }   // the young player has one in some worlds
         let one = "[\\d.,]+", season = "20\\d\\d/\\d\\d, .+, (1 app|(?!1 )\\d+ apps), (1 goal|(?!1 )\\d+ goals), (1 assist|(?!1 )\\d+ assists), (rating [\\d.]+|no rating)"
         let club = "Club career, Apps \\d+, Goals \\d+, Assists \\d+, Rating [\\d.]+, Minutes [\\d,]+", country = career.country.caps == 0 ? "No matches for England yet" : "My country, Caps \\d+, Goals \\d+, Assists \\d+, Rating [\\d.]+"
+        var grid: [String] = []
+        for (kind, title) in [("trophy", "Team"), ("award", "Personal")] {
+            let won = career.trophies.filter { $0.kind == kind }
+            if !won.isEmpty { grid.append("\(title), \(won.reduce(0) { $0 + $1.count }) in all") }
+            grid += won.map { "\($0.name), won (once|\\d+ times): collapsed" }
+        }
         let expected = ["20\\d\\d/\\d\\d · Season \\d+", "Test Kid, overall \\d\\d\\. .+, Age \\d\\d, England", "Attributes"] + career.attributes.map { "\($0.label): \\d+, collapsed" }
             + ["When you peak"] + (largestText && (engine.season?.player.age ?? 0) >= 16 ? ["You, \\d\\d"] : [])
             + career.peaks.map { "\($0.label), best from age \\d\\d to \\d\\d\\. (Still to come|Behind you|You are there now, at \\d\\d)" }
             + ["Contract", "Wage, €\(one)k a week", "Runs until, 20\\d\\d", "Market value, €\(one)[Mk]", "Trophies"]
-            + (career.trophies.isEmpty ? ["Nothing won yet"] : career.trophies.map { "\($0.name), won (once|\\d+ times): 20.+" })
+            + (career.trophies.isEmpty ? ["Nothing won yet"] : grid)
             + ["Club career", club, "My country", country, "Season by season"] + career.seasons.filter { $0.ovr != nil }.map { _ in season + ": collapsed" } + ["Show childhood seasons"]
         let start = try #require(read.firstIndex { $0.contains(" · Season ") }, "\(read)"), found = Array(read[start...].prefix(expected.count))
         try #require(found.count == expected.count, "\(read)")
@@ -91,6 +97,32 @@ import UIKit
         #expect(read.contains("Show all 12") && read.contains("Debut, 2029/30, For Arsenal. The match was not saved") && read.contains("Hat-tricks, 2"))
         #expect(read.contains { $0.hasPrefix("The breakdown starts from 2031/32.") })
         #expect(!read.contains { $0.contains("G") && $0.count < 3 }, "the column titles are read")
+    }
+
+    /// Every kind of trophy the game can send has an icon that exists.
+    @Test func everyTrophyHasAnIcon() {
+        for key in ["ucl", "wc", "euro", "league", "uel", "cup", "bdo", "kopa", "gboy", "yashin", "gboot", "potsn", "trophy", "award"] {
+            for kind in ["trophy", "award"] {
+                let icon = CareerData.Trophy(key: key, name: "", kind: kind, count: 1, won: []).icon
+                #expect(UIImage(systemName: icon) != nil, "\(key): \(icon)")
+            }
+        }
+    }
+
+    /// A full cabinet: two sections with their totals, and every trophy once.
+    @Test(arguments: [false, true]) func readsAFullTrophyGrid(largestText: Bool) async throws {
+        try turnAccessibilityOn()
+        let team = ["Champions League", "World Cup", "Premier League", "FA Cup"], own = ["Ballon d'Or", "Golden Boot"]
+        let trophies = team.map { CareerData.Trophy(key: "cup", name: $0, kind: "trophy", count: 2, won: [.init(league: nil, seasons: ["2030/31", "2031/32"])]) }
+            + own.map { CareerData.Trophy(key: "gboot", name: $0, kind: "award", count: 1, won: [.init(league: "Premier League", seasons: ["2030/31"])]) }
+        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene), window = UIWindow(windowScene: scene)
+        window.traitOverrides.preferredContentSizeCategory = largestText ? .accessibilityExtraExtraExtraLarge : .large
+        window.rootViewController = UIHostingController(rootView: ScrollView { Trophies(trophies: trophies) })
+        window.isHidden = false
+        defer { window.isHidden = true }
+        var read: [String] = []
+        for _ in 0..<100 where read.last?.hasPrefix("Golden Boot") != true { try await Task.sleep(for: .milliseconds(100)); read = items(window) }
+        #expect(read == ["Trophies", "Team, 8 in all"] + team.map { "\($0), won 2 times: collapsed" } + ["Personal, 2 in all"] + own.map { "\($0), won once: collapsed" })
     }
 
     /// A goalkeeper's groups have nothing inside, and a child has no seasons, contract or trophies yet.

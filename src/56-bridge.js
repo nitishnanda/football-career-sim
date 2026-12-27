@@ -354,21 +354,29 @@ const GAME=(()=>{
     const c=mine(),want=o.lg!=null?+o.lg:c?c.lg:0,eu=EUL.find(x=>x[0]===want),lg=LGN[want]?want:0,tabs=['table','matches','leaders','cups'],on=t=>!tabs.includes(o.tab)||o.tab===t;
     const home=c?LGN[c.lg].country:CO[0],near=l=>l.country===home?-1:CO.indexOf(l.country);   // his own country first
     const out={leagues:LGN.map((l,id)=>({id,name:l.n,country:l.country,tier:l.tier})).sort((a,b)=>near(a)-near(b)||a.tier-b.tier).concat(EUL.map(([id,k])=>({id,name:EUN[k],country:'Europe',tier:1}))),
-      table:[],tableNote:null,rounds:[],matches:[],matchNote:null,leaders:{goals:[],assists:[],rating:[]},cup:null,cups:[],race:[]};
-    if(on('leaders')&&ST.me.ss){const rows=race(),od=bdoOdds(rows,10);   // the first ten, and me wherever I am
-      out.race=rows.map((r,i)=>[r,i]).filter(([r,i])=>i<10||r.me).map(([r,i])=>({rank:i+1,id:r.me?null:r.id,name:r.n,club:club(r.c).name,clubId:logo(club(r.c).name),goals:r.g,assists:r.a,pct:i<10?Math.round(od[i]*100):null,me:!!r.me}))}
+      table:[],tableNote:null,rounds:[],matches:[],matchNote:null,leaders:{goals:[],assists:[],rating:[]},cup:null,cups:[],race:[],young:[]};
+    if(on('leaders')&&ST.me.ss){
+      // the ones the chances are shared between, and me wherever I am
+      const runners=(rows,od)=>rows.map((r,i)=>[r,i]).filter(([r,i])=>i<od.length||r.me).map(([r,i])=>({rank:i+1,id:r.me?null:r.id??r.p.id,name:r.n,club:club(r.c).name,clubId:logo(club(r.c).name),goals:r.g,assists:r.a,pct:i<od.length?Math.round(od[i]*100):null,me:!!r.me}));
+      const all=race(),young=youngRace();out.race=runners(all,bdoOdds(all,10));out.young=runners(young,youngOdds(young))}
     return Object.assign(out,eu?europe(eu[1],on,o.round):domestic(lg,on,o.round));
   }
 
   /* ---------- career ---------- */
   const groups=()=>ST.me.pos==='GK'||!ST.me.sub?(ST.me.pos==='GK'?GKK:OUTK).map(k=>[k,[]]):GROUPS;
   const focusKeys=()=>groups().flatMap(([k,l])=>l.length?l:[k]);
+  // the biggest first, in the order of the website's cabinet: Europe and the national team, the top divisions, the cups, then the lower divisions
+  const HONOURS=[['ucl','Champions League'],['wc','World Cup'],['euro','European Championship'],...LGN.filter(l=>l.tier===1).map(l=>['league',l.n]),['uel','Europa League'],...Object.values(CUPN).map(n=>['cup',n]),...LGN.filter(l=>l.tier>1).sort((a,b)=>a.tier-b.tier).map(l=>['league',l.n])];
+  const AWARDS=[['bdo',"Ballon d'Or"],['kopa','Kopa Trophy'],['gboy','Golden Boy'],['yashin','Yashin Trophy'],['gboot','Golden Boot'],['potsn','Player of the Season']];
   function trophies(){
-    const by={},out=[],add=(kind,t,s)=>{const k=kind+t;if(!by[k])out.push(by[k]={name:t,kind,count:0,seasons:[]});by[k].count++;by[k].seasons.push(s)};
-    for(const h of ST.me.hon)add('trophy',h.t,h.s);
-    const full=t=>{const m=/^(.+)( Golden Boot| Player of the Season)$/.exec(t),l=m&&LGN.find(x=>x.s===m[1]);return l?l.n+m[2]:t};   // stored as "PL Golden Boot"
-    for(const a of ST.me.aw)if(!/: #\d+$/.test(a.t))add('award',full(a.t),a.s);   // a place on the Ballon d'Or list is not a prize
-    return out;
+    // an award of a league is stored as "PL Golden Boot": the leagues share one tile, and each says when he won it there
+    const split=t=>{const m=/^(.+) (Golden Boot|Player of the Season)$/.exec(t);return m?[m[2],(LGN.find(x=>x.s===m[1])||{n:m[1]}).n]:[t,null]};
+    const list=(kind,order,won)=>{
+      const by=new Map();for(const[name,league,s]of won){const t=by.get(name)||by.set(name,new Map()).get(name);t.set(league,(t.get(league)||[]).concat(s))}
+      const at=n=>{const i=order.findIndex(x=>x[1]===n);return i<0?order.length:i};
+      return[...by].sort((a,b)=>at(a[0])-at(b[0])).map(([name,t])=>{const w=[...t].map(([league,seasons])=>({league,seasons}));return{key:(order[at(name)]||[kind])[0],name,kind,count:w.reduce((n,x)=>n+x.seasons.length,0),won:w}});
+    };
+    return list('trophy',HONOURS,ST.me.hon.map(h=>[h.t,null,h.s])).concat(list('award',AWARDS,ST.me.aw.filter(a=>!/: #\d+$/.test(a.t)).map(a=>[...split(a.t),a.s])));   // a place on the Ballon d'Or list is not a prize
   }
   const live=()=>ST.phase==='play'&&pend()!=='offers',keeper=()=>ST.me.pos==='GK';   // once the offers are in, the season has its row
   function seasons(){

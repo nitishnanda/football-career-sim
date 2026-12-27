@@ -57,7 +57,8 @@ final class LeagueUITests: XCTestCase {
 
         show("Leaders")
         XCTAssertTrue(app.staticTexts["Ballon d'Or race"].waitForExistence(timeout: 5))
-        check("leader-row", 18...19, "^Number \\d+, .+, .+, (\\d+|\\d\\.\\d\\d|\\d+ goals?, \\d+ assists?, (\\d+%|outside the top ten))(\\. You)?$")   // he has a line of his own when he is not in the first five
+        XCTAssertTrue(app.staticTexts["Young Player race"].exists)
+        check("leader-row", 23...25, "^Number \\d+, .+, .+, (\\d+|\\d\\.\\d\\d|\\d+ goals?, \\d+ assists?, (\\d+%|outside the top (ten|eight)))(\\. You)?$")   // he has a line of his own in a race when he is not in the first five
         try shoot(app, name + "-leaders")
         let leader = app.buttons["leader-row"].firstMatch
         XCTAssertTrue(app.page(behind: leader).hasPrefix(leader.label.components(separatedBy: ", ")[1] + ", "), leader.label)
