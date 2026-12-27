@@ -64,8 +64,8 @@ function peakWindows(p){
   const sh=shiftsOf(p),w=mixOf(p.pos,p.arch),win=fn=>{let m=0;for(let a=16;a<=43;a++)m=Math.max(m,fn(a));let lo=null,hi=null;for(let a=16;a<=43;a++)if(fn(a)>=m*.99){if(lo==null)lo=a;hi=a}return[lo,hi]};
   return{ph:win(a=>compAt(0,a,sh[0])),te:win(a=>compAt(1,a,sh[1])),iq:win(a=>compAt(2,a,sh[2])),st:win(a=>curveAt(w,a,sh,SMUL)),ab:win(a=>curveAt(w,a,sh))};
 }
-const club=id=>ST.W.clubs[id];
-const poolOf=n=>(NATS.find(x=>x[0]===n)||NATS[0])[1];
+const club=id=>id>=1000?ST.X.clubs[id-1000]:ST.W.clubs[id];   // from 1000: src/22-euro-clubs.js
+const poolOf=n=>POOLS[n]?n:(NATS.find(x=>x[0]===n)||NATS[0])[1];
 
 const SLOPE=.034,FSA=1.1,FSD=1.4,EFC=.6;   // FS undoes the shrinkage in the fitted strengths (right for forecasting one match, but it compresses a whole simulated league); EFC caps a club effect
 const MINSQ={GK:2,CB:3,FB:3,DM:1,CM:2,AM:1,W:3,ST:2};
@@ -114,7 +114,7 @@ function trimSquad(g,c){
 function fillSquad(g,c){
   const have={};for(const id of c.sq){const p=ST.W.pl[id];have[p.pos]=(have[p.pos]||0)+1}
   for(const[pos,n]of Object.entries(MINSQ))for(let r=have[pos]||0;r<n;r++){newArrival(g,c,pos);have[pos]=(have[pos]||0)+1}
-  const T=SQT[LGN[c.lg].tier]||23;
+  const T=LGN[c.lg].eu?20:SQT[LGN[c.lg].tier]||23;
   while(c.sq.length<T){   // replace departures where the squad is thinnest relative to a normal shape
     const pos=Object.keys(MINSQ).sort((a,b)=>(have[a]||0)/MINSQ[a]-(have[b]||0)/MINSQ[b])[0];
     newArrival(g,c,pos);have[pos]=(have[pos]||0)+1;
@@ -166,7 +166,7 @@ function addReal(g,c,list){
   L.forEach(x=>{if(x.age>=24&&x.age<=31)x.q+=4});
   // Among the real squads of the past, a club without one has today's squad. Whoever was not 16 yet, or is in a real squad, is a made-up player of the club's level instead
   const H=realSquads();
-  if(H&&!H[c.id])L.forEach((x,i)=>{if(list[i][3]>ST.season-16||H.names.has(x.n))Object.assign(x,{n:'',mk:1,nat:'',caps:0,v:0,m:0,pf:null,gs:null,age:g.int(19,31),q:g.r()*10})});
+  if(H&&!isX(c.id)&&!H[c.id])L.forEach((x,i)=>{if(list[i][3]>ST.season-16||H.names.has(x.n))Object.assign(x,{n:'',mk:1,nat:'',caps:0,v:0,m:0,pf:null,gs:null,age:g.int(19,31),q:g.r()*10})});
   const cov=L.filter(x=>x.v>0).length/L.length;
   const cnt=p=>L.filter(x=>x.pos===p).length;
   for(const pos in NSL)while(cnt(pos)<NSL[pos]){let cv=null;for(const d of DON[pos]){if(cnt(d)<=NSL[d])continue;cv=L.filter(x=>x.pos===d&&!x.fx&&canSwitch(x,pos)).sort((a,b)=>a.q-b.q)[0];if(cv)break}if(!cv)break;cv.pos=pos;cv.conv=1}   // a converted player takes whichever flank the squad lacks
@@ -210,7 +210,7 @@ function histDataFor(cid,fallback){
 let _RS=null;
 function realSquads(){
   const H=REAL.hist&&REAL.hist[String(ST.season)];if(!H)return null;
-  if(!_RS||_RS.H!==H){_RS=Object.create(H);Object.defineProperties(_RS,{H:{value:H},names:{value:new Set(Object.values(H).flatMap(c=>c.p.map(p=>p[0])))}})}
+  if(!_RS||_RS.H!==H){_RS=Object.create(H);Object.defineProperties(_RS,{H:{value:H},names:{value:new Set(Object.values(H).flatMap(c=>c.p.map(p=>p[0])).concat([...xNames(ST.season)]))}})}
   return _RS;
 }
 function applyHistoricSeason(g){
@@ -271,7 +271,7 @@ function byPos(c){
 
 // one summer of ageing, retirements and replacements for every NPC squad
 const QN=300;
-function topDist(){return ST.W.pl.filter(p=>p&&p.cl>=0).map(p=>p.ovr).sort((a,b)=>b-a).slice(0,QN)}
+function topDist(){return ST.W.pl.filter(p=>p&&p.cl>=0&&!isX(p.cl)).map(p=>p.ovr).sort((a,b)=>b-a).slice(0,QN)}
 // Keeps the number of world-class players stable from season to season, as in real football, by ranking players and
 // pulling anyone above the start-of-game rating at their rank back to it (order is kept; ordinary players are untouched).
 // The ceiling moves a little each season (a shared shift plus small noise per rank), so some years have a deeper crop of
@@ -285,7 +285,7 @@ function eliteCeiling(){
 function holdEliteTail(){
   const W=ST.W;if(!W.q0)return;
   const q=W._qs===ST.season&&W._q?W._q:(W._q=eliteCeiling(),W._qs=ST.season,W._q);
-  const P=W.pl.filter(p=>p&&p.cl>=0).sort((a,b)=>b.ovr-a.ovr||(b.ovf||b.ovr)-(a.ovf||a.ovr));
+  const P=W.pl.filter(p=>p&&p.cl>=0&&!isX(p.cl)).sort((a,b)=>b.ovr-a.ovr||(b.ovf||b.ovr)-(a.ovf||a.ovr));
   for(let i=0;i<Math.min(QN,P.length);i++){const c=Math.round(q[i]);if(P[i].ovr>c){P[i].ovr=c;P[i].o0=c}}
 }
 /* System effect: what a club gets beyond its players (coaching, cohesion, style), as a shift in its goal rates (ea attack, ed defence).
@@ -306,18 +306,19 @@ function rollEffects(g){
     const ma=L.reduce((s,c)=>s+c.ea,0)/L.length,md=L.reduce((s,c)=>s+c.ed,0)/L.length;for(const c of L){c.ea-=ma;c.ed-=md}   // centred, so goals per game do not drift
   }
 }
+function ageClub(g,c){
+  const W=ST.W;c._bp=null;
+  for(const id of c.sq.slice()){
+    const p=W.pl[id],dvN=clamp(p.dv*.75+g.norm(0,1.5),-8,8),o0=p.o0!=null?p.o0:p.ovr;
+    p.age++;p.dv=dvN;const nom=ovrAt(p.pa,p.age,dvN,p);
+    p.ovr=p.gm!=null&&p.age<=25&&nom>o0?Math.round(o0+p.gm*(nom-o0)):nom;p.o0=p.ovr;p.ovf=null;p.pk=Math.max(p.pk||p.ovr,p.ovr);
+    if(p.age>=43||(p.age>=34&&g.chance((p.age-33)*.17))){p.cl=-1;W.free.push(id);c.sq=c.sq.filter(x=>x!==id)}
+  }
+  c.base=clamp(c.b0+.8*(c.base-c.b0)+g.norm(0,1.2),c.b0-7,c.b0+7);
+}
 function rollWorld(){
   const W=ST.W,g=R(ST.seed+'|L|roll|'+ST.season);
-  for(const c of W.clubs){
-    c._bp=null;
-    for(const id of c.sq.slice()){
-      const p=W.pl[id],dvN=clamp(p.dv*.75+g.norm(0,1.5),-8,8),o0=p.o0!=null?p.o0:p.ovr;
-      p.age++;p.dv=dvN;const nom=ovrAt(p.pa,p.age,dvN,p);
-      p.ovr=p.gm!=null&&p.age<=25&&nom>o0?Math.round(o0+p.gm*(nom-o0)):nom;p.o0=p.ovr;p.ovf=null;p.pk=Math.max(p.pk||p.ovr,p.ovr);
-      if(p.age>=43||(p.age>=34&&g.chance((p.age-33)*.17))){p.cl=-1;W.free.push(id);c.sq=c.sq.filter(x=>x!==id)}
-    }
-    c.base=clamp(c.b0+.8*(c.base-c.b0)+g.norm(0,1.2),c.b0-7,c.b0+7);
-  }
+  for(const c of W.clubs)ageClub(g,c);
   rollEffects(R(ST.seed+'|L|effect|'+ST.season));
   // summer: contracts run out, veterans are released, clubs trade; only then are remaining gaps filled with new players
   ensureContracts(g);releaseVeterans(g);summerWindow(g);

@@ -39,7 +39,7 @@ function vSeasonHero(){
     pl=t.w+t.d+t.l;lbl='U18 League season';rc2=esc(mc.name)+' U18 record';
   }
   const pct=Math.min(100,Math.round(pl/md*100));   // never past the end of the bar
-  const nx=nf?(oc?`${nf.h?'vs':'@'} ${esc(oc.name)} (${oc.t.w}-${oc.t.d}-${oc.t.l})`:nf.y&&nf.o!=null?`${nf.h?'vs':'@'} ${esc(club(nf.o).name)} U18`:esc(nf.c)):'Season complete';
+  const nx=nf?(oc?`${nf.h?'vs':'@'} ${esc(oc.name)}${isX(oc.id)?'':` (${oc.t.w}-${oc.t.d}-${oc.t.l})`}`:nf.y&&nf.o!=null?`${nf.h?'vs':'@'} ${esc(club(nf.o).name)} U18`:esc(nf.c)):'Season complete';
   const fm=me.form.slice(-5).map(r=>rb(r)).join('');
   const f=me.focus||keysOf(me)[0];
   const ss=me.ss,S=k=>me.role==='youth'?((ss.yth&&ss.yth[k])||0):clubSS(me,k),sAp=S('ap'),sG=S('g'),sA=S('a'),sRn=S('rn'),sAvg=sRn?S('rs')/sRn:0;

@@ -5,7 +5,7 @@ const fs=require('fs'),path=require('path'),assert=require('assert/strict'),root
 let js;
 if(process.argv[2]){const h=fs.readFileSync(process.argv[2],'utf8');js=h.slice(h.indexOf('<script>')+8,h.lastIndexOf('</script>'))}
 else{
-  const REAL=JSON.parse(rd('data/world.json'));for(const[k,f]of[['rating','rating'],['wages','wages'],['logos','logos'],['hist','historical']])REAL[k]=JSON.parse(rd('data/'+f+'.json'));
+  const REAL=JSON.parse(rd('data/world.json'));for(const[k,f]of[['rating','rating'],['wages','wages'],['logos','logos'],['hist','historical'],['euro','euro']])REAL[k]=JSON.parse(rd('data/'+f+'.json'));
   js='const REAL='+JSON.stringify(REAL)+';\n'+fs.readdirSync(path.join(root,'src')).filter(f=>/^([0-4]\d-.*|54-pack|55-migrate|56-bridge)\.js$/.test(f)).sort().map(f=>rd('src/'+f)).join('\n');
 }
 const engine=()=>new Function(js+'\nreturn GAME')(),unpack=t=>new Function(js+'\nreturn unpackSave')()(t);

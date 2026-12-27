@@ -60,7 +60,7 @@ function fitOf(p,from,to){
 }
 function summerWindow(g){
   const W=ST.W,byP={};
-  for(const p of W.pl){if(p&&p.cl>=0)(byP[p.pos]=byP[p.pos]||[]).push(p)}
+  for(const p of W.pl){if(p&&p.cl>=0&&!isX(p.cl))(byP[p.pos]=byP[p.pos]||[]).push(p)}
   const clubs=W.clubs.slice().sort((a,b)=>b.base-a.base);let moves=0,spent=0;
   for(const c of clubs){
     let budget=clubMeans(c)*1.4,signed=0;const bp=byPos(c),needs=[],T1=LGN[c.lg].tier;

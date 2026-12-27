@@ -1,7 +1,7 @@
 // The U18 team: his league, the lasting squads, the matches he is not picked for, and a season that started before all of this.
 // Loads the engine files with no DOM, like bridge.js. Usage: node test/u18.js
 const fs=require('fs'),path=require('path'),assert=require('assert/strict'),root=path.join(__dirname,'..'),rd=f=>fs.readFileSync(path.join(root,f),'utf8');
-const REAL=JSON.parse(rd('data/world.json'));for(const[k,f]of[['rating','rating'],['wages','wages'],['logos','logos'],['hist','historical']])REAL[k]=JSON.parse(rd('data/'+f+'.json'));
+const REAL=JSON.parse(rd('data/world.json'));for(const[k,f]of[['rating','rating'],['wages','wages'],['logos','logos'],['hist','historical'],['euro','euro']])REAL[k]=JSON.parse(rd('data/'+f+'.json'));
 const js='const REAL='+JSON.stringify(REAL)+';\n'+fs.readdirSync(path.join(root,'src')).filter(f=>/^([0-4]\d-.*|54-pack|55-migrate|56-bridge)\.js$/.test(f)).sort().map(f=>rd('src/'+f)).join('\n');
 const engine=()=>new Function(js+'\nreturn{G:GAME,st:()=>ST,LGN,SLOTS,club,u18Rounds,u18Squad,u18Side,u18Table,u18Clubs,pickXI,R,unpackSave}')();
 

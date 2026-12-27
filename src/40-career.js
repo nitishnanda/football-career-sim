@@ -107,15 +107,14 @@ function setupSeason(){
   ST.res={};ST.news=ST.news||[];ST.fxv=1;ST._fxs=null;   // fxv: seasons saved without it keep their old home and away order until they end
   for(const p of W.pl){p.g=p.a=p.ap=p.rs=p.eg=p.cs=p.mn=p.st=0;p.x=[];p.zp=0;p.o0=p.ovr;p.ovf=null}
   ST.me.zp=0;ST.me.o0=ST.me.ovr;
-  const cand=[];
+  const big={};
   for(let lg=0;lg<NTOP;lg++){
     const mem=W.clubs.filter(c=>c.lg===lg),inl=new Set(mem.map(c=>c.id));
     let t=ST.prev?ST.prev[lg].filter(id=>inl.has(id)):[];
     t=t.concat(mem.filter(c=>!t.includes(c.id)).sort((a,b)=>b.base-a.base).map(c=>c.id));
-    t.forEach((id,i)=>cand.push({id,pl:i,pp:ST.prevPpg&&ST.prevPpg[id]!=null?ST.prevPpg[id]:W.clubs[id].base/30}));
+    big[LGN[lg].country]=t;
   }
-  cand.sort((a,b)=>a.pl-b.pl||b.pp-a.pp);
-  initComps(cand);
+  readyX();initComps(euroField(big));
   ST.slots=[];
   for(let w=1;w<=46;w++){
     const ci=CUPWK.indexOf(w);

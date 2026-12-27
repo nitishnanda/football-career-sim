@@ -71,7 +71,7 @@ function vBanner(){
   return`<div class="banner glass pad"><div class="row sp wr"><div><b>Season ${p.s} is over.</b> <span class="m">Decisions are waiting in your inbox before the next season starts.</span></div><button class="btn sm" data-a="goinbox">Review options →</button></div></div>`;
 }
 function teamBlk(c,right){
-  return`<div class="team ${right?'r':''}">${crestN(c.name,'lg')}<div style="min-width:0"><div class="tn">${esc(c.name)}</div>${kk(`${ord(posOf(c))} · ${c.t.p} pts · GD ${c.t.gf-c.t.ga>0?'+':''}${c.t.gf-c.t.ga}`)}<br>${dots(c.f)}</div></div>`;
+  return`<div class="team ${right?'r':''}">${crestN(c.name,'lg')}<div style="min-width:0"><div class="tn">${esc(c.name)}</div>${kk(isX(c.id)?c.lg:`${ord(posOf(c))} · ${c.t.p} pts · GD ${c.t.gf-c.t.ga>0?'+':''}${c.t.gf-c.t.ga}`)}<br>${dots(c.f)}</div></div>`;
 }
 function nextFixObj(){
   const me=ST.me;
@@ -191,7 +191,7 @@ function vDiag(r){
   return rows.join('')+`<div class="diag"><div><b>Aggregated match impact</b><br>${kk('Percentile against '+LGN[club(ST.me.cl).lg].s+' '+pos+'s')}</div><b style="font-size:26px">${pctl}<small class="m" style="font-size:13px">%ile</small></b></div>`;
 }
 function vMyGame(r){
-  let h=0,a=0;const me=ST.me,s=r.st,hc=ST.W.clubs.find(c=>c.name===r.h)||club(me.cl),mc=club(me.parent>=0&&me.role==='youth'?me.parent:me.cl);
+  let h=0,a=0;const me=ST.me,s=r.st,hc=ST.W.clubs.concat(xClubs()).find(c=>c.name===r.h)||club(me.cl),mc=club(me.parent>=0&&me.role==='youth'?me.parent:me.cl);
   const chips=r.evs.map(e=>{e.s?a++:h++;return`<span class="chip ${e.me||e.am?'me':''}">${e.m}' ⚽ ${esc(e.n)}${e.a?' ← '+esc(e.a):''} (${h}–${a})</span>`});
   if(r.mp==='sub')chips.unshift(`<span class="chip me">${91-r.min}' ↑ you come on</span>`);else if(s&&r.min<90)chips.push(`<span class="chip me">${r.min}' ↓ you are subbed off</span>`);
   if(r.inj)chips.push(`<span class="chip">injury: ${esc(r.inj.t)}</span>`);if(r.red)chips.push('<span class="chip">sent off</span>');

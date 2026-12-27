@@ -29,13 +29,13 @@ function cupDraw(lg,r){
   return{ties,byes,field};
 }
 const cupRoundOf=(cp,i)=>i-(CUPWK.length-cp.nr);
-function initComps(cand){
+function initComps(field){
   ST.cup=LGN.slice(0,NTOP).map((_,lg)=>planCup(lg));
   ST.cup.forEach(cp=>{cp.cur=(cp.ent[0]||[]).slice()});   // round 0 entrants are the starting field; later entrants join when their round comes
   ST.cup.forEach(cp=>{cp.ent[0]=[]});
   ST.eu={};
-  [['ucl',0],['uel',32]].forEach(([k,o])=>{
-    const teams=cand.slice(o,o+32).map(x=>x.id),g=R(ST.seed+'|L|eulp|'+ST.season+'|'+k),arr=g.shuffle(teams.slice()),n=arr.length,fx=[];
+  ['ucl','uel'].forEach(k=>{
+    const teams=field[k].slice(0,32),g=R(ST.seed+'|L|eulp|'+ST.season+'|'+k),arr=g.shuffle(teams.slice()),n=arr.length,fx=[];
     for(let r=0;r<8;r++){const m=[];for(let i=0;i<n/2;i++){let h=arr[i],a=arr[n-1-i];if((i||r)%2)[h,a]=[a,h];m.push([h,a])}fx.push(m);arr.splice(1,0,arr.pop())}
     const tab={};teams.forEach(id=>tab[id]={p:0,w:0,d:0,l:0,gf:0,ga:0,pl:0});
     ST.eu[k]={teams,seeds:teams,lp:{fx,tab},rounds:[],win:null};
@@ -93,12 +93,12 @@ function playCupSlot(s,inSen,decide,report){
   return rep;
 }
 function playEuSlot(s,inSen,decide,report){
-  const W=ST.W,me=ST.me;let rep=null;
+  const me=ST.me;let rep=null;
   for(const k of['ucl','uel']){
     const e=ST.eu[k];
     if(s.p==='lp'){
       for(const[h,a]of e.lp.fx[s.m-1]){
-        const hc=W.clubs[h],ac=W.clubs[a],mine=inSen(h,a),rk=ST.season+'|'+k+'lp'+s.m+'|'+h+'|'+a,pl=mine?decide('eu',rk):null;
+        const hc=club(h),ac=club(a),mine=inSen(h,a),rk=ST.season+'|'+k+'lp'+s.m+'|'+h+'|'+a,pl=mine?decide('eu',rk):null;
         const res=playMatch(hc,ac,rk,{detail:mine,scorers:true,eu:true,me:mine?me:null,play:pl,side:mine?(me.cl===h?0:1):-1});
         const T=e.lp.tab,A=T[h],B=T[a];A.pl++;B.pl++;A.gf+=res.hg;A.ga+=res.ag;B.gf+=res.ag;B.ga+=res.hg;
         if(res.hg>res.ag){A.w++;A.p+=3;B.l++}else if(res.hg<res.ag){B.w++;B.p+=3;A.l++}else{A.d++;B.d++;A.p++;B.p++}
@@ -108,7 +108,7 @@ function playEuSlot(s,inSen,decide,report){
     }else{
       const ties=e.rounds[s.rd]||[],fin=s.rd===4;
       for(const t of ties){
-        const mine=inSen(t.h,t.a),first=s.leg===1&&!fin,hid=first||fin?t.h:t.a,aid=first||fin?t.a:t.h,hc=W.clubs[hid],ac=W.clubs[aid],rk=ST.season+'|'+k+s.rd+s.leg+'|'+t.h+'|'+t.a,pl=mine?decide('eu',rk):null;
+        const mine=inSen(t.h,t.a),first=s.leg===1&&!fin,hid=first||fin?t.h:t.a,aid=first||fin?t.a:t.h,hc=club(hid),ac=club(aid),rk=ST.season+'|'+k+s.rd+s.leg+'|'+t.h+'|'+t.a,pl=mine?decide('eu',rk):null;
         const o={detail:mine,scorers:true,eu:true,me:mine?me:null,play:pl,side:mine?(me.cl===hid?0:1):-1,neutral:fin};
         if(fin){const res=koPlay(hc,ac,rk,o);t.hg=res.hg;t.ag=res.ag;t.pen=res.pen?1:0;t.w=res.w;if(mine)rep=report(res,'eu',euLabel(k,s),hc,ac,pl);continue}
         if(!first)o.etNeed=(h,a)=>t.l1[1]+h===t.l1[0]+a;   // second leg: home side here is t.a
