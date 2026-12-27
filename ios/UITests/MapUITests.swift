@@ -28,7 +28,10 @@ final class MapUITests: XCTestCase {
         XCTAssertLessThan(try shown(), every)
         try shoot(app, name + "-shots-box", from: box)
 
-        // the touches of a match he played in
+        // the touches of a match he scored in, which can be further back than the few matches shown at first
+        let more = app.buttons["more-Recent matches"].firstMatch
+        reach(app, more)
+        more.tap()
         let match = app.buttons.matching(NSPredicate(format: "identifier == 'recent-match' AND label CONTAINS 'Your rating' AND label CONTAINS 'goal'")).firstMatch
         reach(app, match)
         match.tap()
