@@ -75,7 +75,7 @@ final class LeagueUITests: XCTestCase {
         func show(_ part: String) { toTop(app); app.buttons[part].firstMatch.tap() }
 
         XCTAssertEqual(any(app, "competition").value as? String, "Premier League")
-        check("league-row", 20...20, "^Number \\d+, .+, \\d+ points?, won \\d+, drawn \\d+, lost \\d+, goal difference [+-]?\\d+(\\. (Champions League|Europa League|Relegation) place)?(\\. Your club)?$")
+        check("league-row", 20...20, "^Number \\d+, .+, \\d+ points?, won \\d+, drawn \\d+, lost \\d+, goal difference [+-]?\\d+(\\. (Champions League|Europa League|Conference League|Relegation) place)?(\\. Your club)?$")
         XCTAssertEqual(labels(app, "league-row").filter { $0.hasSuffix("Your club") }.count, 1)
         try shoot(app, name + "-table")
         let place = app.buttons["league-row"].firstMatch
