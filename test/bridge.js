@@ -747,7 +747,7 @@ const H=engine();assert.equal(H.load(unpack(good)),true,'the plain JSON file the
     G.start({name:'Team Man',nat:'England',pos:'W',side:'L',tier:3,seed:'team'});
     const child=G.view('team');assert.deepEqual([child.summary,child.spot,child.formation,child.ground,child.board],[null,null,null,null,null]);toPro(G);
     for(let n=0;n<700&&!want.every(k=>saw[k]);n++){
-      const p=G.view('pending'),s=G.view('season'),t=G.view('team'),at='step '+n+' ',me=s.table.find(x=>x.me),youth=s.player.role==='Youth team',on=s.phase==='play';assert.deepEqual([t.youth,t.inYouth],[on&&youth,on&&youth]);
+      const p=G.view('pending'),s=G.view('season'),t=G.view('team'),at='step '+n+' ',me=s.table.find(x=>x.me),youth=s.player.role==='Youth team',on=s.phase==='play';if(!t.youth)assert.ok(t.squad.every(p=>p.did===null),at+'a season line in the first team');assert.deepEqual([t.youth,t.inYouth],[on&&youth,on&&youth]);
       if(s.phase==='play'){assert.match(t.summary,me.p?/^.+ · \d+(st|nd|rd|th) · \d+ points?$/:/^.+ · Pre-season$/);if(me.p)assert.ok(t.summary.includes(' · '+me.pos)&&t.summary.includes(' · '+me.pts+' point'),at+t.summary)}
       assert.ok(t.ground&&t.board&&t.formation==='4-2-3-1');
       assert.deepEqual(t.xi.map(x=>x.pos),order);assert.deepEqual(t.xi.map(x=>x.line),[0,1,1,1,2,2,3,3,3,3,4]);assert.equal(t.xi[1].job,'Left winger');
