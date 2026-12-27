@@ -211,9 +211,9 @@ const tests={
     const G=engine();G.start({name:'Old',nat:'England',pos:'ST',tier:3,seed:'old5'});toPro(G);
     const upTo=(seasons,matches)=>{let k=0,m=0,guard=0;while(guard++<2000){const p=G.view('pending');if(p){if(p.type==='offers')k++;answer(G,p,stay);continue}if(k>=seasons&&G.view('season').stats.apps>=matches&&G.view('season').player.role!=='Youth team')return;G.act('next')}throw new Error('stuck')};
     const reload=()=>{const H=engine();assert.equal(H.load(JSON.stringify(forget(JSON.stringify(st(G))))),true);return H},st=g=>JSON.parse(new Function(js+'\nreturn unpackSave')()(g.save()));
-    // in his first season of club football nothing of it is missing, so the log gives back everything. His first caps came a year earlier, in the youth team
+    // in his first season of club football nothing of it is missing, so the log gives back everything. Caps he won before that, in the youth team, are a total and no more
     upTo(0,8);const all=addsUp(G,'first season'),H=reload(),same=addsUp(H,'first season, old save');
-    assert.ok(all.club.total.apps>=8);sameButAverages([same.club,same.c.club,same.c.seasons[0]],[all.club,all.c.club,all.c.seasons[0]]);assert.equal(same.nat.since,all.c.seasons[0].season);assert.equal(same.nat.total.apps,all.nat.total.apps);
+    assert.ok(all.club.total.apps>=8);sameButAverages([same.club,same.c.club,same.c.seasons[0]],[all.club,all.c.club,all.c.seasons[0]]);const first=all.c.seasons[0].season,early=st(G).me.rows.some(r=>r.by&&Object.keys(r.by.n).length);assert.equal(same.nat.since,early?first:null);assert.equal(same.nat.total.apps,all.nat.total.apps);
     // later there are seasons with nothing but totals
     const before=all.c.seasons[0].season;upTo(2,12);const full=addsUp(G,'later'),I=reload(),old=addsUp(I,'later, old save'),now=full.c.seasons[0].season;
     assert.equal(old.club.since,now);assert.notEqual(now,before);
