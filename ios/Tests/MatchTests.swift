@@ -86,10 +86,12 @@ import UIKit
         let engine = Engine(store: SaveStore(folder: .temporaryDirectory.appending(path: UUID().uuidString)))
         await engine.boot()
         await engine.start(["name": "Test Kid", "nat": "England", "pos": "AM", "side": "R", "arch": "random", "foot": "Right", "ht": 182, "frame": "Athletic", "tier": 3, "seed": "goals23"])
-        for _ in 0..<60 {
+        for _ in 0..<400 {   // the matches change with the game, so it plays on until they come up
             let season = try #require(engine.season)
             if Set(season.recent.prefix(4).map { [$0.goals > 0, $0.assists > 0] }).count == 4 { return (engine, season) }
-            if let waiting = season.pending { await engine.act(waiting == "academy" ? "sign" : "cont") } else { await engine.act(season.phase == "youth" ? "yr" : "next") }
+            if season.promotion != nil { await engine.act("promo") }
+            else if let waiting = season.pending { if waiting == "offers" { await engine.act("acc", 0) } else { await engine.act(waiting == "academy" ? "sign" : "cont") } }
+            else { await engine.act(season.phase == "youth" ? "yr" : "next") }
         }
         throw CancellationError()
     }

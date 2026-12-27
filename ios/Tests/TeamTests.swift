@@ -56,7 +56,7 @@ import UIKit
         let expected = [escaped(team.summary ?? "?"), "Squad", "Stats", "Fixtures", "Your spot", escaped("\(spot.men[0].name) \(spot.verb) \(spot.men[1].me ? "you" : spot.men[1].name) [\(spot.men[0].name), \(spot.men[1].name)]"),
                         "Overall: .+", "Average rating: .+", "Goals: .+", "Starts: .+", "Likely line-up", "Formation 4-2-3-1"]
             + team.xi.map { escaped("\($0.job), \($0.name)") + ".*, overall \($0.ovr)" } + ["Squad"]
-            + team.squad.prefix(7).map { escaped($0.name) + "( \\(you\\))?, \(escaped($0.job)), age \($0.age), overall \($0.ovr)" } + ["Show all \(team.squad.count) players"]
+            + team.squad.prefix(7).map { escaped($0.name) + "( \\(you\\))?, \(escaped($0.job)), age \($0.age), overall \($0.ovr)" + escaped($0.did.map { ", " + $0.replacing(" · ", with: ", ") } ?? "") } + ["Show all \(team.squad.count) players"]
         let start = try #require(read.firstIndex { $0 == team.summary }, "\(read)")
         let found = Array(read[start...].prefix(expected.count))
         try #require(found.count == expected.count, "\(read)")
