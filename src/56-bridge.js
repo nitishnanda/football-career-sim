@@ -379,10 +379,29 @@ const GAME=(()=>{
     return list('trophy',HONOURS,ST.me.hon.map(h=>[h.t,null,h.s])).concat(list('award',AWARDS,ST.me.aw.filter(a=>!/: #\d+$/.test(a.t)).map(a=>[...split(a.t),a.s])));   // a place on the Ballon d'Or list is not a prize
   }
   const live=()=>ST.phase==='play'&&pend()!=='offers',keeper=()=>ST.me.pos==='GK';   // once the offers are in, the season has its row
-  function seasons(){
-    const me=ST.me,row=(r,u18,p)=>({season:r.s,age:r.age,club:r.club+(u18?' U18':''),clubId:logo(r.club.replace(/ Academy$/,'')),apps:p.ap,goals:p.g,assists:p.a,cleanSheets:keeper()&&r.by?total(r.by[u18?'y':'c'])[4]:null,avg:r.avg?r2(r.avg):null,ovr:r.youth?null:r.ovr,youth:!!(r.youth||u18),loan:!!r.loan,groups:r.by?groupsOf(r.by,u18):null});
+  // this season's club games, or the U18 ones, in more detail. The game keeps none of it for older seasons
+  function detail(u18){
+    const me=ST.me,s=k=>(u18?me.ss.yth[k]:clubSS(me,k))||0,min=s('mn'),per=k=>min?(s(k)*90/min).toFixed(2):'–',base=[['Starts',s('st')],['Minutes',min.toLocaleString('en-US')]],pass=['Pass accuracy',s('pa')?Math.round(s('pc')/s('pa')*100)+'%':'–'];
+    if(!keeper())return kv([...base,['Goals per 90',per('g')],['Assists per 90',per('a')],['Expected goals (xG)',s('xg').toFixed(1)],['Expected assists (xA)',s('xa').toFixed(1)],['Key passes',s('kp')],pass]);
+    // shortcut: goals conceded are the team's in the games he played in, so one after he went off injured counts too. Only the match log has them
+    const L=(ST.mineLog||[]).filter(l=>l.rt!=null&&logKind(l)===(u18?'y':'c')),ga=L.length===s('ap')?L.reduce((t,l)=>t+l.ga,0):null,shots=s('sv')+ga;
+    return kv([...base,['Saves',s('sv')],['Saves per 90',per('sv')],['Goals conceded',ga===null?'–':ga],['Save percentage',ga!==null&&shots?Math.round(s('sv')/shots*100)+'%':'–'],pass]);
+  }
+  function seasons(T){
+    const me=ST.me,won=s=>T.flatMap(t=>t.won.filter(w=>w.seasons.includes(s)).map(w=>({key:t.key,name:t.name,kind:t.kind,league:w.league})));
+    const row=(r,u18,p)=>({trophies:won(r.s),stats:ST.phase==='play'&&!r.youth&&me.ss&&r.s===label(ST.season)?detail(u18):null,season:r.s,age:r.age,club:r.club+(u18?' U18':''),clubId:logo(r.club.replace(/ Academy$/,'')),apps:p.ap,goals:p.g,assists:p.a,cleanSheets:keeper()&&r.by?total(r.by[u18?'y':'c'])[4]:null,avg:r.avg?r2(r.avg):null,ovr:r.youth?null:r.ovr,youth:!!(r.youth||u18),loan:!!r.loan,groups:r.by?groupsOf(r.by,u18):null});
     const L=me.rows.map(r=>{const u18=!r.youth&&!r.ap&&!!r.y;return row(r,u18,u18?r.y:r)});
     if(live())L.push(row({s:label(ST.season),age:me.age,club:clubName(),loan:me.parent>=0,avg:avg(my('rs'),my('rn')),ovr:me.ovr,by:me.ss.by},me.role==='youth',{ap:my('ap'),g:my('g'),a:my('a')}));
+    else if(ST.phase!=='youth'&&L.length)L[L.length-1].ovr=me.ovr;   // the newest point is his overall today: the summer has already changed it, and the Season screen shows that too
+    return L.reverse();
+  }
+  // every move, newest first. While he is on loan the game notes the club he was lent to as the one he leaves: here it is the one that owns him. Another loan to the same club is not a move
+  function moves(){
+    let own=null;const L=[];
+    for(const m of ST.me.moves){
+      const back=m.k==='return',from=back?m.from:own||m.from,stays=m.k==='loan'&&m.from===m.to;own=m.k==='loan'?from:null;
+      if(!stays)L.push({season:m.s,from,to:m.to,kind:m.k,fee:m.k!=='transfer'?null:m.fee?fmtM(m.fee):'Free'});
+    }
     return L.reverse();
   }
 
@@ -433,14 +452,15 @@ const GAME=(()=>{
   // the ages at which each side of his game is within 1% of its best. These depend on his style and personal timing, never on how good he can get
   const peaks=me=>{const w=peakWindows(me);return[['ph','Physical'],['st','Output'],['te','Technical'],['iq','Football IQ']].map(([key,label])=>({key,label,from:w[key][0],to:w[key][1]}))};
   function career(){
-    const me=ST.me,rows=seasons(),cs=clubStats(),ns=countryStats(),A=me.gd||me.attr,ages=[];for(let a=16;a<=40;a++)ages.push([a,fOf(me,a)*archAge(me,a)]);const top=Math.max(...ages.map(x=>x[1]));
+    const me=ST.me,T=trophies(),rows=seasons(T),cs=clubStats(),ns=countryStats(),A=me.gd||me.attr,ages=[];for(let a=16;a<=40;a++)ages.push([a,fOf(me,a)*archAge(me,a)]);const top=Math.max(...ages.map(x=>x[1]));
     // the seasons count from the U18 team on: before that he has no rating
-    return{when:ST.phase==='play'?label(ST.season)+' · Season '+rows.filter(r=>r.ovr!==null).length:when(),name:me.name,about:[pname(me),style(me),'Age '+me.age].filter(Boolean).join(' · '),
+    return{when:ST.phase==='play'?label(ST.season)+' · Season '+rows.filter(r=>r.ovr!==null).length:when(),name:me.name,position:pname(me),injured:ST.phase==='play'&&me.inj>0?'Injured, '+plural(me.inj,'matchday')+' out':null,about:[pname(me),style(me),'Age '+me.age].filter(Boolean).join(' · '),
       ovr:me.ovr,peak:me.peak,style:style(me),value:fmtM(worth(me)),peaks:peaks(me),   // peak is the best rating so far
       attributes:groups().map(([k,l])=>({key:k,label:KL[k],value:A[k],parts:l.map(j=>({key:j,label:SL[j],value:me.sub[j]}))})),
       curve:ages.map(([age,x])=>({age,ability:Math.round(x/top*100)})),   // per cent of his own best, so it does not give away his hidden potential
-      contract:me.ct?{until:me.ct.exp,wage:me.ct.w}:{until:null,wage:null},
-      trophies:trophies(),keeper:keeper(),club:Object.assign({since:cs.since},cs.total),country:{name:me.nat,caps:me.caps,goals:me.ig,assists:me.ina||0,cleanSheets:ns.total.cleanSheets,avg:ns.total.avg,since:ns.since},seasons:rows};
+      contract:{until:me.ct?me.ct.exp:null,wage:me.ct?me.ct.w:null,free:pend()==='offers'&&!!me.ct&&me.ct.exp<=ST.season+1},moves:moves(),   // free: the contract has run out this summer
+      trophies:T,keeper:keeper(),club:Object.assign({since:cs.since},cs.total),country:{name:me.nat,caps:me.caps,goals:me.ig,assists:me.ina||0,cleanSheets:ns.total.cleanSheets,avg:ns.total.avg,since:ns.since,
+        status:ST.phase!=='play'?null:me.nr==='starter'?'First choice':me.nr==='squad'?'In the squad':me.age<16?'Not eligible yet':'Not selected'},seasons:rows};
   }
 
   /* ---------- search, and the pages behind it ---------- */

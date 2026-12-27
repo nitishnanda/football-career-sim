@@ -34,9 +34,9 @@ const SHAPE={
     leaders:{goals:'L',assists:'L',rating:'L'},
     cup:['?',{name:'s',status:'s',round:'s?',winner:'s?',ties:[{home:'s',homeId:'n?',homeNo:'n',away:'s',awayId:'n?',awayNo:'n',hg:'n?',ag:'n?',pens:'b',note:'s?',played:'b',winner:'s?',me:'b'}]}],
     cups:[{name:'s',rows:[{title:'s',text:'s?',value:'s',club:['?',{id:'n',name:'s'}]}]}],race:'M',young:'M'},
-  career:{when:'s',name:'s',about:'s',ovr:'n',peak:'n',style:'s?',value:'s',peaks:[{key:'s',label:'s',from:'n',to:'n'}],attributes:[{key:'s',label:'s',value:'n',parts:[{key:'s',label:'s',value:'n'}]}],curve:[{age:'n',ability:'n'}],contract:{until:'n?',wage:'n?'},
-    trophies:[{key:'s',name:'s',kind:'s',count:'n',won:[{league:'s?',seasons:['s']}]}],keeper:'b',club:Object.assign({since:'s?'},LINE),country:{name:'s',caps:'n',goals:'n',assists:'n',cleanSheets:'n?',avg:'n?',since:'s?'},
-    seasons:[{season:'s',age:'n',club:'s',clubId:'n?',apps:'n',goals:'n',assists:'n',cleanSheets:'n?',avg:'n?',ovr:'n?',youth:'b',loan:'b',groups:['?',[{name:'s?',rows:[LINE]}]]}]},
+  career:{when:'s',name:'s',about:'s',position:'s',injured:'s?',moves:[{season:'s',from:'s',to:'s',kind:'s',fee:'s?'}],ovr:'n',peak:'n',style:'s?',value:'s',peaks:[{key:'s',label:'s',from:'n',to:'n'}],attributes:[{key:'s',label:'s',value:'n',parts:[{key:'s',label:'s',value:'n'}]}],curve:[{age:'n',ability:'n'}],contract:{until:'n?',wage:'n?',free:'b'},
+    trophies:[{key:'s',name:'s',kind:'s',count:'n',won:[{league:'s?',seasons:['s']}]}],keeper:'b',club:Object.assign({since:'s?'},LINE),country:{name:'s',caps:'n',goals:'n',assists:'n',cleanSheets:'n?',avg:'n?',since:'s?',status:'s?'},
+    seasons:[{trophies:[{key:'s',name:'s',kind:'s',league:'s?'}],stats:['?',[{label:'s',value:'s'}]],season:'s',age:'n',club:'s',clubId:'n?',apps:'n',goals:'n',assists:'n',cleanSheets:'n?',avg:'n?',ovr:'n?',youth:'b',loan:'b',groups:['?',[{name:'s?',rows:[LINE]}]]}]},
   search:{players:[{id:'n?',name:'s',pos:'s',job:'s',age:'n',club:'s',clubId:'n?',ovr:'n',text:'s',me:'b'}],clubs:[{id:'n',name:'s',clubId:'n?',league:'s',pts:'n',text:'s'}]},
   browse:{summary:'s',countries:[{key:'s',name:'s',text:'s'}],europe:[{key:'s',name:'s',text:'s'}]},
   place:{name:'s',groups:[{name:'s?',clubs:[{id:'n',name:'s',clubId:'n?',text:'s',me:'b'}]}]},
@@ -515,7 +515,7 @@ const tests={
   },
   'the career screen has its texts ready'(){
     const G=engine();G.start({name:'Words',nat:'England',pos:'W',side:'L',arch:'random',tier:3,seed:'career'});
-    let c=G.view('career');assert.deepEqual([c.when,c.name,c.about,c.country],['Age 7','Words','Left winger · Age 7',{name:'England',caps:0,goals:0,assists:0,cleanSheets:null,avg:null,since:null}]);toPro(G);
+    let c=G.view('career');assert.deepEqual([c.when,c.name,c.about,c.country],['Age 7','Words','Left winger · Age 7',{name:'England',caps:0,goals:0,assists:0,cleanSheets:null,avg:null,since:null,status:null}]);toPro(G);
     let n=0,capped=0;const awards=new Set();
     while(G.view('season').phase==='play'){
       assert.ok(++n<400,'stuck');c=G.view('career');const s=G.view('season'),played=c.seasons.filter(x=>x.ovr!==null).length;
@@ -526,6 +526,64 @@ const tests={
     }
     c=G.view('career');assert.match(c.when,/^Retired at \d+$/);assert.ok(capped&&c.country.assists>0,JSON.stringify(c.country));
     assert.ok([...awards].some(x=>/^Premier League (Golden Boot|Player of the Season)$/.test(x)),[...awards].join(', '));
+  },
+  'career page: every season has its age, overall and trophies, and only the current one has its own stats'(){
+    const{G,st}=new Function(js+'\nreturn{G:GAME,st:()=>ST}')();G.start({name:'Line',nat:'England',pos:'ST',tier:3,seed:'demo'});
+    const child=G.view('career');assert.deepEqual([child.position,child.injured,child.moves,child.seasons,child.contract],['Striker',null,[],[],{until:null,wage:null,free:false}]);
+    G.act('yr');assert.equal(G.view('career').seasons[0].ovr,null,'a child has an overall');toPro(G);
+    const status=new Set(),num=x=>+x.replace('–','0');let n=0,won=0,free=0;
+    const look=()=>{
+      const c=G.view('career'),me=st().me,L=c.seasons.filter(r=>r.ovr!==null),rows=me.rows.filter(r=>!r.youth);shape(plain(c,'career'),SHAPE.career,'career');
+      assert.equal(L[0].ovr,me.ovr,'the newest point is not his overall');assert.deepEqual(L.slice(1).map(r=>[r.season,r.age,r.ovr]),rows.slice(0,rows.length-(L.length===rows.length?1:0)).reverse().map(r=>[r.s,r.age,r.ovr]));
+      assert.ok(L.every((r,i)=>!i||L[i-1].age===r.age+1),'ages');assert.ok(c.peak>=Math.max(...L.map(r=>r.ovr)));
+      const flat=c.seasons.flatMap(r=>r.trophies.map(t=>[t.kind,t.name,t.league,r.season].join())).sort();assert.deepEqual(flat,c.trophies.flatMap(t=>t.won.flatMap(w=>w.seasons.map(s=>[t.kind,t.name,w.league,s].join()))).sort());won=flat.length;
+      assert.deepEqual(L.map(r=>r.stats!==null),L.map((_,i)=>i===0&&G.view('season').phase==='play'),'stats of a season that is not the current one');
+      if(L[0].stats){
+        const s=Object.fromEntries(L[0].stats.map(x=>[x.label,x.value]));assert.deepEqual(Object.keys(s),['Starts','Minutes','Goals per 90','Assists per 90','Expected goals (xG)','Expected assists (xA)','Key passes','Pass accuracy']);
+        const own=(L[0].groups||[]).filter(g=>g.name===null).flatMap(g=>g.rows),mins=own.reduce((t,x)=>t+x.minutes,0);assert.equal(num(s.Minutes.replace(',','')),mins);assert.ok(num(s.Starts)<=L[0].apps);
+        assert.equal(s['Goals per 90'],mins?(L[0].goals*90/mins).toFixed(2):'–');assert.equal(s['Pass accuracy']==='–',!mins);
+      }
+      status.add(c.country.status);assert.equal(c.country.status===null,G.view('season').phase!=='play');if(c.contract.free)free++;
+      return c;
+    };
+    while(G.view('season').phase==='play'){
+      assert.ok(++n<400,'stuck');look();const p=G.view('pending');
+      if(!p)G.act('ssn');else if(p.type==='offers'){const r=p.options.find(o=>o.kind==='retire');G.act('acc',{v:r?r.index:stay(p)})}else answer(G,p,stay);
+    }
+    const c=look();assert.ok(won&&c.seasons.filter(r=>r.ovr!==null).length>=19);for(const x of['Not eligible yet','Not selected','In the squad','First choice'])assert.ok(status.has(x),x+' never seen: '+[...status]);assert.ok(free,'never out of contract');
+    st().phase='play';st().pend=null;st().me.inj=1;assert.equal(G.view('career').injured,'Injured, 1 matchday out');
+  },
+  'career page: a save from before all this fills the line straight away, and looking changes nothing'(){
+    const G=engine();G.start({name:'Old',nat:'England',pos:'ST',tier:3,seed:'demo'});toPro(G);for(let i=0;i<20;i++){const p=G.view('pending');if(p)answer(G,p,stay);else G.act('ssn')}
+    const H=engine();assert.equal(H.load(JSON.stringify(forget(unpack(G.save())))),true);const pick=c=>c.seasons.map(r=>[r.season,r.age,r.ovr,r.club,r.trophies]);
+    const before=H.save();assert.deepEqual(pick(H.view('career')),pick(G.view('career')));assert.ok(pick(H.view('career')).filter(r=>r[2]!==null).length>5);assert.equal(H.save(),before);
+  },
+  'career page: a goalkeeper gets saves and goals let in'(){
+    const G=engine();G.start({name:'Keeper',nat:'Spain',pos:'GK',ht:192,tier:3,seed:'gk'});toPro(G);
+    const now=()=>G.view('career').seasons[0],say=r=>Object.fromEntries(r.stats.map(x=>[x.label,x.value]));assert.equal(say(now())['Save percentage'],'–');let full=0;
+    for(let i=0,seen=0;i<60&&seen<4;i++){
+      const p=G.view('pending');if(p){if(p.type==='offers'){seen++;const r=now(),s=say(r);assert.deepEqual(Object.keys(s),['Starts','Minutes','Saves','Saves per 90','Goals conceded','Save percentage','Pass accuracy']);
+        if(r.apps>10){full++;const sv=+s.Saves,ga=+s['Goals conceded'];assert.ok(sv>0&&ga>0);assert.equal(s['Save percentage'],Math.round(sv/(sv+ga)*100)+'%')}}answer(G,p,stay)}else G.act('ssn');
+    }
+    assert.ok(full);
+  },
+  'career page: the moves, with the club that owned him, and none that did not happen'(){
+    const{G,st}=new Function(js+'\nreturn{G:GAME,st:()=>ST}')();G.start({name:'Mover',nat:'England',pos:'ST',tier:3,seed:'bridge'});toPro(G);assert.deepEqual(G.view('career').moves,[]);
+    const mv=(s,k,from,to,fee)=>({s,k,from,to,fee});
+    // lent out twice in a row to the same club, then to another, back, lent again and bought by that club; then sold, and free
+    st().me.moves=[mv('2027/28','loan','Arsenal','Leeds United',0),mv('2028/29','loan','Leeds United','Leeds United',0),mv('2029/30','loan','Leeds United','Everton',0),mv('2030/31','return','Everton','Arsenal',0),mv('2031/32','loan','Arsenal','Everton',0),
+      mv('2032/33','transfer','Everton','Everton',12.5),mv('2033/34','transfer','Everton','Chelsea',.4),mv('2036/37','transfer','Chelsea','Fulham',0)];
+    const same=G.save();assert.deepEqual(plain(G.view('career'),'moves').moves.map(m=>[m.season,m.from,m.to,m.kind,m.fee]),[['2036/37','Chelsea','Fulham','transfer','Free'],['2033/34','Everton','Chelsea','transfer','€400k'],['2032/33','Arsenal','Everton','transfer','€13M'],
+      ['2031/32','Arsenal','Everton','loan',null],['2030/31','Everton','Arsenal','return',null],['2029/30','Arsenal','Everton','loan',null],['2027/28','Arsenal','Leeds United','loan',null]]);
+    assert.equal(G.save(),same);
+    // and a real career that says yes to everybody
+    const H=engine();H.start({name:'Mover',nat:'Brazil',pos:'W',side:'L',tier:2,seed:'wing'});toPro(H);const went=[];let n=0;
+    while(H.view('season').phase==='play'&&++n<400){
+      const p=H.view('pending');if(!p){H.act('ssn');continue}if(p.type!=='offers'){answer(H,p,stay);continue}
+      const go=p.options.find(x=>x.kind==='retire')||p.options.find(x=>x.kind==='transfer'&&x.canAccept)||p.options.find(x=>x.kind==='loan'&&x.canAccept)||p.options[stay(p)];
+      const was=H.view('season').player.club;H.act('acc',{v:go.index});if(go.kind==='transfer'||go.kind==='loan'&&go.club!==was)went.unshift([go.club,go.kind,go.kind==='loan'?null:go.fee||'Free']);
+    }
+    const all=H.view('career').moves;assert.ok(went.length>3);assert.deepEqual(all.filter(m=>m.kind!=='return').map(m=>[m.to,m.kind,m.fee]),went);assert.ok(all.every(m=>m.from!==m.to));
   },
   'style, market value and peak ages, with the hidden potential kept hidden'(){
     const{G,pot}=new Function(js+'\nreturn{G:GAME,pot:v=>{const o=ST.me.pa;ST.me.pa=v;return o}}')();G.start({name:'Secret',nat:'England',pos:'W',side:'L',arch:'random',tier:2,seed:'pot'});
