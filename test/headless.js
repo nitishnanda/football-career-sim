@@ -19,7 +19,7 @@ function pick(opts){
   const ln=opts.filter(o=>o.k==='loan');if(ln.length&&me.age<24)return opts.indexOf(ln[0]);
   const st=opts.findIndex(o=>o.k==='keep'||o.k==='stay'||o.k==='return');
   if(me.age>=36){const r=opts.findIndex(o=>o.k==='retire');if(r>=0)return r}
-  return st>=0?st:opts.findIndex(o=>o.k==='retire');
+  return st>=0?st:Math.max(0,opts.findIndex(o=>o.k==='retire'));   // out of contract with only a place on the bench on offer: take the first
 }
 function collect(ST){
   agg.n+=ST.stat.n;agg.g+=ST.stat.g;agg.hw+=ST.stat.hw;agg.dr+=ST.stat.dr;ST.stat={n:0,g:0,hw:0,dr:0};

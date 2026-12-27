@@ -37,7 +37,7 @@ function chance(w){
 }
 const tabs=['home','club','league','career'];
 function views(w){
-  for(const l of [100,101])for(const v of ['lp','ko']){click('lg',l);click('euv',v);api.setTab('league');click('tab','league');check(w+':eu'+l+v)}
+  for(const l of [100,101,102])for(const v of ['lp','ko']){click('lg',l);click('euv',v);api.setTab('league');click('tab','league');check(w+':eu'+l+v)}
   click('lg',0);click('lt','cup');click('brk');api.setTab('league');click('tab','league');check(w+':cup');click('brk');click('lg',5);click('lt','cup');check(w+':cup5');click('lg',0);click('ct','fix');click('tab','club');check(w+':fix');
   for(const k of ['bdo','gb','yp']){click('awk',k);click('lt','aw');api.setTab('league');api.setLg(0);click('tab','league');check(w+':aw'+k)}
   for(const k of ['all','box','out','head']){click('smf',k);api.setTab('home');check(w+':sm'+k)}
