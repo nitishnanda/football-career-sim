@@ -363,12 +363,12 @@ Tick items off as they land. Each PR branches from the one before: `app-bugs`, `
 
 ## PR 6, real Champions League and Europa League formats
 
-- [ ] 20. Champions League, up to 2023/24: 32 teams, 8 groups of 4, 6 games. The top two reach the last 16, where winners play runners-up. Third place drops into the Europa League.
-- [ ] 21. Europa League, up to 2020/21: 48 teams, 12 groups of 4, 6 games. The top two join the 8 third-placed Champions League teams in a two-legged round of 32. The 12 group winners and 4 best third-placed teams are seeded, face the other 16, and play the second leg at home.
-- [ ] 22. Europa League, 2021/22 to 2023/24: 32 teams, 8 groups of 4. Group winners go to the last 16. Runners-up play the third-placed Champions League teams for the other 8 places.
-- [ ] 23. From 2024/25, both have 36 teams in one league phase with 8 games each, 4 home and 4 away. The top 8 reach the last 16, 9th to 24th have a play-off, and the rest are out.
-- [ ] 24. Clubs from the same country can't meet in the groups, the league phase, the round of 32 or the last 16. From 2024/25, they can meet in the knockouts. Clubs from the same group can't meet in the first knockout round.
-- [ ] 25. Show groups as small tables in the app and on the website, with who goes through marked.
+- [x] 20. Champions League, up to 2023/24: 32 teams, 8 groups of 4, 6 games. The top two reach the last 16, where winners play runners-up. Third place drops into the Europa League.
+- [x] 21. Europa League, up to 2020/21: 48 teams, 12 groups of 4, 6 games. The top two join the 8 third-placed Champions League teams in a two-legged round of 32. The 12 group winners and 4 best third-placed teams are seeded, face the other 16, and play the second leg at home.
+- [x] 22. Europa League, 2021/22 to 2023/24: 32 teams, 8 groups of 4. Group winners go to the last 16. Runners-up play the third-placed Champions League teams for the other 8 places.
+- [x] 23. From 2024/25, both have 36 teams in one league phase with 8 games each, 4 home and 4 away. The top 8 reach the last 16, 9th to 24th have a play-off, and the rest are out.
+- [x] 24. Clubs from the same country can't meet in the groups, the league phase, the round of 32 or the last 16. From 2024/25, they can meet in the knockouts. Clubs from the same group can't meet in the first knockout round.
+- [x] 25. Show groups as small tables in the app and on the website, with who goes through marked.
 
 ## PR 7, Conference League
 
