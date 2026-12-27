@@ -35,7 +35,7 @@ final class Engine: NSObject {
     struct Finished: Equatable { var count = 0; var shone = false }
     /// The sheet that is open. A decision opens its own; closing it leaves the decision waiting.
     var sheet: Sheet?
-    enum Sheet: String, Identifiable { case create, decision, club, country; var id: Self { self } }
+    enum Sheet: String, Identifiable { case create, decision, club, country, promotion; var id: Self { self } }
     /// Something to tell the player, shown as an alert.
     var message: String?
 
@@ -188,11 +188,10 @@ final class Engine: NSObject {
             let blocks = 5.0   // four reviews, then the run-in
             self.progress = 0
             for done in 1...10 {
-                let review = try await self.send("blk").pending == "review"
-                if review { try await self.send("cont") }
+                let state = try await self.send("blk")
                 self.progress = min(1, Double(done) / blocks)
                 try await self.refresh()
-                if !review { break }
+                if state.phase != "play" || state.pending != nil || self.season?.promotion != nil { break }
             }
             self.keep(before)
             self.finished = Finished(count: self.finished.count + 1)
@@ -227,7 +226,7 @@ final class Engine: NSObject {
         season = try await view("season")
         revision += 1
         let now = season?.pending
-        if now != before { sheet = now == nil ? nil : .decision }
+        if season?.promotion != nil { sheet = .promotion } else if now != before || sheet == .promotion { sheet = now == nil ? nil : .decision }
     }
 
     private func changed() async throws {

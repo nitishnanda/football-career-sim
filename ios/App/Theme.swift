@@ -105,6 +105,22 @@ struct Row: View {
     }
 }
 
+/// A player's overall in a ring that fills up to 100.
+struct OverallRing: View {
+    @ScaledMetric(relativeTo: .title) private var size = 76.0
+    let overall: Int
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(Theme.fill, lineWidth: 6)
+            Circle().trim(from: 0, to: Double(overall) / 100).stroke(Theme.win, style: .init(lineWidth: 6, lineCap: .round)).rotationEffect(.degrees(-90))
+            Text("\(overall)").font(.title.bold()).monospacedDigit()
+        }
+        .padding(3)
+        .frame(width: size, height: size)
+    }
+}
+
 /// A match rating in a grey box, or a dash for a match he did not play in.
 struct RatingPill: View {
     let rating: Double?

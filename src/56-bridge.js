@@ -8,7 +8,7 @@
    start and act return {phase,pending,note}; note says what came of the action, or is null when there is nothing to say. clubId and oppId are API-Football ids for the badge, or null. pos is the label shown (LW, RB, ST).
    Money is in thousands of euros a week (wage) or ready-made text. */
 const GAME=(()=>{
-  const PEND={academy:'academy',train:'training',block:'review',season:'offers'};
+  const PEND={academy:'academy',train:'training',season:'offers'};
   const r2=x=>Math.round(x*100)/100,avg=(sum,n)=>n?r2(sum/n):null;
   const logo=n=>(REAL.logos&&REAL.logos[n])||null;
   const clubNo=n=>{const c=ST.W.clubs.find(c=>c.name===n.replace(/ U18$/,''));return c?c.id:null};   // the game's own number, which opens the club's page. No two clubs share a name
@@ -34,8 +34,8 @@ const GAME=(()=>{
   const cname=o=>club(o.c).name,home=()=>club(ST.me.parent>=0?ST.me.parent:ST.me.cl).name;
   const DONE={stay:'You signed a new contract at ',keep:'You stayed on your current deal at ',loan:'You joined on loan: ',return:'You are back at ',transfer:'You joined '};
   function accept(v){
-    const o=may(v,'canAccept');if(!o)return;applyOffer(+v);
-    if(o.k!=='retire'){note=DONE[o.k]+cname(o)+'. €'+o.w+'k a week, '+plural(o.y,'year')+(o.cur?' left.':'.');return}
+    const o=may(v,'canAccept'),old=ST&&ST.me.role;if(!o)return;applyOffer(+v);
+    if(o.k!=='retire'){note=DONE[o.k]+cname(o)+'. €'+o.w+'k a week, '+plural(o.y,'year')+(o.cur?' left.':'.')+(old!=='youth'&&ST.me.role==='youth'?' '+roleNote(old):'');return}
     const s=ST.sum;note='You retired at '+ST.me.age+'. Your legacy: '+s.tier+'. '+plural(s.ap,'game')+', '+plural(s.g,'goal')+' and '+plural(s.a,'assist')+'.';
   }
   function reject(v){const o=may(v,'canReject');if(o){rejectOffer(+v);note='You turned down '+cname(o)+'.'}}
@@ -49,18 +49,25 @@ const GAME=(()=>{
   }
   function ask(v){const o=may(v,'canAsk');if(o){askLeave(+v);note=o.sell==='ok'?home()+' accepted your transfer request. You can join '+cname(o)+' now.':home()+' refused your transfer request. They will not sell you to '+cname(o)+'.'}}
   function carryOn(){
-    if(!['training','review'].includes(pend()))return;
-    const old=ST.me.role;closePend();if(ST.me.role!==old)note='Your squad role changed from '+ROLEN[old]+' to '+ROLEN[ST.me.role]+'.';
+    if(pend()==='training')closePend();
   }
+  // The website stops at a review between blocks of matches. The app plays on: the review leaves a card, ST.check, that stays until the next match or a new training focus
+  function checkIn(){
+    if(!ST||!ST.pend||ST.pend.t!=='block')return;
+    const old=ST.me.role,n=ST.pend.n;closePend();ST.check=n;if(ST.me.role!==old&&ST.promo!==ST.season)note=roleNote(old);
+  }
+  const seen=()=>{if(ST.check)ST.check=null};
+  const roleNote=old=>ST.me.role==='youth'?'You are back in the U18s at '+clubName()+' for now. Play well there to return to the first team.':'Your squad role changed from '+ROLEN[old]+' to '+ROLEN[ST.me.role]+'.';
   const ACTS={
     yr:()=>{if(free()&&ST.phase==='youth')youthYear()},
-    next:()=>{if(free())step()},
-    blk:()=>{if(free())simTo(false)},
-    ssn:()=>{if(free())simTo(true)},
+    next:()=>{if(free()){seen();step();checkIn()}},
+    blk:()=>{if(free()){seen();simTo(false);checkIn()}},
+    ssn:()=>{if(free()){seen();simTo(true)}},
     cont:carryOn,
+    promo:()=>{if(ST&&ST.promo!=null)ST.promo=null},   // he has seen that he is in the first team
     acad:v=>{if(pend()==='academy'&&v!=null&&ST.pend.opts[+v]!=null)ST.pend.sel=+v},
     sign:()=>{if(pend()==='academy'){pickAcademy(ST.pend.sel||0);note='You joined '+clubName()+' Academy.'}},
-    focus:v=>{if(ST&&ST.phase==='play'&&focusKeys().includes(v))ST.me.focus=v},
+    focus:v=>{if(ST&&ST.phase==='play'&&focusKeys().includes(v)){ST.me.focus=v;seen()}},
     acc:accept,rej:reject,ctr:counter,push,ask,
     cons:()=>{if(pend()==='offers'&&ST.bud>=1){consult();note=ST.inbox[0].body}},
     rein:v=>{const r=pend()==='offers'&&v!=null&&ST.pend.rein;if(r&&r.opts[+v]){reinvent(+v);note=ST.inbox.find(m=>m.title.startsWith('Reinvention: ')).body+' Your offers have changed to match.'}},
@@ -134,6 +141,8 @@ const GAME=(()=>{
     const by=new Map();for(const e of l.evs||[]){const k=e.s+'|'+e.n,m=(e.mt||e.m)+"'",x=by.get(k);if(x)x.text+=', '+m;else by.set(k,{home:!e.s,text:surname(e.n)+' '+m})}
     return[...by.values()];
   }
+  // when I scored and assisted: "23', 67'"
+  const myMin=(l,k)=>(l.evs||[]).filter(e=>e[k]).map(e=>(e.mt||e.m)+"'").join(', ')||null;
   function mySay(l){
     if(!l.st)return l.mp==='out'?'You missed it'+(l.why?': '+l.why.toLowerCase():''):l.mp==='dnp'?'You stayed on the bench':'You did not play';
     const m=((l.lu||[])[l.sd]||[]).find(x=>x.me),full=m?m.off==null:l.min>=90;
@@ -150,7 +159,7 @@ const GAME=(()=>{
   function scoreOut(l){
     const id=n=>nation(l)?null:badge(n);
     return{home:l.h,homeId:id(l.h),away:l.a,awayId:id(l.a),comp:comp(l.c),hg:l.hg,ag:l.ag,rating:l.st?l.st.rating:null,goals:l.st?l.st.g:0,assists:l.st?l.st.a:0,minutes:l.min,
-      title:natl(l.c)||league1(l.c),status:l.pen?l.wn+' won on penalties':l.et?'After extra time':'Full time',scorers:scorers(l),you:mySay(l),report:matchKey(l)};
+      title:natl(l.c)||league1(l.c),status:l.pen?l.wn+' won on penalties':l.et?'After extra time':'Full time',scorers:scorers(l),you:mySay(l),goalsAt:myMin(l,'me'),assistsAt:myMin(l,'am'),report:matchKey(l)};
   }
   // the season's club shots, in groups that do not overlap: with the foot from inside the box, from outside it, and headers. Null for a goalkeeper and before the first team
   function shots(){
@@ -158,10 +167,22 @@ const GAME=(()=>{
     const L=shotPts().map(p=>({x:r2(p.x),y:p.y,kind:p.h?'head':p.b?'box':'out',goal:!!p.g,last:p.l}));
     return{shots:L,groups:[['all','All'],['box','Box'],['out','Outside'],['head','Headers']].map(([key,label])=>{const a=key==='all'?L:L.filter(p=>p.kind===key),goals=a.filter(p=>p.goal).length;return{key,label,shots:a.length,goals,rate:a.length?(goals/a.length*100).toFixed(1)+'%':null}})};
   }
+  const gain=()=>ST.phase==='play'&&ST.me.o0?ST.me.ovr-ST.me.o0:null;
+  // after a block of matches: how it is going, and a chance to train something else
+  function checkCard(){
+    if(ST.phase!=='play'||!ST.check)return null;
+    const up=gain();
+    return{text:'You have played '+plural(my('ap'),'game')+', with '+plural(my('g'),'goal')+' and '+plural(my('a'),'assist')+'. '+(up?'Your overall has gone '+(up>0?'up':'down')+' by '+Math.abs(up)+' this season.':'Your overall is the same as at the start of the season.')};
+  }
+  // the first time in the first team, until he has seen it or played a match there
+  function promotion(){
+    const me=ST.me;if(ST.phase!=='play'||ST.promo!==ST.season||me.role==='youth'||clubSS(me,'ap'))return null;
+    return{club:clubName(),clubId:logo(clubName()),age:me.age,role:ROLEN[me.role],ahead:aheadOfMe().map(p=>({name:p.n,ovr:p.ovr})),first:upcoming(1)[0]||null,u18:{apps:u18Sum('ap'),goals:u18Sum('g'),assists:u18Sum('a')}};
+  }
   function season(){
     const me=ST.me,c=mine(),H=ST.hist||[];
     return{phase:ST.phase,pending:pend(),when:when(),league:c?LGN[c.lg].n:null,
-      player:{name:me.name,club:clubName(),clubId:logo(clubName()),pos:plab(me),age:me.age,ovr:me.ovr,role:ROLEN[me.role]},
+      player:{name:me.name,club:clubName(),clubId:logo(clubName()),pos:plab(me),age:me.age,ovr:me.ovr,gain:gain(),role:ROLEN[me.role]},check:checkCard(),promotion:promotion(),
       last:ST.last?scoreOut(ST.last):null,
       fitness:me.inj>0?'Injured, '+plural(me.inj,'matchday')+' out':me.sus>0?'Suspended':cond()+'%',
       stats:{apps:my('ap'),goals:my('g'),assists:my('a'),avg:avg(my('rs'),my('rn'))},shots:shots(),
@@ -493,7 +514,6 @@ const GAME=(()=>{
   }
 
   /* ---------- whatever is waiting for a choice ---------- */
-  const plural=(n,w)=>n+' '+w+(n===1?'':'s');
   function training(){const me=ST.me;return{focus:me.focus||null,options:groups().flatMap(([g,l])=>(l.length?l:[g]).map(k=>({key:k,group:KL[g],title:fLabel(k),value:l.length?me.sub[k]:gval(me,k),text:fDir(k)})))}}
   const statList=a=>a.map(([label,v])=>({label,value:String(v)}));
   function offerOut(o,index){
@@ -515,11 +535,6 @@ const GAME=(()=>{
     if(type==='academy')return{type,title:'Academy placement',text:plural(p.opts.length,'club')+' want you in their academy. Pick one to join at 12.',selected:p.sel||0,
       options:p.opts.map((id,index)=>{const c=club(id);return{index,title:c.name+' Academy',text:LGN[c.lg].n+' · Senior path: '+(c.base>=80?'competitive':'faster'),club:c.name,clubId:logo(c.name)}})};
     if(type==='training')return Object.assign({type,title:label(ST.season)+' season',text:clubName()+' · '+ROLEN[me.role]+'. Choose what to work on.'},training());
-    if(type==='review'){
-      const S=k=>sumSS(me.ss,k),f=me.form;
-      return Object.assign({type,title:'Block '+p.n+' complete',text:plural(S('ap'),'game')+', '+plural(S('g'),'goal')+' and '+plural(S('a'),'assist')+' so far. Change your training focus or carry on.',
-        stats:statList([['Apps',S('ap')],['Goals',S('g')],['Assists',S('a')],['Form',f.length?(f.reduce((x,y)=>x+y,0)/f.length).toFixed(1):'–'],['Overall this season',(me.o0||me.ovr)+' → '+me.ovr]])},training());
-    }
     const r=p.row,u18=!r.ap&&r.y,g=u18?r.y:r,n=p.rein,agent=ST.inbox.find(m=>m.t==='agent'&&m.s.startsWith(p.s));
     return{type,title:p.s+' season review',text:p.rank&&p.rank<=30?"You finished "+ordE(p.rank)+" in the Ballon d'Or. Choose what happens next.":'The season is over. Choose what happens next.',
       stats:statList([['Apps',g.ap],['Goals',g.g],['Assists',g.a],['Rating',r.avg?r.avg.toFixed(2):'–']]),honours:p.hon.slice(),awards:p.aw.slice(),
@@ -540,7 +555,7 @@ const GAME=(()=>{
     const old=ST;
     try{
       const s=migrate(JSON.parse(text.startsWith('Z1:')?unpackSave(text):text));if(!s)return false;
-      ST=s;upgradeSave();return true;
+      ST=s;upgradeSave();checkIn();return true;
     }catch(e){ST=old;return false}
   }
   return{start,act,view,save,load};

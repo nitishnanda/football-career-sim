@@ -13,7 +13,7 @@ const engine=()=>new Function(js+'\nreturn GAME')(),unpack=t=>new Function(js+'\
 /* ---------- what every view must look like ---------- */
 // field types: n number, s string, b boolean, ? may be null, [] list of
 const FIX={opp:'s',oppId:'n?',home:'b',comp:'s',date:'s'};
-const SCORE={home:'s',homeId:'n?',away:'s',awayId:'n?',comp:'s',hg:'n',ag:'n',rating:'n?',goals:'n',assists:'n',minutes:'n',title:'s',status:'s',scorers:[{home:'b',text:'s'}],you:'s',report:'s'};
+const SCORE={home:'s',homeId:'n?',away:'s',awayId:'n?',comp:'s',hg:'n',ag:'n',rating:'n?',goals:'n',assists:'n',minutes:'n',title:'s',status:'s',scorers:[{home:'b',text:'s'}],you:'s',goalsAt:'s?',assistsAt:'s?',report:'s'};
 const SPOT={x:'n',y:'n'},SHOTS={groups:[{key:'s',label:'s',shots:'n',goals:'n',rate:'s?'}],shots:[Object.assign({kind:'s',goal:'b',last:'b'},SPOT)]};
 const MAIL={id:'n',kind:'s',from:'s',title:'s',text:'s',when:'s',unread:'b'};
 const LINE={name:'s',apps:'n',goals:'n',assists:'n',cleanSheets:'n?',minutes:'n?',avg:'n?',won:'n?',drawn:'n?',lost:'n?'};
@@ -22,7 +22,7 @@ const SHAPE={
   inbox:{unread:'n',messages:[MAIL],decisions:[{text:'s',when:'s'}]},message:MAIL,
   match:{touches:['?',{side:'s?',touches:[SPOT],goals:[Object.assign({minute:'s'},SPOT)],assists:[Object.assign({minute:'s'},SPOT)],shots:[SPOT],facts:'K'}],score:SCORE,ticks:[{at:'n',label:'s'}],on:['?',{from:'n',to:'n'}],events:[{at:'n',minute:'s',kind:'s',home:'b?',title:'s',text:'s?',score:'s?',me:'b',assisted:'b'}],best:['?',{name:'s',rating:'n',me:'b'}],verdict:['?',{name:'s',text:'s'}],warnings:['s'],
     breakdown:['?',{rows:[{label:'s',score:'n',shown:'s',sum:'s',points:'s'}],extra:'s?',kept:'b',rating:'n'}],teams:[{name:'s',clubNo:'n?',clubId:'n?',home:'b',men:[{id:'n?',name:'s',pos:'s',job:'s',sub:'b',rating:'n',text:'s',did:'s?',me:'b'}]}],stats:[{label:'s',home:'s',away:'s',share:'n'}]},
-  season:{shots:['?',SHOTS],phase:'s',pending:'s?',when:'s',league:'s?',fitness:'s',focuses:[{name:'s?',options:[{key:'s',label:'s'}]}],player:{name:'s',club:'s',clubId:'n?',pos:'s',age:'n',ovr:'n',role:'s'},
+  season:{shots:['?',SHOTS],phase:'s',pending:'s?',when:'s',league:'s?',fitness:'s',focuses:[{name:'s?',options:[{key:'s',label:'s'}]}],player:{name:'s',club:'s',clubId:'n?',pos:'s',age:'n',ovr:'n',gain:'n?',role:'s'},check:['?',{text:'s'}],promotion:['?',{club:'s',clubId:'n?',age:'n',role:'s',ahead:[{name:'s',ovr:'n'}],first:['?',FIX],u18:{apps:'n',goals:'n',assists:'n'}}],
     last:['?',SCORE],stats:{apps:'n',goals:'n',assists:'n',avg:'n?'},focus:['?',{key:'s',label:'s'}],
     recent:[{opp:'s',oppId:'n?',comp:'s',home:'b',gf:'n',ga:'n',result:'s',rating:'n?',goals:'n',assists:'n',note:'s',report:'s?'}],table:[{pos:'n',club:'s',clubId:'n?',p:'n',gd:'n',pts:'n',me:'b'}],next:['?',FIX],ahead:['n'],unread:'n',news:[{kind:'s',text:'s',when:'s'}]},
   team:{club:'s',clubNo:'n?',clubId:'n?',summary:'s?',manager:'s?',board:'s?',ground:'s?',spot:['?',{verb:'s',men:[{id:'n?',name:'s',full:'s',me:'b',ovr:'n',avg:'n?',goals:'n',starts:'n'}]}],
@@ -56,7 +56,7 @@ function plain(v,at){
   assert.deepEqual(JSON.parse(JSON.stringify(v)),v,at+' does not survive JSON');   // strict: also catches undefined and NaN values
   const s=JSON.stringify(v),m=s.match(/.{0,40}(undefined|NaN|<|\[object).{0,20}/);assert.ok(!m,at+': '+(m&&m[0]));views++;return v;
 }
-const PEND=['academy','training','review','offers'];
+const PEND=['academy','training','offers'];
 function checkPending(G,at){
   const p=plain(G.view('pending'),at+' pending'),s=G.view('season');
   assert.equal(p?p.type:null,s.pending,at+' pending type');if(!p)return null;
@@ -305,10 +305,10 @@ const tests={
     const G=engine();for(const a of['reset','sdel','toString','constructor',''])assert.throws(()=>G.act(a),/Unknown action/);
     for(const a of['yr','next','acc'])G.act(a,{v:0});   // no career yet
     G.start({name:'A',pos:'CB',seed:'x'});
-    const names=['yr','next','blk','ssn','cont','acad','sign','focus','acc','rej','ctr','push','ask','cons','rein','reinx','read'],same=(ok,why)=>{const s=G.save();for(const a of names)if(!ok.includes(a))for(const d of[undefined,{},{v:0},{v:99},{v:'fin'},{v:'junk'}])plain(G.act(a,d),a);assert.equal(G.save(),s,why)};
+    const names=['yr','next','blk','ssn','cont','acad','sign','focus','acc','rej','ctr','push','ask','cons','rein','reinx','read','promo'],same=(ok,why)=>{const s=G.save();for(const a of names)if(!ok.includes(a))for(const d of[undefined,{},{v:0},{v:99},{v:'fin'},{v:'junk'}])plain(G.act(a,d),a);assert.equal(G.save(),s,why)};
     same(['yr'],'childhood');while(!G.view('pending'))G.act('yr');
     same(['acad','sign'],'academy');const s=G.save();G.act('acad',{v:99});assert.equal(G.save(),s);G.act('sign');while(!G.view('pending'))G.act('yr');
-    same(['cont','focus'],'training');const t=G.save();G.act('focus',{v:'junk'});assert.equal(G.save(),t);G.act('cont');G.act('blk');assert.equal(G.view('pending').type,'review');same(['cont','focus'],'review');
+    G.act('promo');same(['cont','focus'],'training');const t=G.save();G.act('focus',{v:'junk'});assert.equal(G.save(),t);G.act('cont');G.act('blk');assert.equal(G.view('pending'),null);same(['next','blk','ssn','focus','read'],'after a review');
   },
   'the last match and recent matches carry badges and full competition names'(){
     const G=engine();G.start({name:'Badge',nat:'England',pos:'ST',tier:3,seed:'bridge'});toPro(G);
@@ -608,9 +608,9 @@ const tests={
     for(const[seed,re]of[['n7','rein'],['n6','reinx']]){
     G.start({name:'Notes',nat:'England',pos:'W',side:'L',tier:2,arch:'random',seed});
     for(let n=0;n<600&&G.view('season').phase!=='retired';n++){
-      const p=G.view('pending');if(!p){assert.equal(act(G.view('season').phase==='youth'?'yr':'blk')[0],null);continue}
+      const p=G.view('pending');if(!p){const role=G.view('season').player.role,note=act(G.view('season').phase==='youth'?'yr':'blk')[0],s=G.view('season');assert.equal(!!note,!!s.check&&s.player.role!==role&&!s.promotion,'role change');continue}
       if(p.type==='academy'){assert.match(act('sign')[0],/^You joined .+ Academy\.$/);continue}
-      if(p.type!=='offers'){const role=G.view('season').player.role,note=act('cont')[0];assert.equal(!!note,G.view('season').player.role!==role,'role change');continue}
+      if(p.type!=='offers'){assert.equal(act('cont')[0],null);continue}
       if(p.reinvention){assert.ok(act(re,0)[0]);continue}
       const go=(flag,a)=>{const o=G.view('pending').options.find(x=>x[flag]);if(!o)return;const[note,b,q]=act(a,o.index);assert.ok(note,a);if(a!=='rej')assert.equal(q.decisionsLeft,b.decisionsLeft-1);if(a==='rej'||/walked away|withdrew/.test(note))assert.ok(!q.options.some(x=>x.index===o.index))};
       go(...[['canPush','push'],['canAsk','ask'],['canCounter','ctr']][n%3]);
@@ -621,7 +621,50 @@ const tests={
     }
     assert.equal(G.view('season').phase,'retired');
     }
-    assert.deepEqual(Object.keys(seen).sort(),['acc','ask','cons','cont','ctr','push','rej','rein','reinx','sign'].sort());
+    assert.deepEqual(Object.keys(seen).sort(),['acc','ask','blk','cons','ctr','push','rej','rein','reinx','sign'].sort());
+  },
+  'a review does not stop the game: it leaves a card until the next match, and the training goes on'(){
+    const G=engine();G.start({name:'Check',nat:'England',pos:'ST',tier:3,seed:'bridge'});toPro(G);G.act('focus',{v:'fin'});G.act('cont');let n=0;
+    while(G.view('season').phase==='play'&&n<4){
+      G.act('blk');if(G.view('pending'))break;n++;
+      const s=G.view('season');assert.match(s.check.text,new RegExp('^You have played '+s.stats.apps+' games?, with '+s.stats.goals+' goals? and '+s.stats.assists+' assists?\\. Your overall '));assert.equal(s.focus.key,'fin');
+      assert.match(s.check.text,s.player.gain>0?/up by \d+/:s.player.gain<0?/down by \d+/:/the same as/);
+      const H=engine();assert.equal(H.load(G.save()),true);assert.deepEqual(H.view('season').check,s.check,'the card is saved');H.act('focus',{v:s.focuses[1].options[0].key});assert.equal(H.view('season').check,null,'a new focus answers it');
+      G.act('next');assert.ok(!G.view('season').check,'ignored');assert.equal(G.view('season').focus.key,'fin');
+    }
+    assert.equal(n,4);
+    // a career saved at a review, by the website or an older app, opens with the card
+    const E=new Function(js+'\nreturn{GAME,simTo,closePend,getST:()=>ST}')();E.GAME.start({name:'Old',pos:'ST',tier:3,seed:'bridge'});toPro(E.GAME);E.closePend();E.simTo(false);assert.equal(E.getST().pend.t,'block');
+    const H=engine();assert.equal(H.load(JSON.stringify(E.getST(),(k,v)=>k[0]==='_'?undefined:v)),true);assert.equal(H.view('pending'),null);assert.ok(H.view('season').check);
+  },
+  'the first place in the first team is announced once, with what he did for the U18s'(){
+    let after=0,straight=0,back=0;
+    for(let i=0;i<14&&!(after>2&&back);i++){
+      const G=engine();G.start({name:'Up',nat:'England',pos:['ST','CM','CB','W'][i%4],tier:i%4,seed:'up'+i});toPro(G);
+      let sum={apps:0,goals:0,assists:0},was='Youth team',up=0,n=0;
+      while(n++<400&&G.view('season').phase==='play'&&G.view('season').player.age<22){
+        const p=G.view('pending'),s=G.view('season'),now=s.player.role;
+        if(s.promotion&&!up){
+          up=1;const m=G.view('inbox').messages.find(m=>m.title==="You're in the first team"),x=s.promotion;assert.ok(m&&m.unread);assert.equal(x.role,now);assert.equal(x.club,s.player.club);
+          assert.deepEqual(x.u18,{apps:sum.apps,goals:sum.goals,assists:sum.assists});if(sum.apps)after++;else straight++;
+          assert.ok(m.text.includes(x.ahead.length?x.ahead[0].name:'Nobody is ahead'));if(x.first)assert.ok(x.first.comp);
+          const H=engine();assert.equal(H.load(G.save()),true);assert.ok(H.view('season').promotion,'it waits until it has been seen');
+          G.act('promo');assert.equal(G.view('season').promotion,null);
+        }else assert.ok(!s.promotion,'a second time');
+        assert.ok(up||now==='Youth team','a place in the first team without a word');
+        if(p){answer(G,p,stay);const r=G.view('season').player.role;if(up&&now!=='Youth team'&&r==='Youth team')back++;continue}
+        const old=now,note=G.act('next').note,t=G.view('season');
+        if(old==='Youth team'){const l=t.last;if(l&&/U18/.test(l.home+l.away)&&l.report!==was){was=l.report;sum.apps+=l.minutes?1:0;sum.goals+=l.goals;sum.assists+=l.assists}}
+        else if(t.player.role==='Youth team'){back++;assert.match(note,/^You are back in the U18s/)}
+      }
+      assert.ok(up||n>=400||G.view('season').player.age>=22);
+    }
+    // sent back later on: a word about it, and no second welcome
+    const E=new Function(js+'\nreturn{GAME,getST:()=>ST}')(),G=E.GAME;G.start({name:'Down',nat:'England',pos:'ST',tier:3,seed:'bridge'});toPro(G);
+    while(G.view('season').player.role==='Youth team'){const p=G.view('pending');if(p)answer(G,p,stay);else G.act('next')}G.act('promo');if(G.view('pending'))answer(G,G.view('pending'),stay);
+    E.getST().me.brk={d:27,r:29,s:31};let note=null;while(!note)note=G.act('blk').note;assert.match(note,/^You are back in the U18s at .+ for now\./);assert.equal(G.view('season').player.role,'Youth team');
+    E.getST().me.brk={d:15,r:15,s:15};note=null;while(!note&&!G.view('pending'))note=G.act('blk').note;assert.match(note,/^Your squad role changed from Youth team to /);assert.equal(G.view('season').promotion,null);
+    console.log('     first team after the U18s '+after+', straight away '+straight+', sent back '+back);assert.ok(after>2);
   },
   'the last offer a free agent can take cannot be turned down or lost'(){
     const{G,free}=new Function(js+'\nreturn{G:GAME,free:()=>{const c=ST.W.clubs.filter(x=>x.id!==ST.me.cl).slice(0,2);ST.pend.rein=null;ST.pend.opts=c.map(x=>({k:"transfer",free:1,c:x.id,role:"starter",y:2,w:5,fee:0,sell:"ok"}))}}')();

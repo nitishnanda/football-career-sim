@@ -83,7 +83,7 @@ struct SaveStoreTests {
     }
 
     /// The sheets: the title, then each choice as one item, and buttons that say which offer they belong to.
-    @Test(arguments: ["academy", "training", "review", "offers", "reinvention", "create"], [false, true]) func readsTheSheets(what: String, largestText: Bool) async throws {
+    @Test(arguments: ["academy", "training", "offers", "reinvention", "create"], [false, true]) func readsTheSheets(what: String, largestText: Bool) async throws {
         try turnAccessibilityOn()
         let engine = Engine(store: SaveStore(folder: folder()))
         await engine.boot()
@@ -95,7 +95,7 @@ struct SaveStoreTests {
         } else {
             await engine.playDemo(until: what)
             let choice = try #require(try await engine.view("pending") as PendingData?)
-            let last = what == "academy" ? choice.options.last!.title : what == "training" || what == "review" ? "Physical" : "Ballon d'Or"
+            let last = what == "academy" ? choice.options.last!.title : what == "training" ? "Physical" : "Ballon d'Or"
             read = try await reading(DecisionSheet().environment(engine), largestText: largestText, until: [last, "Decide later"])
             #expect(read.contains(choice.title))
             #expect(read.contains(choice.text))
@@ -124,7 +124,7 @@ struct SaveStoreTests {
         let stats = largestText ? ["Apps, \\d+", "Goals, \\d+", "Assists, \\d+", "Rating, .+"] : ["Apps \\d+, goals \\d+, assists \\d+, average rating [\\d.]+"]
         let match = "(Won|Drew|Lost) \\d+ to \\d+ against .+\\. (Your rating [\\d.]+|No rating)"
         let place = "Number \\d+, .+, \\d+ points, goal difference [+-]?\\d+(\\. Your club)?"
-        let expected = ["20\\d\\d/\\d\\d · Matchday \\d+ of 38", "Last match, .+", "You .+", "Match report", "Your season"] + stats + ["Squad role, .+", "Fitness, .+", "Training focus", "Shot map", "All", "Box", "Outside", "Headers", "Drawing of your shots"]
+        let expected = ["20\\d\\d/\\d\\d · Matchday \\d+ of 38", "Test Kid, overall \\d+, Age \\d+, ST, .+, (Starter|Rotation|Squad player), .+ this season", "Last match, .+", "You .+", "Match report", "Your season"] + stats + ["Fitness, .+", "Training focus", "Shot map", "All", "Box", "Outside", "Headers", "Drawing of your shots"]
             + (largestText ? ["Shots, \\d+", "Goals, \\d+", "Scored, [\\d.]+%"] : ["Shots \\d+, Goals \\d+, Scored [\\d.]+%"]) + ["Recent matches"]
             + Array(repeating: match, count: 4) + ["Show the last \\d+", "Premier League"] + Array(repeating: place, count: 5)
             + ["Around the leagues"] + Array(repeating: "\\S.+\\. 20\\d\\d/\\d\\d(, Week \\d+)?", count: 5) + ["Show the last \\d+"]
@@ -417,7 +417,7 @@ struct SaveStoreTests {
     }
 
     /// Swiped away or closed with the app, a decision is still there afterwards, with everything done so far.
-    @Test(arguments: ["academy", "training", "review", "offers"]) func aDecisionSurvivesClosingTheApp(what: String) async throws {
+    @Test(arguments: ["academy", "training", "offers"]) func aDecisionSurvivesClosingTheApp(what: String) async throws {
         let store = SaveStore(folder: folder()), engine = await opened(store)
         await engine.playDemo(until: what)
         if what == "offers" { await engine.act("cons") }

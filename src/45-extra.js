@@ -8,6 +8,7 @@ function addMsg(t,title,body){
   ST.inbox.unshift({id:ST.mid++,t,title,body,s:label(ST.season)+(w?' · wk '+w:'')});
   if(ST.inbox.length>80)ST.inbox.pop();
 }
+const plural=(n,w)=>n+' '+w+(n===1?'':'s');
 const logArch=t=>{ST.archive.unshift({s:label(ST.season),t});if(ST.archive.length>200)ST.archive.pop()};
 function mgr(c){if(c.mgr)return c.mgr;const g=R('mgr|'+c.id),p=POOLS[poolOf(LGN[c.lg].country)]||POOLS[MGRP[0]];return g.pick(p[0]).slice(0,1)+'. '+g.pick(p[1])}
 function playProbs(kind){

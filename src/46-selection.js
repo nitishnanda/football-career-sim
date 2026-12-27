@@ -43,6 +43,18 @@ const calcRole=(cl=ST.me.cl,fresh)=>{
   return roleFromPs(selData(cl,fresh).ps);
 };
 
+// the players in front of him for a place, best first
+const aheadOfMe=()=>{const s=selData();return s.rows.filter(r=>r.sel>s.mySel).slice(0,3).map(r=>r.p)};
+// what he did for the U18s, in every season so far
+const u18Sum=k=>ST.me.rows.reduce((n,r)=>n+(r.y?r.y[k]:0),0)+(ST.phase==='play'&&ST.me.ss.yth[k]||0);
+// Every change of role in a career goes through here. me.first is the season of his first place in the first team, and ST.promo marks it for the app until he has seen it
+function setRole(r){
+  const me=ST.me;me.role=r;if(r==='youth'||me.first!=null||me.cl<0)return;
+  me.first=ST.promo=ST.season;
+  const c=club(me.cl),ap=u18Sum('ap'),up=aheadOfMe().map(p=>p.n);
+  addMsg('club',"You're in the first team",`${c.name} have moved you up${ap?' after '+plural(ap,'game')+' and '+plural(u18Sum('g'),'goal')+' for the U18s':' from the academy'}. You start as a ${{starter:'starter',rotation:'rotation player',bench:'squad player'}[r]}. ${up.length?(up.length>1?up.slice(0,-1).join(', ')+' and ':'')+up[up.length-1]+(up.length>1?' are':' is')+' ahead of you for a place.':'Nobody is ahead of you for a place.'}`);
+}
+
 /* Ballon d'Or voters tire of the same winner: each consecutive win costs a slice of the score. */
 function bdoStreak(name,isMe){let n=0;for(let i=ST.hof.length-1;i>=0;i--){const b=ST.hof[i].bdo;if(b&&(isMe?b.me:(b.n===name&&!b.me)))n++;else break}return n}
 const bdoWins=(name,isMe)=>ST.hof.reduce((n,h)=>n+(h.bdo&&(isMe?h.bdo.me:(h.bdo.n===name&&!h.bdo.me))?1:0),0);

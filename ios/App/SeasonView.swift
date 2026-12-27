@@ -8,9 +8,11 @@ struct SeasonView: View {
     var body: some View {
         Screen(title: "Season", subtitle: engine.season?.when, titleMode: .inlineLarge, unread: engine.season?.unread) {
             if let season = engine.season {
+                PlayerCard(player: season.player, inTeam: season.phase == "play")
                 if engine.sheet == nil { NoteCard() }
                 if season.pending != nil { WaitingCard() }
-                if season.phase != "play" { Outside(season: season) }
+                if season.phase == "youth", season.pending == nil { ActionButton("Next year") { await engine.act("yr") } }
+                if let check = season.check { CheckIn(check: check, season: season) }
                 if let last = season.last { ScoreCard(match: last, isLast: true) }
                 if season.phase == "play" { YourSeason(season: season) }
                 if let shots = season.shots { ShotMap(shots: shots) }
@@ -22,18 +24,52 @@ struct SeasonView: View {
     }
 }
 
-/// Before the first team and after retiring there is no season to show, only the player.
-private struct Outside: View {
-    @Environment(Engine.self) private var engine
+/// Who he is and how he is doing. Before his first season and after retiring he has no role.
+private struct PlayerCard: View {
+    @Environment(\.dynamicTypeSize) private var textSize
+    let player: SeasonData.Player
+    let inTeam: Bool
+
+    var body: some View {
+        let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16)) : AnyLayout(HStackLayout(spacing: 16))
+        Card {
+            layout {
+                OverallRing(overall: player.ovr)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(player.name).font(.title2.bold())
+                    Text(lines.joined(separator: "\n").stacked(textSize)).font(.subheadline).foregroundStyle(Theme.secondary)
+                    if let change { Text(change).font(.subheadline.weight(.semibold)) }
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(([player.name, "overall \(player.ovr)"] + lines.map { $0.replacing(" · ", with: ", ") } + [change].compactMap(\.self)).joined(separator: ", "))
+        .accessibilityIdentifier("me")
+    }
+
+    private var lines: [String] { ["Age \(player.age) · \(player.pos)", inTeam ? "\(player.club) · \(player.role)" : player.club] }
+
+    private var change: String? {
+        player.gain.map { $0 == 0 ? "No change this season" : "\($0.formatted(.number.sign(strategy: .always()))) overall this season" }
+    }
+}
+
+/// After a block of matches. Playing on keeps the focus as it is.
+private struct CheckIn: View {
+    let check: SeasonData.CheckIn
     let season: SeasonData
 
     var body: some View {
-        Card(title: season.player.name, inset: .rows) {
-            Row(label: "Club", value: season.player.club, first: true)
-            Row(label: "Position", value: season.player.pos)
-            Row(label: "Overall", value: "\(season.player.ovr)")
+        Card(title: "Training check-in") {
+            Text(check.text).font(.subheadline).foregroundStyle(Theme.secondary).padding(.bottom, 12).accessibilityIdentifier("check-in")
+            Line()
+            Pair {
+                Text(season.focus.map { "You are training \($0.label.lowercased())" } ?? "You have no training focus").multilineTextAlignment(.leading)
+            } trailing: {
+                FocusMenu(season: season, id: "change-focus") { Text("Change").fontWeight(.semibold).foregroundStyle(Theme.accent).frame(minWidth: Theme.tap, minHeight: Theme.tap, alignment: .trailing).contentShape(.rect) }
+            }
+            .padding(.bottom, -Theme.padding)   // the row has room of its own
         }
-        if season.phase == "youth", season.pending == nil { ActionButton("Next year") { await engine.act("yr") } }
     }
 }
 
@@ -54,11 +90,16 @@ struct ScoreCard: View {
             Pair {
                 Text(match.you).font(.subheadline).multilineTextAlignment(.leading)
             } trailing: {
-                tally
+                if !isLast { tally }
                 if let rating = match.rating { RatingPill(rating: rating) }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(match.you + tally.spoken + (match.rating.map { ". Your rating \($0.rating)" } ?? ""))
+            .accessibilityLabel(match.you + (isLast ? moments.map { ". \($0.spoken)" }.joined() : tally.spoken) + (match.rating.map { ". Your rating \($0.rating)" } ?? ""))
+            if isLast, !moments.isEmpty {
+                VStack(alignment: .leading, spacing: 6) { ForEach(moments, id: \.icon) { moment in HStack(alignment: .firstTextBaseline, spacing: 8) { Image(systemName: moment.icon); Text(moment.at) } } }
+                    .font(.subheadline.bold()).monospacedDigit().padding(.bottom, 12)
+                    .accessibilityHidden(true)   // the line above says it
+            }
             if isLast { LinkRow(page: .match(key: match.report), title: "Match report", first: false, identifier: "match-report") }
         }
         .padding(EdgeInsets(top: 16, leading: Theme.padding, bottom: 6, trailing: Theme.padding))
@@ -66,6 +107,13 @@ struct ScoreCard: View {
     }
 
     private var tally: Tally { Tally(goals: match.goals, assists: match.assists) }
+
+    /// His goals and assists with their minutes.
+    private var moments: [(icon: String, at: String, spoken: String)] {
+        [("soccerball", match.goalsAt, match.goals, "goal"), ("shoe.fill", match.assistsAt, match.assists, "assist")].compactMap { icon, at, count, word in
+            at.map { (icon, $0, "\(count) \(word)\(count == 1 ? "" : "s"), minute " + $0.replacing("'", with: "")) }
+        }
+    }
 
     /// The score rolls when the last match becomes another one, and never in a report.
     private var rolling: String? { isLast ? match.report : nil }
@@ -175,34 +223,31 @@ private struct YourSeason: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Apps \(stats.apps), goals \(stats.goals), assists \(stats.assists), " + (average.map { "average rating \($0)" } ?? "no rating yet"))
             }
-            Row(label: "Squad role", value: season.player.role)
             Row(label: "Fitness", value: season.fitness)
-            FocusMenu(season: season)
+            Line()
+            FocusMenu(season: season, id: "focus") { MenuLabel(label: "Training focus", value: season.focus?.label ?? "Choose") }
         }
     }
 }
 
-private struct FocusMenu: View {
+private struct FocusMenu<Label: View>: View {
     @Environment(Engine.self) private var engine
     let season: SeasonData
+    let id: String
+    @ViewBuilder let label: Label
 
     var body: some View {
-        Line()
         Menu {
             ForEach(season.focuses, id: \.name) { group in
                 if let name = group.name { Menu(name) { choices(group) } } else { choices(group) }
             }
-        } label: {
-            MenuLabel(label: "Training focus", value: chosen)
-        }
+        } label: { label }
         .menuOrder(.fixed)
         .disabled(engine.busy)
         .accessibilityLabel("Training focus")
-        .accessibilityValue(chosen)
-        .accessibilityIdentifier("focus")
+        .accessibilityValue(season.focus?.label ?? "Choose")
+        .accessibilityIdentifier(id)
     }
-
-    private var chosen: String { season.focus?.label ?? "Choose" }
 
     private func choices(_ group: SeasonData.FocusGroup) -> some View {
         Picker(group.name ?? "Training focus", selection: Binding { season.focus?.key ?? "" } set: { key in Task { await engine.act("focus", key) } }) {

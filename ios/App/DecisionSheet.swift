@@ -11,9 +11,7 @@ struct DecisionSheet: View {
                 switch choice.type {
                 case "academy": Academies(choice: choice)
                 case "offers": SeasonEnd(choice: choice)
-                default:
-                    if let stats = choice.stats { Stats(title: "So far", stats: stats) }
-                    TrainingFocus(choice: choice)
+                default: TrainingFocus(choice: choice)
                 }
             }
         }

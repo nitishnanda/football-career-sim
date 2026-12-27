@@ -33,20 +33,13 @@ struct CareerView: View {
 
 private struct Player: View {
     @Environment(\.dynamicTypeSize) private var textSize
-    @ScaledMetric(relativeTo: .title) private var ring = 76.0
     let career: CareerData
 
     var body: some View {
         let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16)) : AnyLayout(HStackLayout(spacing: 16))
         Card {
             layout {
-                ZStack {
-                    Circle().stroke(Theme.fill, lineWidth: 6)
-                    Circle().trim(from: 0, to: Double(career.ovr) / 100).stroke(Theme.win, style: .init(lineWidth: 6, lineCap: .round)).rotationEffect(.degrees(-90))
-                    Text("\(career.ovr)").font(.title.bold()).monospacedDigit()
-                }
-                .padding(3)
-                .frame(width: ring, height: ring)
+                OverallRing(overall: career.ovr)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(career.name).font(.title2.bold())
                     Group { Text(career.about.stacked(textSize)); Text(career.country.name) }.font(.subheadline).foregroundStyle(Theme.secondary)

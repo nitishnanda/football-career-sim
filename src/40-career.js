@@ -98,7 +98,7 @@ function revealArch(){
   const me=ST.me;if(!me.archHidden)return;me.archHidden=0;const x=archOf(me),r=x.refs.wk.concat(x.refs.gen).slice(0,3);
   addMsg('club','Coaches\' report: your playing style','The coaching staff now see you as a '+me.arch+'. '+x.blurb+(r.length?' Think '+r.join(', ')+'.':''));
 }
-function startSenior(){ST.phase='play';revealArch();setupSeason();ST.me.role=calcRole();ST.pend={t:'train'}}
+function startSenior(){ST.phase='play';revealArch();setupSeason();setRole(calcRole());ST.pend={t:'train'}}
 
 /* ---------- season set-up ---------- */
 function setupSeason(){
@@ -260,7 +260,7 @@ function simTo(all){
 }
 function closePend(){
   const p=ST.pend;ST.pend=null;
-  if(p&&p.t==='block'){const old=ST.me.role;ST.me.role=calcRole();if(old!==ST.me.role)ST.note='Role changed: '+ROLEN[old]+' → '+ROLEN[ST.me.role]}
+  if(p&&p.t==='block'){const old=ST.me.role;setRole(calcRole());if(old!==ST.me.role)ST.note='Role changed: '+ROLEN[old]+' → '+ROLEN[ST.me.role]}
 }
 
 /* ---------- awards ---------- */
@@ -368,7 +368,7 @@ function applyOffer(i){
 // role: what the contract promises. It holds until the first review
 function newSeason(role){
   ST.me.tn=(ST.me.tn||0)+1;promoRel();ST.season++;rollWorld();setupSeason();
-  ST.me.role=role||calcRole();ST.note='';ST.pend={t:'train'};
+  setRole(role||calcRole());ST.note='';ST.pend={t:'train'};
 }
 function retire(){
   const me=ST.me,rs=me.rows.filter(r=>!r.youth),T=k=>rs.reduce((a,r)=>a+r[k],0);

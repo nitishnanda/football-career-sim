@@ -1,6 +1,6 @@
 import Foundation
 
-/// Whatever is waiting for a choice: an academy, what to train, the review after a block of matches, or the end of the season with its offers.
+/// Whatever is waiting for a choice: an academy, what to train, or the end of the season with its offers.
 struct PendingData: Decodable, Sendable {
     struct Option: Decodable, Sendable {
         // every kind
@@ -24,7 +24,7 @@ struct PendingData: Decodable, Sendable {
     var options: [Option]
     var selected: Int?       // the academy picked so far
     var focus: String?       // what he trains
-    var stats: [Stat]?       // the review and the end of the season
+    var stats: [Stat]?       // the end of the season
     // the end of the season
     var honours: [String]?; var awards: [String]?; var champions: [Champion]?; var ballonDor: [Voted]?
     var decisionsLeft: Int?; var canAdvise: Bool?; var agent: String?; var reinvention: Reinvention?

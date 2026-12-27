@@ -13,7 +13,7 @@ final class UITests: XCTestCase {
 
     @MainActor private func canPlay(_ app: XCUIApplication) -> Bool { app.buttons["next"].firstMatch.exists && app.buttons["next"].firstMatch.isEnabled }
 
-    /// Waits until the game is ready for the next press: play, or Continue after a block of matches.
+    /// Waits until the game is ready for the next press: play, or a decision.
     @MainActor private func waitForAButton(_ app: XCUIApplication, seconds: TimeInterval) {
         let end = Date.now.addingTimeInterval(seconds)
         while !canPlay(app), !app.buttons["Continue"].exists {
@@ -34,7 +34,7 @@ final class UITests: XCTestCase {
                 wait(for: [expectation(for: NSPredicate(format: "label != %@", match), evaluatedWith: next)], timeout: 30)
                 played += 1
             } else {
-                app.buttons["Continue"].tap()   // the review between two blocks of matches
+                app.buttons["Continue"].tap()
                 XCTAssertTrue(app.buttons["Continue"].waitForNonExistence(timeout: 30))
             }
             waitForAButton(app, seconds: 30)
@@ -145,15 +145,15 @@ final class UITests: XCTestCase {
     }
 
     /// With SHOTS set to a folder: pictures of the whole sheet, a screen at a time, and what Apple's accessibility check says.
-    @MainActor private func shoot(_ app: XCUIApplication, _ name: String) throws {
+    @MainActor private func shoot(_ app: XCUIApplication, _ name: String, title: String = "sheet-title") throws {
         guard let folder = ProcessInfo.processInfo.environment["SHOTS"].flatMap({ $0.isEmpty ? nil : URL(filePath: $0) }) else { return }
         RunLoop.current.run(until: .now + 3)   // the club logos arrive
         for page in 1...30 {
             try XCUIScreen.main.screenshot().pngRepresentation.write(to: folder.appending(path: name + String(format: "-%02d.png", page)))
-            let before = any(app, "sheet-title").frame.minY
+            let before = any(app, title).frame.minY
             drag(app, 480)
             RunLoop.current.run(until: .now + 1)
-            if abs(any(app, "sheet-title").frame.minY - before) < 2 { break }
+            if abs(any(app, title).frame.minY - before) < 2 { break }
         }
         try app.audit(name)
     }
@@ -250,9 +250,40 @@ final class UITests: XCTestCase {
 
     @MainActor func testTheAcademySheet() throws { try sheet("academy", main: "Join this academy") }
     @MainActor func testTheTrainingSheet() throws { try sheet("training", main: "Continue") }
-    @MainActor func testTheReviewSheet() throws { try sheet("review", main: "Continue") }
     @MainActor func testTheEndOfSeasonSheet() throws { try sheet("offers", main: nil) }
     @MainActor func testTheReinventionSheet() throws { try sheet("reinvention", main: nil) }
+
+    /// It stays until the button is pressed, and does not come back.
+    @MainActor func testTheFirstTeamScreen() throws {
+        for (name, size) in [("promotion", Self.usual), ("promotion-largest", Self.largest)] {
+            let app = launch(["-until", "promotion"], size: size, waitFor: "Let's go"), title = any(app, "first-team")
+            XCTAssertTrue(title.exists)
+            app.swipeDown(velocity: .fast)
+            XCTAssertTrue(title.exists, "it was swiped away")
+            try shoot(app, name, title: "first-team")
+            app.buttons["Let's go"].firstMatch.tap()
+            XCTAssertTrue(title.waitForNonExistence(timeout: 10))
+            XCTAssertTrue(any(app, "me").waitForExistence(timeout: 10))
+        }
+    }
+
+    /// The card asks for nothing: changing the focus answers it, and so does playing on.
+    @MainActor func testTheTrainingCheckIn() throws {
+        for (name, size) in [("check-in", Self.usual), ("check-in-largest", Self.largest)] {
+            let app = launch(["-until", "check-in"], size: size, waitFor: "next"), card = any(app, "check-in"), change = any(app, "change-focus")
+            XCTAssertTrue(card.waitForExistence(timeout: 10))
+            XCTAssertTrue(canPlay(app), "the card is in the way")
+            try shoot(app, name, title: "me")
+            for _ in 0..<20 where any(app, "me").frame.minY < 60 { drag(app, -480) }
+            if size == Self.usual {
+                reach(app, change)
+                change.tap()
+                app.buttons["Passing"].firstMatch.tap()
+                app.buttons["Vision"].firstMatch.tap()
+            } else { app.buttons["next"].firstMatch.tap() }
+            XCTAssertTrue(card.waitForNonExistence(timeout: 20))
+        }
+    }
 
     /// Swiped away, a sheet comes back from the Season screen and from the bar, on any tab.
     @MainActor private func sheet(_ what: String, main: String?) throws {
