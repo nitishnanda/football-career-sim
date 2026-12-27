@@ -12,6 +12,7 @@
 | 2 | Club logos and repo tidy-up (0009, 0010) | Code written, tested on a copy |
 | 3 | iPhone app | Spec only. No Swift has been written or compiled |
 | 4 | The website's remaining features in the iPhone app | Tasks 10 to 14 with 11b, in order |
+| 5 | Eight PRs: bugs, Season tab, U18s, real European and domestic cups | In progress |
 
 ## Rules for every part
 
@@ -302,6 +303,94 @@ Comes before Task 12 (added 26 December 2026).
 ### Task 14: several save slots
 
 - [ ] More than one career on the phone. The career that is already there must survive the update.
+
+---
+
+# Part 5: eight PRs (27 December 2026)
+
+Tick items off as they land. Each PR branches from the one before: `app-bugs`, `game-bugs`, `season-tab`, `u18-team`, `euro-clubs`, `euro-formats`, `conference-league`, `domestic-cups`. Nothing is merged and the app on Nitish's iPhone is not touched.
+
+## Before starting
+
+- [x] Save this prompt as a checklist in `docs/plan/PLAN.md` and tick items off.
+- [x] Check that `/Users/nitishnandakumar/Downloads/archive 2` (used by `scripts/build_historical.py`) still exists and covers leagues such as Portugal, Netherlands, Belgium, Turkey, Greece, Scotland, Denmark, Ukraine and Russia. If not: say so, do PRs 1 to 4, then stop. **Result, 27 December 2026: it exists and has all nine leagues for every season from 2012/13 to 2025/26.**
+- Build the 8 PRs in order from the latest main, each branched from the one before. Other sessions work in this repo: use our own git worktree and simulator, and don't touch their branches. Don't merge anything, and don't touch the app on the iPhone.
+
+## Rules for every PR
+
+- The existing save must still load. A season already under way finishes in its old format, and new formats and competitions start the season after.
+- Keep the app's current look: one theme, with lime only on things that are active or can be tapped.
+- Another session is redesigning the Career tab, so only change `CareerView.swift` where an item below needs it.
+- Find the cause of each bug before fixing it. Add a test for every game change.
+- Run only affected tests while working, all on the Mac. Run all game checks and the full iPhone suite twice: after PR 4 and after PR 8.
+- After PR 4, send a report and screenshots of every new screen at normal and largest text size. Then carry on without waiting, and do the same after PR 8.
+
+## PR 1, app bugs
+
+- [ ] 1. On the Season tab, the numbers in "Your season" fly over the heading when the score card changes height. `rolls(with:)` in `Theme.swift` animates their position too. Only the digits should roll.
+- [ ] 2. In Create your player, the keyboard never closes. Close it on return, on scroll, and when any other control is tapped.
+- [ ] 3. Club initials flash before the badge loads. Keep loaded badges in memory and load the next opponent's early. Show initials only if there's no badge.
+
+## PR 2, game bugs
+
+- [ ] 4. With a 2013 start, about 100 of the top 300 players lose 3 or more overall by mid-season in years 2 and 3. Check whether `applyHistoricSeason` adds real squads above the limit that `holdEliteTail` then enforces. Fewer than 5 should drop that much, as in a 2026 start.
+- [ ] 5. With a 2013 start, the inbox says a player has left, then the next real squad brings him back. Only announce moves that are still true once the new squads are in.
+- [ ] 6. A contract offer says "Rotation", but accepting it puts me in the youth team. The offer must show the role I'll really get.
+- [ ] 7. The website's "Chance to start" uses `selData().ps`, which leaves out the limits `playProbs()` puts on young players. Show the chance the game really uses for my next match.
+
+## PR 3, Season tab and promotion (app)
+
+- [ ] 8. A player card at the top of the Season tab: overall in a ring like the one on the current Career tab, name, age, position, club, squad role, and how much my overall has changed this season. Make the ring its own shared view, because the Career redesign removes it there.
+- [ ] 9. On the last match card, list my goals and assists with the minute.
+- [ ] 10. Replace the full-screen "Block complete" sheet with a small "Training check-in" card on the Season tab, with a Change button. If I ignore it, keep my current focus and let me play on.
+- [ ] 11. The first time I move from the U18s to the first team, open a full screen: club badge, "You're in the first team", my age, new role, who is ahead of me, my first match, my U18 totals, a "Let's go" button and a success haptic. Send an inbox message too. If I'm later sent back to the U18s, use a normal card.
+
+## PR 4, a real U18 team (game and app)
+
+- [ ] 12. Use the clubs and fixtures from `u18Table` for my own U18 matches, so I play top-flight academies home and away and the table uses my real results. Before: every U18 match is at home against random clubs. Fit the season to the size of each country's league.
+- [ ] 13. If I'm not picked for a U18 match, show the result with "You were not in the squad". Before: it's skipped.
+- [ ] 14. Give my club a lasting U18 squad: about 20 players with fixed names, positions, ages and ratings, who build up apps, goals, assists and ratings. Give the other U18 teams lasting names for their scorers.
+- [ ] 15. While I'm in the U18s, the Team tab shows the U18s: my spot, likely line-up, squad, stats and fixtures. Add a switch at the top to see the first team.
+- [ ] 16. Add the U18 league to the league menu, with its table, matches and leaders. Open it by default while I'm in the U18s.
+
+## PR 5, clubs from other countries
+
+- [ ] 17. Add the strongest clubs from the other leagues in that folder, with their real squads and managers for each season from 2013/14, rated on the same scale as everyone else. Add enough to fill all three European competitions, up to 108 places. They only play in Europe: no league of their own, and they can't make me offers for now. After the last real season, keep them going like other clubs.
+- [ ] 18. Give each country the number of places it really had in each season. Places that belonged to countries we don't have go to the best remaining clubs from the added leagues.
+- [ ] 19. Use badges where we have them, initials where we don't. Tell Nitish how much bigger the app and save files get.
+
+## PR 6, real Champions League and Europa League formats
+
+- [ ] 20. Champions League, up to 2023/24: 32 teams, 8 groups of 4, 6 games. The top two reach the last 16, where winners play runners-up. Third place drops into the Europa League.
+- [ ] 21. Europa League, up to 2020/21: 48 teams, 12 groups of 4, 6 games. The top two join the 8 third-placed Champions League teams in a two-legged round of 32. The 12 group winners and 4 best third-placed teams are seeded, face the other 16, and play the second leg at home.
+- [ ] 22. Europa League, 2021/22 to 2023/24: 32 teams, 8 groups of 4. Group winners go to the last 16. Runners-up play the third-placed Champions League teams for the other 8 places.
+- [ ] 23. From 2024/25, both have 36 teams in one league phase with 8 games each, 4 home and 4 away. The top 8 reach the last 16, 9th to 24th have a play-off, and the rest are out.
+- [ ] 24. Clubs from the same country can't meet in the groups, the league phase, the round of 32 or the last 16. From 2024/25, they can meet in the knockouts. Clubs from the same group can't meet in the first knockout round.
+- [ ] 25. Show groups as small tables in the app and on the website, with who goes through marked.
+
+## PR 7, Conference League
+
+- [ ] 26. It starts in 2021/22 and must not exist before then.
+- [ ] 27. 2021/22 to 2023/24: 32 teams, 8 groups of 4, 6 games. Group winners go to the last 16. Runners-up play the third-placed Europa League teams for the other 8 places.
+- [ ] 28. From 2024/25: 36 teams in one league phase with 6 games each. The top 8 reach the last 16, 9th to 24th have a play-off, and nobody drops down from another competition.
+- [ ] 29. The winner gets a Europa League place the next season. The country rules in item 24 apply here too.
+
+## PR 8, all the domestic cups
+
+- [ ] 30. Before writing code, look up the real rules for every season from 2013/14 and put them in a table here with sources: who enters and in which round, one or two legs, replays, extra time, the year it started or ended, and which European place the winner gets. Don't go from memory. After the last known season, keep the latest rules.
+- [ ] 31. Add the League Cup, Community Shield, EFL Trophy, Supercopa de España, DFL-Supercup, Supercoppa Italiana, Trophée des Champions, Coupe de la Ligue (until 2019/20) and UEFA Super Cup.
+- [ ] 32. Bring the five cups we already have in line with that table, including two-legged rounds and FA Cup replays in the seasons that had them.
+- [ ] 33. For the EFL Trophy, include the under-21 teams of the clubs that really send them.
+
+## For PRs 7 and 8
+
+- [ ] 34. No club plays twice in the same midweek or weekend. Managers rest players in the smaller cups, so young and squad players get more minutes there.
+- [ ] 35. Add each competition everywhere the current cups appear: fixtures, League tab, match reports, career stats, records, inbox, news, awards and the trophy grid. Super cups count as trophies, but rank below the main cups.
+
+## Final check
+
+- [ ] Test every competition in every era: team numbers, games per club, home and away split, legs, no banned ties, one winner, and that it only exists in the right years.
+- [ ] Simulate 20 careers from 2013 and show who won each competition, how many clubs each country had in Europe, how many games a top club plays in a season, and how many minutes a 17 to 19 year old gets.
 
 ---
 
