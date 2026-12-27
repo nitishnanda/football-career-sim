@@ -372,10 +372,10 @@ Tick items off as they land. Each PR branches from the one before: `app-bugs`, `
 
 ## PR 7, Conference League
 
-- [ ] 26. It starts in 2021/22 and must not exist before then.
-- [ ] 27. 2021/22 to 2023/24: 32 teams, 8 groups of 4, 6 games. Group winners go to the last 16. Runners-up play the third-placed Europa League teams for the other 8 places.
-- [ ] 28. From 2024/25: 36 teams in one league phase with 6 games each. The top 8 reach the last 16, 9th to 24th have a play-off, and nobody drops down from another competition.
-- [ ] 29. The winner gets a Europa League place the next season. The country rules in item 24 apply here too.
+- [x] 26. It starts in 2021/22 and must not exist before then.
+- [x] 27. 2021/22 to 2023/24: 32 teams, 8 groups of 4, 6 games. Group winners go to the last 16. Runners-up play the third-placed Europa League teams for the other 8 places.
+- [x] 28. From 2024/25: 36 teams in one league phase with 6 games each. The top 8 reach the last 16, 9th to 24th have a play-off, and nobody drops down from another competition.
+- [x] 29. The winner gets a Europa League place the next season. The country rules in item 24 apply here too.
 
 ## PR 8, all the domestic cups
 
