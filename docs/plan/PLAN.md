@@ -435,6 +435,32 @@ Where the game has to differ: it has no non-league, regional or amateur clubs, s
 
 ---
 
+# Part 6: overnight plan (27 December 2026)
+
+Nitish's words, in order, without waiting for him. Nothing is merged and the app on his iPhone is not touched.
+
+- [ ] **Step 1, finish PR 7.** Let the full iPhone run finish. If something fails, fix it and re-run just those tests, or the full suite if the fix affects other screens. The game checks have passed on #31 at 2d3f3dd on another computer: don't repeat them unless `src/` or `data/` changes. Note the final commit in the PR.
+- [ ] **Step 2, PR 8, all the domestic cups.** On top of PR 7. Items 30 to 35 and the final check above.
+
+**Step 3, match stats, retirement and offers.** A new PR on top of PR 8. Only show numbers the game really uses. Leave out anything the website makes up or adds randomness to, such as the match duel, progressive carries and final-third accuracy.
+
+- [ ] Match report: a "Your match" card near the top with the stats that matter for his position. Attackers and midfielders: shots, shots on target, xG, xA, key passes, passes completed, dribbles. Defenders and defensive midfielders: tackles, interceptions, passes completed, dribbles. Goalkeepers: saves, goals conceded, passes completed. Leave it out if he didn't play.
+- [ ] Retirement: a full page with his legacy tier and score, seasons, games, goals, assists, caps, peak overall and trophies, plus a "New career" button that asks to confirm. It must still be there after closing and reopening the app.
+- [ ] Offers: under "More about this offer", add the change from the current wage, where he'd rank among the club's earners, the bids so far and roughly how much the club can spend.
+- [ ] An "About the data" page with the same credits as the website, including the Wikipedia licence.
+
+**Step 4, Team and League redesign.** A new PR on top of step 3, in the same style as the new Career tab: big number first, most things straight on the black, few cards.
+
+- [ ] Team, Squad part: his chance to start the next match as a very large number, from `startChance()`, with the opponent beside it. Below, him against the player in his place: overall, average rating, goals and assists a game. For goalkeepers, clean sheets instead of goals and assists. Then the manager's trust, the likely line-up on a pitch, the board's target with how far off it they are, and one row that opens the full squad.
+- [ ] League, Table part: his club's position as a very large number, with the gap to the top and to the next important place. Below, a line that places the clubs around it by points, then the table with each club's last five results, then the top scorers with his own total under them.
+- [ ] Keep the U18 switch, the U18 league, the other parts of both tabs and the league menu. Handle being injured, suspended, first choice, without a club, retired, and the first day of a season. Never show or hint at hidden potential.
+
+**Rules.** Lime only on things that are active or can be tapped. The existing save must still load. Everything works with VoiceOver and at the largest text size. One simulator at a time, shut down when not in use; if memory gets low, wait for it to clear. Run only affected tests while working. Open a draft PR against main after each step. Run all the game checks and the full iPhone suite once at the end, on the final version. If a step gets stuck, write down why and don't build the next ones on broken code.
+
+**In the morning:** what's finished, which version passed every test, what failed, and screenshots of every new screen at normal and largest text size.
+
+---
+
 ## Known gaps
 
 - Real contract lengths and transfer habits are approximations, not fitted to data.
