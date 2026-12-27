@@ -6,8 +6,9 @@ function boardGoal(c){
   const sib=LGN.filter(x=>x.country===l.country),top=Math.max(...sib.map(x=>x.tier)),grp=sib.filter(x=>x.tier===l.tier).length>1;
   if(l.tier===1){
     if(r<=2)return{t:'Challenge for the title',max:2};
-    if(r<=4)return{t:'Qualify for the Champions League',max:4};
-    if(r<=7)return{t:'Qualify for Europe',max:6};
+    const eu=euNext(c.lg),cl=eu[0][1],all=eu.reduce((t,x)=>t+x[1],0);
+    if(r<=cl)return{t:'Qualify for the Champions League',max:cl};
+    if(r<=all+1)return{t:'Qualify for Europe',max:all};
     if(r<=n-6)return{t:'Finish in the top half',max:Math.floor(n/2)};
     return{t:'Avoid relegation',max:n-3};
   }

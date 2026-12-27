@@ -2011,14 +2011,18 @@ function readyX(){
 /* ---------- who plays in Europe ---------- */
 // places by country. After the last known season it keeps that season's, without the sixth English place in the Champions League, which was for winning the Europa League
 function euPlaces(y){const P=EUD.places[Math.min(y,XLAST)];if(y<=XLAST)return P;const o=JSON.parse(JSON.stringify(P));o.ucl.England=Math.min(5,o.ucl.England);return o}
+// what a finishing place in a top division is worth next season, first place being 0: the competition's key, or null
+const euNext=lg=>{const P=euPlaces(ST.season+1);return Object.keys(EUN).map(k=>[k,P&&P[k]&&P[k][LGN[lg].country]||0])};
+const euPlace=(lg,i)=>{let n=0;for(const[k,x]of euNext(lg))if(i<(n+=x))return k;return null};
 /* big: {country: its clubs, best first, from last season's table}. A country takes its real number of places, the best clubs in the Champions League.
    What is left belonged to countries that are not in the game, and goes to the best clubs of the added countries that have not got in. */
 function euroField(big){
   const P=euPlaces(ST.season),g=R(ST.seed+'|L|euplaces|'+ST.season),X=xClubs().map(c=>({id:c.id,lg:c.lg,s:c.base+g.norm(0,1.2)})).sort((a,b)=>b.s-a.s),line={},out={};
   for(const n in big)line[n]=big[n].slice();for(const n of XCO)line[n]=X.filter(x=>x.lg===n).map(x=>x.id);
-  for(const k in P){out[k]=[];for(const n of CO.concat(XCO))out[k].push(...(line[n]||[]).splice(0,P[k][n]||0))}
+  const K=['ucl','uel','uecl'].filter(k=>P[k]);   // the best clubs first
+  for(const k of K){out[k]=[];for(const n of CO.concat(XCO))out[k].push(...(line[n]||[]).splice(0,P[k][n]||0))}
   const used=new Set(Object.values(out).flat()),rest=X.filter(x=>!used.has(x.id)).map(x=>x.id);
-  for(const k in P)while(out[k].length<P[k].size&&rest.length)out[k].push(rest.shift());
+  for(const k of K)while(out[k].length<P[k].size&&rest.length)out[k].push(rest.shift());
   return out;
 }
 
@@ -3524,8 +3528,9 @@ function boardGoal(c){
   const sib=LGN.filter(x=>x.country===l.country),top=Math.max(...sib.map(x=>x.tier)),grp=sib.filter(x=>x.tier===l.tier).length>1;
   if(l.tier===1){
     if(r<=2)return{t:'Challenge for the title',max:2};
-    if(r<=4)return{t:'Qualify for the Champions League',max:4};
-    if(r<=7)return{t:'Qualify for Europe',max:6};
+    const eu=euNext(c.lg),cl=eu[0][1],all=eu.reduce((t,x)=>t+x[1],0);
+    if(r<=cl)return{t:'Qualify for the Champions League',max:cl};
+    if(r<=all+1)return{t:'Qualify for Europe',max:all};
     if(r<=n-6)return{t:'Finish in the top half',max:Math.floor(n/2)};
     return{t:'Avoid relegation',max:n-3};
   }
@@ -4226,7 +4231,7 @@ const ME_POSLABEL=()=>({GK:'Goalkeeper',CB:'Defender',FB:pname(ST.me),DM:'Midfie
 function zc(lg,i,n){
   if(i<0)return'';
   const l=LGN[lg],sib=LGN.filter(x=>x.country===l.country),top=Math.max(...sib.map(x=>x.tier));
-  if(l.tier===1)return i<4?'z1':i<6?'z2':i>=n-3?'z3':'';
+  if(l.tier===1){const k=euPlace(lg,i);return k?{ucl:'z1',uel:'z2'}[k]:i>=n-3?'z3':''}
   const nx=sib.filter(x=>x.tier===l.tier+1).length,dn=l.tier===top?0:(nx>1?nx*2:3),up=sib.filter(x=>x.tier===l.tier).length>1?2:3;
   return i<up?'z1':dn&&i>=n-dn?'z3':'';
 }
@@ -4718,7 +4723,7 @@ function vHero(){
   const sp=Math.round(startChance(nf?nf.k:'lg')*100),pv=oc?oppPreview(oc):null;
   return G('pad s8',`<div class="row sp wr"><div class="row wr">${nf?`<span class="pill hot">${nf.y?'U18':nf.o!=null?(nf.h?'HOME':'AWAY'):'NEXT'}</span>`:''}${tag?`<span class="pill good">${tag}</span>`:''}<b>${nf?esc(nf.c):'Season complete'}</b></div>${nf&&hc?kk(esc(hc.gd||hc.name+' Stadium')+' · '+matchDate(nf.w,mc.id)):''}</div>
   ${nf?`<div class="hero">${l[0]}<div class="vs">VS</div>${l[1]}</div>`:'<div class="empty">Choose your next move in the inbox.</div>'}
-  ${pv?`<div class="grid" style="margin-bottom:12px"><div class="tile">${kk('Their top scorer')}<div class="b">${pv.top&&pv.top.g?plink(pv.top)+' · '+pv.top.g:'-'}</div></div><div class="tile">${kk('Scoring / conceding')}<div class="b mono">${pv.gf.toFixed(1)} / ${pv.ga.toFixed(1)} per game</div></div><div class="tile">${kk('Their manager')}<div class="b">${esc(oc.mgr||'n/a')}</div></div><div class="tile">${kk('Earlier this season')}<div class="b mono">${pv.last?(pv.last[0]===me.cl?club(pv.last[0]).name.slice(0,3).toUpperCase()+' '+pv.last[2]+'–'+pv.last[3]+' '+oc.name.slice(0,3).toUpperCase():oc.name.slice(0,3).toUpperCase()+' '+pv.last[2]+'–'+pv.last[3]+' '+mc.name.slice(0,3).toUpperCase()):'first meeting'}</div></div></div>`:''}
+  ${pv?`<div class="grid" style="margin-bottom:12px"><div class="tile">${kk('Their top scorer')}<div class="b">${pv.top&&pv.top.g?plink(pv.top)+' · '+pv.top.g:'-'}</div></div>${isX(oc.id)?'':`<div class="tile">${kk('Scoring / conceding')}<div class="b mono">${pv.gf.toFixed(1)} / ${pv.ga.toFixed(1)} per game</div></div>`}<div class="tile">${kk('Their manager')}<div class="b">${esc(oc.mgr||'n/a')}</div></div><div class="tile">${kk('Earlier this season')}<div class="b mono">${pv.last?(pv.last[0]===me.cl?club(pv.last[0]).name.slice(0,3).toUpperCase()+' '+pv.last[2]+'–'+pv.last[3]+' '+oc.name.slice(0,3).toUpperCase():oc.name.slice(0,3).toUpperCase()+' '+pv.last[2]+'–'+pv.last[3]+' '+mc.name.slice(0,3).toUpperCase()):'first meeting'}</div></div></div>`:''}
   <div class="tile row sp wr" style="margin-bottom:14px"><div><b>${esc(me.name)} (No. ${shirt(me)})</b> <span class="pill">${pname(me).toUpperCase()}</span><br>${kk(me.inj>0?'Unavailable: injured':sp+'% chance to start · '+ROLEN[me.role])}</div>${me.inj>0?'<span class="pill bad">INJURED</span>':`<span class="pill ${sp>60?'good':''}">${ROLEN[me.role].toUpperCase()}</span>`}</div>
   <div class="row wr"><button class="btn g1" data-a="next">▶ Play next match</button><button class="btn alt g1" data-a="chunk">Next 3 matches</button><button class="btn alt g1" data-a="blk">To next review</button><button class="btn alt g1" data-a="ssn">Sim season</button></div>
   ${me.inj>0?`<div class="warn">Injured: about ${me.inj} more matchday${me.inj>1?'s':''} out.</div>`:''}${ST.note?`<div class="warn">${esc(ST.note)}</div>`:''}`);
@@ -4975,7 +4980,7 @@ function vSeasonHero(){
     pl=t.w+t.d+t.l;lbl='U18 League season';rc2=esc(mc.name)+' U18 record';
   }
   const pct=Math.min(100,Math.round(pl/md*100));   // never past the end of the bar
-  const nx=nf?(oc?`${nf.h?'vs':'@'} ${esc(oc.name)} (${oc.t.w}-${oc.t.d}-${oc.t.l})`:nf.y&&nf.o!=null?`${nf.h?'vs':'@'} ${esc(club(nf.o).name)} U18`:esc(nf.c)):'Season complete';
+  const nx=nf?(oc?`${nf.h?'vs':'@'} ${esc(oc.name)}${isX(oc.id)?'':` (${oc.t.w}-${oc.t.d}-${oc.t.l})`}`:nf.y&&nf.o!=null?`${nf.h?'vs':'@'} ${esc(club(nf.o).name)} U18`:esc(nf.c)):'Season complete';
   const fm=me.form.slice(-5).map(r=>rb(r)).join('');
   const f=me.focus||keysOf(me)[0];
   const ss=me.ss,S=k=>me.role==='youth'?((ss.yth&&ss.yth[k])||0):clubSS(me,k),sAp=S('ap'),sG=S('g'),sA=S('a'),sRn=S('rn'),sAvg=sRn?S('rs')/sRn:0;
@@ -5590,12 +5595,12 @@ const GAME=(()=>{
   // of a tie over two games: the first score, then both added up
   const tieOut=t=>{const h=club(t.h).name,a=club(t.a).name,d=t.w!=null,l=t.l1;return{home:h,homeId:logo(h),homeNo:t.h,away:a,awayId:logo(a),awayNo:t.a,hg:d?t.hg:l?l[0]:null,ag:d?t.ag:l?l[1]:null,pens:!!t.pen,note:d?(t.pen?club(t.w).name+' won on penalties':l?'On aggregate':null):l?'After the first leg':null,played:d||!!l,winner:d?club(t.w).name:null,me:t.h===ST.me.cl||t.a===ST.me.cl}};
   const rowOut=(c,t,i,p,zone)=>({pos:i+1,club:c.name,clubId:logo(c.name),clubNo:c.id,p,w:t.w,d:t.d,l:t.l,gd:t.gf-t.ga,pts:t.p,me:c.id===ST.me.cl,zone:zone||null});
-  // what each place in a division leads to, by the rules of setupSeason (64 European places, shared out by position) and promoRel
+  // what each place in a division leads to, by the rules of euroField and promoRel
   function places(lg){
     const l=LGN[lg],tier=t=>LGN.filter(x=>x.country===l.country&&x.tier===t).length,per=t=>tier(t)>1?2:3,N=['','one','two','three','four'];
-    const ucl=l.tier===1?Math.floor(32/NTOP):0,uel=l.tier===1?Math.floor(64/NTOP):0,up=l.tier>1?per(l.tier):0,down=tier(l.tier+1)?Math.ceil(per(l.tier+1)*tier(l.tier+1)/tier(l.tier)):0;
-    return{zone:(i,n)=>i<up?'Promotion place':i<ucl?'Champions League place':i<uel?'Europa League place':i>=n-down?'Relegation place':null,
-      note:ucl?'Lines mark the Champions League places, the Europa League places and the bottom '+N[down]+', who go down. The best clubs in '+ordE(ucl+1)+' and '+ordE(uel+1)+' can get in too.':
+    const top=l.tier===1,eu=top?euNext(lg).filter(x=>x[1]):[],up=l.tier>1?per(l.tier):0,down=tier(l.tier+1)?Math.ceil(per(l.tier+1)*tier(l.tier+1)/tier(l.tier)):0;
+    return{zone:(i,n)=>i<up?'Promotion place':top&&euPlace(lg,i)?EUN[euPlace(lg,i)]+' place':i>=n-down?'Relegation place':null,
+      note:top?'Lines mark '+eu.map(x=>'the '+EUN[x[0]]+' places').join(', ')+' and the bottom '+N[down]+', who go down.':
         down?'Lines mark the top '+N[up]+', who go up, and the bottom '+N[down]+', who go down.':'The line marks the top '+N[up]+', who go up.'};
   }
   // which rounds to show: the one asked for, or the next one followed by the last one

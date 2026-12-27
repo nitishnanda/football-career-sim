@@ -222,7 +222,7 @@ const ME_POSLABEL=()=>({GK:'Goalkeeper',CB:'Defender',FB:pname(ST.me),DM:'Midfie
 function zc(lg,i,n){
   if(i<0)return'';
   const l=LGN[lg],sib=LGN.filter(x=>x.country===l.country),top=Math.max(...sib.map(x=>x.tier));
-  if(l.tier===1)return i<4?'z1':i<6?'z2':i>=n-3?'z3':'';
+  if(l.tier===1){const k=euPlace(lg,i);return k?{ucl:'z1',uel:'z2'}[k]:i>=n-3?'z3':''}
   const nx=sib.filter(x=>x.tier===l.tier+1).length,dn=l.tier===top?0:(nx>1?nx*2:3),up=sib.filter(x=>x.tier===l.tier).length>1?2:3;
   return i<up?'z1':dn&&i>=n-dn?'z3':'';
 }

@@ -52,13 +52,17 @@ function readyX(){
 /* ---------- who plays in Europe ---------- */
 // places by country. After the last known season it keeps that season's, without the sixth English place in the Champions League, which was for winning the Europa League
 function euPlaces(y){const P=EUD.places[Math.min(y,XLAST)];if(y<=XLAST)return P;const o=JSON.parse(JSON.stringify(P));o.ucl.England=Math.min(5,o.ucl.England);return o}
+// what a finishing place in a top division is worth next season, first place being 0: the competition's key, or null
+const euNext=lg=>{const P=euPlaces(ST.season+1);return Object.keys(EUN).map(k=>[k,P&&P[k]&&P[k][LGN[lg].country]||0])};
+const euPlace=(lg,i)=>{let n=0;for(const[k,x]of euNext(lg))if(i<(n+=x))return k;return null};
 /* big: {country: its clubs, best first, from last season's table}. A country takes its real number of places, the best clubs in the Champions League.
    What is left belonged to countries that are not in the game, and goes to the best clubs of the added countries that have not got in. */
 function euroField(big){
   const P=euPlaces(ST.season),g=R(ST.seed+'|L|euplaces|'+ST.season),X=xClubs().map(c=>({id:c.id,lg:c.lg,s:c.base+g.norm(0,1.2)})).sort((a,b)=>b.s-a.s),line={},out={};
   for(const n in big)line[n]=big[n].slice();for(const n of XCO)line[n]=X.filter(x=>x.lg===n).map(x=>x.id);
-  for(const k in P){out[k]=[];for(const n of CO.concat(XCO))out[k].push(...(line[n]||[]).splice(0,P[k][n]||0))}
+  const K=['ucl','uel','uecl'].filter(k=>P[k]);   // the best clubs first
+  for(const k of K){out[k]=[];for(const n of CO.concat(XCO))out[k].push(...(line[n]||[]).splice(0,P[k][n]||0))}
   const used=new Set(Object.values(out).flat()),rest=X.filter(x=>!used.has(x.id)).map(x=>x.id);
-  for(const k in P)while(out[k].length<P[k].size&&rest.length)out[k].push(rest.shift());
+  for(const k of K)while(out[k].length<P[k].size&&rest.length)out[k].push(rest.shift());
   return out;
 }

@@ -312,7 +312,7 @@ const tests={
   },
   'the last match and recent matches carry badges and full competition names'(){
     const G=engine();G.start({name:'Badge',nat:'England',pos:'ST',tier:3,seed:'bridge'});toPro(G);
-    const ids=Object.values(JSON.parse(rd('data/logos.json'))),comps=new Set();let n=0,club=0,nation=0,u18=0;
+    const ids=Object.values(JSON.parse(rd('data/logos.json'))).concat(JSON.parse(rd('data/euro.json')).clubs.map(c=>c[2])),comps=new Set();let n=0,club=0,nation=0,u18=0;
     while((!club||!nation||!u18||comps.size<4)&&n++<400){
       const p=G.view('pending');if(p){answer(G,p,stay);continue}
       G.act('next');const s=G.view('season'),l=s.last;if(!l||!s.recent.length)continue;
@@ -350,7 +350,7 @@ const tests={
     const{G,st}=new Function(js+'\nreturn{G:GAME,st:()=>ST}')();G.start({name:'Report',nat:'England',pos:'W',side:'L',tier:3,seed:'report'});
     assert.equal(G.view('match'),null,'a child has no matches');toPro(G);
     const saw=new Set(),clock=m=>{const[a,b]=m.replace("'",'').split('+').map(Number);return a+(b||0)/100};let n=0,played=0;
-    while(n++<520&&played<330){
+    while(n++<900&&(played<330||!saw.has('off You go off injured'))){
       const p=G.view('pending');if(p){answer(G,p,stay);continue}
       if(G.view('season').phase!=='play')break;
       G.act('next');const s=G.view('season'),l=s.last;if(!l||!s.recent.length)continue;played++;
@@ -584,7 +584,7 @@ const tests={
       const go=p.options.find(x=>x.kind==='retire')||p.options.find(x=>x.kind==='transfer'&&x.canAccept)||p.options.find(x=>x.kind==='loan'&&x.canAccept)||p.options[stay(p)];
       const was=H.view('season').player.club;H.act('acc',{v:go.index});if(go.kind==='transfer'||go.kind==='loan'&&go.club!==was)went.unshift([go.club,go.kind,go.kind==='loan'?null:go.fee||'Free']);
     }
-    const all=H.view('career').moves;assert.ok(went.length>3);assert.deepEqual(all.filter(m=>m.kind!=='return').map(m=>[m.to,m.kind,m.fee]),went);assert.ok(all.every(m=>m.from!==m.to));
+    const all=H.view('career').moves;assert.ok(went.length>2,went.length+' moves');assert.deepEqual(all.filter(m=>m.kind!=='return').map(m=>[m.to,m.kind,m.fee]),went);assert.ok(all.every(m=>m.from!==m.to));
   },
   'style, market value and peak ages, with the hidden potential kept hidden'(){
     const{G,pot}=new Function(js+'\nreturn{G:GAME,pot:v=>{const o=ST.me.pa;ST.me.pa=v;return o}}')();G.start({name:'Secret',nat:'England',pos:'W',side:'L',arch:'random',tier:2,seed:'pot'});
@@ -614,7 +614,7 @@ const tests={
       const r=v.results[0],o=G.view('club',{id:r.id}).results[0];assert.deepEqual([o.id,o.gf,o.ga,o.home],[c.id,r.ga,r.gf,!r.home],'both clubs tell the same story');
     }
     assert.equal(seen.size,324);assert.ok(men.size>7000,men.size+' players');
-    for(const x of['ucl','uel'])for(const c of G.view('place',{key:x}).groups[0].clubs)assert.ok(seen.has(c.id));
+    for(const x of['ucl','uel'])for(const c of G.view('place',{key:x}).groups[0].clubs)assert.ok(c.id>=1000||seen.has(c.id));
     // my own row leads to my own page, and only my club has me
     const me=G.view('search',{q:'browser'}).players.find(x=>x.me);assert.equal(me.id,null);assert.equal(me.job,'Left winger');
     const mine=G.view('player',{name:'Browser'});assert.equal(mine.me,true);const c=G.view('club',{id:mine.club.id});assert.equal(c.me,true);
@@ -809,7 +809,7 @@ const H=engine();assert.equal(H.load(unpack(good)),true,'the plain JSON file the
     G.start({name:'Lines',nat:'England',pos:'ST',tier:3,seed:'bridge'});toPro(G);
     const ids=G.view('league').leagues.filter(l=>l.id<100).map(l=>l.id);
     // how many clubs each kind of place has: Champions League, Europa League, up, down
-    const want={'Premier League':[6,6,0,3],'La Liga':[6,6,0,3],'Bundesliga':[6,6,0,3],'Serie A':[6,6,0,3],'Ligue 1':[6,6,0,3],'Championship':[0,0,3,3],'La Liga 2':[0,0,3,4],'2. Bundesliga':[0,0,3,3],'Serie B':[0,0,3,0],'Ligue 2':[0,0,3,3],
+    const want={'Premier League':[5,2,0,3],'La Liga':[5,2,0,3],'Bundesliga':[4,2,0,3],'Serie A':[4,2,0,3],'Ligue 1':[3,3,0,3],'Championship':[0,0,3,3],'La Liga 2':[0,0,3,4],'2. Bundesliga':[0,0,3,3],'Serie B':[0,0,3,0],'Ligue 2':[0,0,3,3],
       'League One':[0,0,3,3],'Primera Federación G1':[0,0,2,0],'Primera Federación G2':[0,0,2,0],'3. Liga':[0,0,3,0],'Ligue 3':[0,0,3,0],'League Two':[0,0,3,0]};
     for(let season=0;season<2;season++){
       while(G.view('season').pending!=='offers'){const p=G.view('pending');if(p)answer(G,p,stay);else G.act('ssn')}

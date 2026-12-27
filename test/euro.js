@@ -24,6 +24,7 @@ const T={
         for(const c of CO)assert.equal(n[c]||0,P[k][c]||0,`${y} ${k}: ${c}`);
         for(const c in P[k])if(c!=='size')assert.ok(n[c]>=P[k][c],`${y} ${k}: ${c} has ${n[c]} of ${P[k][c]}`);
       }
+      const eng=E.ev('table(0).map(c=>c.id)');assert.deepEqual(['ucl','uel','uecl'].flatMap(k=>F[k]?F[k].filter(id=>id<1000&&E.ev(`club(${id}).lg`)===0):[]),eng.slice(0,['ucl','uel','uecl'].reduce((t,k)=>t+(P[k]&&P[k].England||0),0)),y+': the best clubs are in the best competition');
       if(y>=2022)assert.ok(!all.some(id=>E.ev(`club(${id}).lg`)==='Russia'),y+': Russian clubs are banned');
     }
     assert.equal(E.ev('euPlaces(2030).ucl.England'),5);

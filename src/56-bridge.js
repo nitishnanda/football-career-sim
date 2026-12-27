@@ -303,12 +303,12 @@ const GAME=(()=>{
   // of a tie over two games: the first score, then both added up
   const tieOut=t=>{const h=club(t.h).name,a=club(t.a).name,d=t.w!=null,l=t.l1;return{home:h,homeId:logo(h),homeNo:t.h,away:a,awayId:logo(a),awayNo:t.a,hg:d?t.hg:l?l[0]:null,ag:d?t.ag:l?l[1]:null,pens:!!t.pen,note:d?(t.pen?club(t.w).name+' won on penalties':l?'On aggregate':null):l?'After the first leg':null,played:d||!!l,winner:d?club(t.w).name:null,me:t.h===ST.me.cl||t.a===ST.me.cl}};
   const rowOut=(c,t,i,p,zone)=>({pos:i+1,club:c.name,clubId:logo(c.name),clubNo:c.id,p,w:t.w,d:t.d,l:t.l,gd:t.gf-t.ga,pts:t.p,me:c.id===ST.me.cl,zone:zone||null});
-  // what each place in a division leads to, by the rules of setupSeason (64 European places, shared out by position) and promoRel
+  // what each place in a division leads to, by the rules of euroField and promoRel
   function places(lg){
     const l=LGN[lg],tier=t=>LGN.filter(x=>x.country===l.country&&x.tier===t).length,per=t=>tier(t)>1?2:3,N=['','one','two','three','four'];
-    const ucl=l.tier===1?Math.floor(32/NTOP):0,uel=l.tier===1?Math.floor(64/NTOP):0,up=l.tier>1?per(l.tier):0,down=tier(l.tier+1)?Math.ceil(per(l.tier+1)*tier(l.tier+1)/tier(l.tier)):0;
-    return{zone:(i,n)=>i<up?'Promotion place':i<ucl?'Champions League place':i<uel?'Europa League place':i>=n-down?'Relegation place':null,
-      note:ucl?'Lines mark the Champions League places, the Europa League places and the bottom '+N[down]+', who go down. The best clubs in '+ordE(ucl+1)+' and '+ordE(uel+1)+' can get in too.':
+    const top=l.tier===1,eu=top?euNext(lg).filter(x=>x[1]):[],up=l.tier>1?per(l.tier):0,down=tier(l.tier+1)?Math.ceil(per(l.tier+1)*tier(l.tier+1)/tier(l.tier)):0;
+    return{zone:(i,n)=>i<up?'Promotion place':top&&euPlace(lg,i)?EUN[euPlace(lg,i)]+' place':i>=n-down?'Relegation place':null,
+      note:top?'Lines mark '+eu.map(x=>'the '+EUN[x[0]]+' places').join(', ')+' and the bottom '+N[down]+', who go down.':
         down?'Lines mark the top '+N[up]+', who go up, and the bottom '+N[down]+', who go down.':'The line marks the top '+N[up]+', who go up.'};
   }
   // which rounds to show: the one asked for, or the next one followed by the last one
