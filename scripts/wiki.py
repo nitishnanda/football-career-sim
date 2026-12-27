@@ -1,5 +1,5 @@
 import json, time, subprocess, urllib.parse, urllib.request, os, re
-UA = 'football-career-sim/0.1 (personal hobby project; nitishnanda13@gmail.com)'
+UA = 'wiki-table-reader/1.0'
 API = 'https://en.wikipedia.org/w/api.php'
 CACHE = os.path.join(os.path.dirname(__file__), '..', 'data', 'cache')
 os.makedirs(CACHE, exist_ok=True)
