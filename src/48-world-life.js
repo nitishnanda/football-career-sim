@@ -23,10 +23,15 @@ const newsTr=(t)=>addNews('tr',t);
 function moveAI(p,from,to,fee,free){
   const W=ST.W;from.sq=from.sq.filter(x=>x!==p.id);to.sq.push(p.id);p.cl=to.id;from._bp=null;to._bp=null;from._av=null;to._av=null;
   p.wg=wageFor(to,wageVal(p.ovr,p.age,p.pa,to,p.pk));p.ce=ST.season+(p.age>=31?1:3)+((p.id*7+ST.season)%3);p.jn=ST.season;
-  const me=ST.me,mine=me.cl===to.id||me.cl===from.id;
-  if(fee>=25||mine||(p.ovr>=84))newsTr(`${p.n} joins ${to.name} from ${from.name}${free?' on a free':' for '+fmtM(fee)}`);
+  const me=ST.me,mine=me.cl===to.id||me.cl===from.id,big=fee>=25||mine||p.ovr>=84;
+  if(big)_moves.push([p.n,to.id,()=>{
+  newsTr(`${p.n} joins ${to.name} from ${from.name}${free?' on a free':' for '+fmtM(fee)}`);
   if(mine)addMsg('club',me.cl===to.id?'New signing: '+p.n:'Departure: '+p.n,me.cl===to.id?`${to.name} have signed ${p.n} (${plab(p)}, ${p.age}) from ${from.name}${free?' on a free transfer':' for '+fmtM(fee)}.${p.pos===me.pos?' He plays in your position.':''}`:`${p.n} has left for ${to.name}${free?' on a free':' for '+fmtM(fee)}.${p.pos===me.pos?' One less player ahead of you for a place.':''}`);
+  }]);
 }
+// The summer's moves are announced once every squad is final: in the seasons with real squads, those can undo a move
+const _moves=[];
+function tellMoves(){for(const[n,to,tell]of _moves.splice(0))if(club(to).sq.some(id=>ST.W.pl[id].n===n))tell()}
 /* Summer window. Three kinds of move, in this order:
      1. veterans (releaseVeterans): expired deals, 31 and over, to a club where they would still play
      2. upgrades: a club short of a starter buys one, from below, from a rival now and then, or a squad player from above
@@ -151,10 +156,12 @@ function sack(c,g,why){
   if(c.lg<NTOP||c.id===me.cl)addNews('mg',`${c.name} sack ${old} ${why}; ${c.mgr} takes over (${how})`);
   if(c.id===me.cl||(me.parent>=0&&c.id===me.parent)){addMsg('club','New manager: '+c.mgr,`${old} has been sacked ${why}. ${c.mgr} takes over (${how}). Everyone starts again in his eyes.`);me.trust=clamp(55+((me.trust||60)-55)*.4,30,75)}
 }
-// run at the end of a season (mid=false) and at the in-season reviews (mid=true)
+// run at the end of a season (mid=false) and at the in-season reviews (mid=true). At the end it leaves out clubs where next season's real manager is known: he takes over whatever happened
+const realNext=c=>{const H=REAL.hist&&REAL.hist[String(ST.season+1)];return!!(H&&H[c.id]&&H[c.id].mgr)};
 function managerReview(mid){
   const W=ST.W,g=R(ST.seed+'|L|mgr|'+ST.season+(mid?'|'+ST.si:''));
   for(const c of W.clubs){
+    if(!mid&&realNext(c))continue;
     const n=table(c.lg).length,pos=posOf(c),bad=pos-boardGoal(c).max,played=c.t.w+c.t.d+c.t.l;
     if(mid&&played<10)continue;
     let p=0;

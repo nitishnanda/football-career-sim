@@ -363,11 +363,12 @@ function applyOffer(i){
   logArch((o.k==='stay'?'Extended with ':o.k==='keep'?'Stayed on current deal at ':o.k==='loan'?'Loan to ':o.k==='return'?'Returned to ':o.free?'Joined on a free transfer: ':'Joined ')+club(o.c).name+' · €'+o.w+'k/wk');
   if(o.k!=='stay'&&o.k!=='keep')me.tn=-1;
   if(o.k!=='stay'&&o.k!=='keep')me.moves.push({s:label(ST.season+1),k:o.k,from,to:club(o.c).name,fee:o.fee});
-  newSeason();
+  newSeason(o.role);
 }
-function newSeason(){
+// role: what the contract promises. It holds until the first review
+function newSeason(role){
   ST.me.tn=(ST.me.tn||0)+1;promoRel();ST.season++;rollWorld();setupSeason();
-  ST.me.role=calcRole();ST.note='';ST.pend={t:'train'};
+  ST.me.role=role||calcRole();ST.note='';ST.pend={t:'train'};
 }
 function retire(){
   const me=ST.me,rs=me.rows.filter(r=>!r.youth),T=k=>rs.reduce((a,r)=>a+r[k],0);
