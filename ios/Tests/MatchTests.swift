@@ -111,7 +111,11 @@ import UIKit
             #expect(row.contains("assist") == (match.assists > 0), "\(row)")
         }
         let rating = try #require(last.rating).rating
-        #expect(screen.contains("\(last.you). \(words(last.goals, last.assists)). Your rating \(rating)"))
+        func at(_ minutes: String?, _ count: Int, _ word: String) -> String {
+            minutes.map { ". \(count) \(word)\(count == 1 ? ", minute" : "s, minutes") " + $0.replacing("'", with: "") } ?? ""
+        }
+        #expect(last.goalsAt?.split(separator: ", ").count ?? 0 == last.goals && last.assistsAt?.split(separator: ", ").count ?? 0 == last.assists)
+        #expect(screen.contains(last.you + at(last.goalsAt, last.goals, "goal") + at(last.assistsAt, last.assists, "assist") + ". Your rating " + rating))
 
         for row in recent {
             let key = try #require(row.report), rating = try #require(row.rating).rating, did = words(row.goals, row.assists)

@@ -685,7 +685,7 @@ const tests={
     const G=engine();G.start({name:'Check',nat:'England',pos:'ST',tier:3,seed:'bridge'});toPro(G);G.act('focus',{v:'fin'});G.act('cont');let n=0;
     while(G.view('season').phase==='play'&&n<4){
       G.act('blk');if(G.view('pending'))break;n++;
-      const s=G.view('season');assert.match(s.check.text,new RegExp('^You have played '+s.stats.apps+' games?, with '+s.stats.goals+' goals? and '+s.stats.assists+' assists?\\. Your overall '));assert.equal(s.focus.key,'fin');
+      const s=G.view('season');assert.match(s.check.text,s.stats.apps?new RegExp('^You have played '+s.stats.apps+' games?, with '+s.stats.goals+' goals? and '+s.stats.assists+' assists?\\. Your overall '):/^You have not played (for the first team )?yet this season\. Your overall /);assert.equal(s.focus.key,'fin');
       assert.match(s.check.text,s.player.gain>0?/up by \d+/:s.player.gain<0?/down by \d+/:/the same as/);
       const H=engine();assert.equal(H.load(G.save()),true);assert.deepEqual(H.view('season').check,s.check,'the card is saved');H.act('focus',{v:s.focuses[1].options[0].key});assert.equal(H.view('season').check,null,'a new focus answers it');
       G.act('next');assert.ok(!G.view('season').check,'ignored');assert.equal(G.view('season').focus.key,'fin');

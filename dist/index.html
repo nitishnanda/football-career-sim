@@ -5326,7 +5326,7 @@ const GAME=(()=>{
   function checkCard(){
     if(ST.phase!=='play'||!ST.check)return null;
     const up=gain();
-    return{text:'You have played '+plural(my('ap'),'game')+', with '+plural(my('g'),'goal')+' and '+plural(my('a'),'assist')+'. '+(up?'Your overall has gone '+(up>0?'up':'down')+' by '+Math.abs(up)+' this season.':'Your overall is the same as at the start of the season.')};
+    return{text:(my('ap')?'You have played '+plural(my('ap'),'game')+', with '+plural(my('g'),'goal')+' and '+plural(my('a'),'assist'):'You have not played '+(ST.me.role==='youth'?'yet this season':'for the first team yet this season'))+'. '+(up?'Your overall has gone '+(up>0?'up':'down')+' by '+Math.abs(up)+' this season.':'Your overall is the same as at the start of the season.')};
   }
   // the first time in the first team, until he has seen it or played a match there
   function promotion(){

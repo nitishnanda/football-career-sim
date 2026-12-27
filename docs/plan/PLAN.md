@@ -323,6 +323,8 @@ Tick items off as they land. Each PR branches from the one before: `app-bugs`, `
 - Another session is redesigning the Career tab, so only change `CareerView.swift` where an item below needs it.
 - Find the cause of each bug before fixing it. Add a test for every game change.
 - Run only affected tests while working, all on the Mac. Run all game checks and the full iPhone suite twice: after PR 4 and after PR 8.
+- Only one simulator open at a time, shut down when it is not in use. If memory gets low again, stop and say so straight away instead of waiting on slow tests.
+- The full iPhone suite after PR 4 must cover the redesigned Career tab (#25) too.
 - After PR 4, send a report and screenshots of every new screen at normal and largest text size. Then carry on without waiting, and do the same after PR 8.
 
 ## PR 1, app bugs
@@ -340,10 +342,10 @@ Tick items off as they land. Each PR branches from the one before: `app-bugs`, `
 
 ## PR 3, Season tab and promotion (app)
 
-- [ ] 8. A player card at the top of the Season tab: overall in a ring like the one on the current Career tab, name, age, position, club, squad role, and how much my overall has changed this season. Make the ring its own shared view, because the Career redesign removes it there.
-- [ ] 9. On the last match card, list my goals and assists with the minute.
-- [ ] 10. Replace the full-screen "Block complete" sheet with a small "Training check-in" card on the Season tab, with a Change button. If I ignore it, keep my current focus and let me play on.
-- [ ] 11. The first time I move from the U18s to the first team, open a full screen: club badge, "You're in the first team", my age, new role, who is ahead of me, my first match, my U18 totals, a "Let's go" button and a success haptic. Send an inbox message too. If I'm later sent back to the U18s, use a normal card.
+- [x] 8. A player card at the top of the Season tab: overall in a ring like the one on the current Career tab, name, age, position, club, squad role, and how much my overall has changed this season. Make the ring its own shared view, because the Career redesign removes it there.
+- [x] 9. On the last match card, list my goals and assists with the minute.
+- [x] 10. Replace the full-screen "Block complete" sheet with a small "Training check-in" card on the Season tab, with a Change button. If I ignore it, keep my current focus and let me play on.
+- [x] 11. The first time I move from the U18s to the first team, open a full screen: club badge, "You're in the first team", my age, new role, who is ahead of me, my first match, my U18 totals, a "Let's go" button and a success haptic. Send an inbox message too. If I'm later sent back to the U18s, use a normal card.
 
 ## PR 4, a real U18 team (game and app)
 

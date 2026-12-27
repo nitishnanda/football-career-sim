@@ -111,7 +111,7 @@ struct ScoreCard: View {
     /// His goals and assists with their minutes.
     private var moments: [(icon: String, at: String, spoken: String)] {
         [("soccerball", match.goalsAt, match.goals, "goal"), ("shoe.fill", match.assistsAt, match.assists, "assist")].compactMap { icon, at, count, word in
-            at.map { (icon, $0, "\(count) \(word)\(count == 1 ? "" : "s"), minute " + $0.replacing("'", with: "")) }
+            at.map { (icon, $0, "\(count) \(word)\(count == 1 ? ", minute " : "s, minutes ")" + $0.replacing("'", with: "")) }
         }
     }
 

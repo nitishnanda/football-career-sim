@@ -145,10 +145,10 @@ final class UITests: XCTestCase {
     }
 
     /// With SHOTS set to a folder: pictures of the whole sheet, a screen at a time, and what Apple's accessibility check says.
-    @MainActor private func shoot(_ app: XCUIApplication, _ name: String, title: String = "sheet-title") throws {
+    @MainActor private func shoot(_ app: XCUIApplication, _ name: String, title: String = "sheet-title", pages: Int = 30) throws {
         guard let folder = ProcessInfo.processInfo.environment["SHOTS"].flatMap({ $0.isEmpty ? nil : URL(filePath: $0) }) else { return }
         RunLoop.current.run(until: .now + 3)   // the club logos arrive
-        for page in 1...30 {
+        for page in 1...pages {
             try XCUIScreen.main.screenshot().pngRepresentation.write(to: folder.appending(path: name + String(format: "-%02d.png", page)))
             let before = any(app, title).frame.minY
             drag(app, 480)
@@ -273,7 +273,7 @@ final class UITests: XCTestCase {
             let app = launch(["-until", "check-in"], size: size, waitFor: "next"), card = any(app, "check-in"), change = any(app, "change-focus")
             XCTAssertTrue(card.waitForExistence(timeout: 10))
             XCTAssertTrue(canPlay(app), "the card is in the way")
-            try shoot(app, name, title: "me")
+            try shoot(app, name, title: "me", pages: size == Self.usual ? 2 : 4)
             for _ in 0..<20 where any(app, "me").frame.minY < 60 { drag(app, -480) }
             if size == Self.usual {
                 reach(app, change)
