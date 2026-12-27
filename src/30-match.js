@@ -164,7 +164,7 @@ function playMatch(hc,ac,rk,o){
     }else{setIv(hx,L);setIv(ax,L)}
     for(const e of eh)e.s=0;for(const e of ea)e.s=1;
     res.evs=eh.concat(ea).sort((x,y)=>x.t-y.t);
-    if(o.eu)for(const e of res.evs)if(!e.sc.me)e.sc.p.eg=(e.sc.p.eg||0)+1;
+    if(o.eu)for(const e of res.evs)if(!e.sc.me){const p=e.sc.p;p.eg=(p.eg||0)+1;if(o.drop&&o.drop.includes(p.cl))p.ed=(p.ed||0)+1}   // ed: the ones after coming down from the competition above
     if(o.detail){
       const ph=possOf(sh,sa,g,o.neutral),rt=[],lu=[[],[]],keep=!!o.me,fg=res.hg,fa=res.ag;   // lineups and team stats are only kept for the user's matches
       for(let sd=0;sd<2;sd++){

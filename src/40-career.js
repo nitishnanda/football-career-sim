@@ -105,7 +105,7 @@ function setupSeason(){
   const W=ST.W;
   for(const c of W.clubs)c.t={p:0,w:0,d:0,l:0,gf:0,ga:0};
   ST.res={};ST.news=ST.news||[];ST.fxv=1;ST._fxs=null;   // fxv: seasons saved without it keep their old home and away order until they end
-  for(const p of W.pl){p.g=p.a=p.ap=p.rs=p.eg=p.cs=p.mn=p.st=0;p.x=[];p.zp=0;p.o0=p.ovr;p.ovf=null}
+  for(const p of W.pl){p.g=p.a=p.ap=p.rs=p.eg=p.cs=p.mn=p.st=0;p.x=[];p.zp=0;p.o0=p.ovr;p.ovf=null;delete p.ed}
   ST.me.zp=0;ST.me.o0=ST.me.ovr;
   const big={};
   for(let lg=0;lg<NTOP;lg++){
@@ -306,7 +306,7 @@ function youngOdds(rows){const top=rows.length?rows[0].sc:0,a=rows.slice(0,YPN).
 // league position, cup round and Europe status for a candidate's club -- what powers the Ballon d'Or race's expand view
 function clubCompStatus(cid){
   const c=club(cid),lg=c.lg,t=table(lg),pos=t.findIndex(x=>x.id===cid)+1;
-  const eu=ST.eu&&ST.eu.ucl.teams.includes(cid)?'Champions League':ST.eu&&ST.eu.uel.teams.includes(cid)?'Europa League':null;
+  const eu=EUN[euKeys().find(k=>inEu(k,cid))]||null;
   const tl=topLg(lg),cp=ST.cup&&ST.cup[tl];let cupTxt=null;
   if(cp)for(let r=cp.rounds.length-1;r>=0;r--){if(cp.rounds[r]&&cp.rounds[r].some(x=>x.h===cid||x.a===cid)){cupTxt=cp.names[r];break}}
   return{pos,lgName:LGN[lg].n,eu,cupTxt,cupName:tl!=null?LGN[tl].cup:null};

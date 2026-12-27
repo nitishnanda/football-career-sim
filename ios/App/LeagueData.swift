@@ -7,6 +7,8 @@ struct LeagueData: Decodable, Sendable {
         var pos: Int; var club: String; var clubId: Int?; var clubNo: Int; var w: Int; var d: Int; var l: Int; var gd: Int; var pts: Int; var me: Bool
         /// What the place leads to, such as "Champions League place". A line goes where it changes.
         var zone: String?
+        /// "Group A" where a European competition is played in groups.
+        var group: String?
     }
     struct Round: Decodable, Sendable { var round: Int; var name: String }
     /// A league match, or a cup tie, which has no round of its own.
@@ -47,6 +49,13 @@ struct LeagueData: Decodable, Sendable {
     var countries: [(name: String, leagues: [League])] {
         leagues.reduce(into: []) { groups, league in
             if groups.last?.name == league.country { groups[groups.count - 1].leagues.append(league) } else { groups.append((league.country, [league])) }
+        }
+    }
+
+    /// The table, or one for each group in the order they came.
+    var tables: [(name: String?, places: [Place])] {
+        table.reduce(into: []) { tables, place in
+            if !tables.isEmpty, tables.last?.name == place.group { tables[tables.count - 1].places.append(place) } else { tables.append((place.group, [place])) }
         }
     }
 

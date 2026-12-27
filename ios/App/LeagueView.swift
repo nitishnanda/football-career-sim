@@ -109,6 +109,15 @@ private struct TablePart: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            ForEach(Array(league.tables.enumerated()), id: \.offset) { index, table in
+                if let name = table.name { Heading(name).padding(.top, index > 0 ? 12 : 0) }
+                card(table.places)
+            }
+            if let note = league.tableNote { Note(note) }
+        }
+    }
+
+    private func card(_ places: [LeagueData.Place]) -> some View {
             VStack(spacing: 0) {
                 if !textSize.isAccessibilitySize {
                     columns(Text("#"), Text("Club"), ["W", "D", "L"], "GD", "Pts", quiet: Theme.secondary, strong: .semibold)
@@ -116,14 +125,12 @@ private struct TablePart: View {
                         .padding(.top, 12).padding(.bottom, 8)
                         .accessibilityHidden(true)   // each row says what its numbers are
                 }
-                ForEach(Array(league.table.enumerated()), id: \.element.pos) { index, place in
-                    row(place, next: league.table.indices.contains(index + 1) ? league.table[index + 1] : nil)
+                ForEach(Array(places.enumerated()), id: \.element.pos) { index, place in
+                    row(place, next: places.indices.contains(index + 1) ? places[index + 1] : nil)
                 }
             }
             .card()
             .clipShape(.rect(cornerRadius: Theme.radius))
-            if let note = league.tableNote { Note(note) }
-        }
     }
 
     /// quiet is for the numbers that matter less: everything but the points.

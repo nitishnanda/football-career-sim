@@ -62,7 +62,8 @@ function euroField(big){
   for(const n in big)line[n]=big[n].slice();for(const n of XCO)line[n]=X.filter(x=>x.lg===n).map(x=>x.id);
   const K=['ucl','uel','uecl'].filter(k=>P[k]);   // the best clubs first
   for(const k of K){out[k]=[];for(const n of CO.concat(XCO))out[k].push(...(line[n]||[]).splice(0,P[k][n]||0))}
-  const used=new Set(Object.values(out).flat()),rest=X.filter(x=>!used.has(x.id)).map(x=>x.id);
-  for(const k of K)while(out[k].length<P[k].size&&rest.length)out[k].push(rest.shift());
+  // up to six of a country in one competition, the most there has been, and more only when no other club is left: the draw has to keep them apart
+  const used=new Set(Object.values(out).flat()),rest=X.filter(x=>!used.has(x.id));
+  for(const k of K)for(let most=6;out[k].length<P[k].size&&rest.length;){const i=rest.findIndex(x=>out[k].filter(id=>club(id).lg===x.lg).length<most);if(i<0)most++;else out[k].push(rest.splice(i,1)[0].id)}
   return out;
 }

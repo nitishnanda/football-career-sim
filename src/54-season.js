@@ -109,7 +109,7 @@ function roleBadge(){
 }
 function vCompRows(){
   const me=ST.me,c=club(me.cl),ss=me.ss,yth=me.role==='youth';
-  const eu=ST.eu&&ST.eu.ucl.teams.includes(me.cl)?'Champions League':ST.eu&&ST.eu.uel.teams.includes(me.cl)?'Europa League':'European competition';
+  const eu=EUN[euKeys().find(k=>inEu(k,me.cl))]||'European competition';
   const defs=yth?[['yth','U18 League','🎓']]:[['lg',LGN[c.lg].n,'🏆'],['cup',LGN[c.lg].cup,'🥇'],['eu',eu,'★']];
   const rows=defs.map(([k,n,i])=>({n,i,s:ss[k]||{}})).filter(r=>(r.s.ap||0)>0);
   if(!yth&&ss.nat&&ss.nat.ap)rows.push({n:me.nat+' · national team',i:'🌍',s:ss.nat,intl:1});

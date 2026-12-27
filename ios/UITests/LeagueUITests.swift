@@ -8,6 +8,27 @@ final class LeagueUITests: XCTestCase {
     @MainActor func testTheU18League() throws { try youthLeague("u18-league", size: "UICTContentSizeCategoryL") }
     @MainActor func testTheU18LeagueAtTheLargestTextSize() throws { try youthLeague("u18-league-largest", size: "UICTContentSizeCategoryAccessibilityXXXL") }
 
+    @MainActor func testTheGroups() throws { try groups("groups", size: "UICTContentSizeCategoryL") }
+    @MainActor func testTheGroupsAtTheLargestTextSize() throws { try groups("groups-largest", size: "UICTContentSizeCategoryAccessibilityXXXL") }
+
+    /// Up to 2023/24 the European competitions are played in groups, each with a small table of its own.
+    @MainActor private func groups(_ name: String, size: String) throws {
+        let app = launch(["-year", "2013"], size: size)
+        try pick(app, ["Champions League"], name)
+        XCTAssertEqual(labels(app, "league-row").filter { $0.hasPrefix("Number 1, ") }.count, 8)
+        XCTAssertEqual(labels(app, "league-row").filter { $0.contains("Round of 16 place") }.count, 16)
+        XCTAssertEqual(labels(app, "league-row").filter { $0.contains("Europa League place") }.count, 8)
+        XCTAssertTrue(app.staticTexts["Group A"].exists)
+        try shoot(app, name + "-table")
+        try pick(app, ["Europa League"], name)
+        XCTAssertEqual(labels(app, "league-row").filter { $0.hasPrefix("Number 1, ") }.count, 12)
+        show(app, "Matches")
+        XCTAssertTrue((any(app, "round").value as? String ?? "").hasPrefix("Group stage, game "))
+        try shoot(app, name + "-matches")
+    }
+
+    @MainActor private func show(_ app: XCUIApplication, _ part: String) { toTop(app); app.buttons[part].firstMatch.tap() }
+
     /// The tab opens on the U18 league while he plays in it. It has no cups; the other competitions are in the menu.
     @MainActor private func youthLeague(_ name: String, size: String) throws {
         let app = launch(["-until", "u18"], size: size), title = any(app, "competition").value as? String ?? ""
@@ -103,11 +124,11 @@ final class LeagueUITests: XCTestCase {
         check("league-row", 24...24, "goal difference [+-]?\\d+(\\. (Promotion|Relegation) place)?$")
         XCTAssertEqual(labels(app, "league-row").filter { $0.hasSuffix("Promotion place") }.count, 3)
         try pick(app, ["Champions League"], name)
-        check("league-row", 32...32, "goal difference [+-]?\\d+(\\. (Round of 16|Play-off) place)?(\\. Your club)?$")
+        check("league-row", 36...36, "goal difference [+-]?\\d+(\\. (Round of 16|Play-off) place)?(\\. Your club)?$")
         try shoot(app, name + "-europe")
         show("Matches")
         expect(round, "League phase, game 2")
-        check("match-row", 32...32, "^(.+ \\d+, .+ \\d+|.+ against .+, (played|not played yet))$")
+        check("match-row", 36...36, "^(.+ \\d+, .+ \\d+|.+ against .+, (played|not played yet))$")
         try shoot(app, name + "-europe-matches")
         try pick(app, ["Spain", "Primera Federación G1"], name)   // the longest name there is
         expect(round, "Matchday 9")   // the round chosen before does not carry over

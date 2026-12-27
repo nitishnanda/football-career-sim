@@ -46,6 +46,12 @@ jobs:
       - name: Check the U18 league
         run: node test/u18.js
 
+      - name: Check the clubs from other countries
+        run: node test/euro.js
+
+      - name: Check the European competitions, season by season
+        run: node test/formats.js
+
       - name: Build
         run: |
           python3 scripts/build.py

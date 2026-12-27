@@ -239,12 +239,14 @@ function tieRow(t,hl){
 }
 let EUV='lp';
 function vEuro(k,title){
-  const me=ST.me,e=ST.eu[k],rk=e.rank||euRank(k),T=e.lp.tab,ko=e.rounds.length>0;
-  const bar=seg([['lp','League phase'],['ko','Knockouts']],EUV,'euv');
+  const me=ST.me,e=ST.eu[k],T=e.lp.tab,ko=e.rounds.length>0,Z={'Round of 16 place':'z1','Round of 32 place':'z1','Play-off place':'z2'},zone=i=>euZone(k,i)?Z[euZone(k,i)]||'z2':'z3';
+  const bar=seg([['lp',euPhase(k)],['ko','Knockouts']],EUV,'euv');
+  const tb=L=>`<table class="tb"><tr><th>#</th><th>Club</th><th class="r">P</th><th class="r">W</th><th class="r">D</th><th class="r">L</th><th class="r">GD</th><th class="r">Pts</th></tr>${L.map((id,i)=>{const t=T[id];return`<tr class="${id===me.cl?'me':''} ${i&&euZone(k,i)!==euZone(k,i-1)?'cut':''}"><td><span class="zone ${zone(i)}"></span>${i+1}</td><td>${clink(club(id))}</td><td class="r">${t.pl}</td><td class="r">${t.w}</td><td class="r">${t.d}</td><td class="r">${t.l}</td><td class="r">${t.gf-t.ga>0?'+':''}${t.gf-t.ga}</td><td class="r b">${t.p}</td></tr>`}).join('')}</table>`;
+  const keys=[];for(let i=0;i<(e.grp?4:e.teams.length);i++){const z=euZone(k,i);if(!keys.some(x=>x[0]===z))keys.push([z,zone(i)])}
   let body;
-  if(EUV==='lp')body=`<table class="tb"><tr><th>#</th><th>Club</th><th class="r">P</th><th class="r">W</th><th class="r">D</th><th class="r">L</th><th class="r">GD</th><th class="r">Pts</th></tr>${rk.map((id,i)=>{const t=T[id],z=ko?(i<8?'z1':i<24?'z2':'z3'):(i<8?'z1':i<24?'z2':'z3');return`<tr class="${id===me.cl?'me':''} ${i===8||i===24?'cut':''}"><td><span class="zone ${z}"></span>${i+1}</td><td>${clink(club(id))}</td><td class="r">${t.pl}</td><td class="r">${t.w}</td><td class="r">${t.d}</td><td class="r">${t.l}</td><td class="r">${t.gf-t.ga>0?'+':''}${t.gf-t.ga}</td><td class="r b">${t.p}</td></tr>`}).join('')}</table>
-  <div class="row wr mt mono sm m"><span><span class="zone z1"></span>Last 16</span><span><span class="zone z2"></span>Knockout play-off</span><span><span class="zone z3"></span>Out</span></div>`;
-  else body=ko?e.rounds.map((rs,i)=>`<h3 class="mt">${EUR[i]}${i<4?' · two legs':' · one match'}</h3>${rs.map(t=>tieRow(t,me.cl)).join('')}`).join(''):'<div class="m sm">The knockouts start after the eighth league-phase game.</div>';
+  if(EUV==='lp')body=(e.grp?`<div class="g12">${euGroups(k).map((x,i)=>`<div class="s6"><h3>Group ${String.fromCharCode(65+i)}</h3>${tb(x)}</div>`).join('')}</div>`:tb(e.rank||euRank(k)))
+    +`<div class="row wr mt mono sm m">${keys.map(([z,c])=>`<span><span class="zone ${c}"></span>${z?z.replace(/ place$/,''):'Out'}</span>`).join('')}</div>`;
+  else body=ko?e.rounds.map((rs,i)=>rs.length?`<h3 class="mt">${euRound(k,i)}${i<4?' · two legs':' · one match'}</h3>${rs.map(t=>tieRow(t,me.cl)).join('')}`:'').join(''):`<div class="m sm">The knockouts start after the ${e.grp?'groups':'league phase'}.</div>`;
   return G('pad s12',`<h2>${title} ${kk(e.win!=null?'winners: '+esc(club(e.win).name):euStage(k))}</h2><div style="margin-bottom:14px">${bar}</div>${body}`);
 }
 /* ---------- inbox ---------- */

@@ -20,7 +20,7 @@ struct FootballCareerApp: App {
 
 /// Launch options for screenshots and tests: -demo (a ready-made career that leaves the real one alone), -tab <name>, -query <text>
 /// -keeper (with -demo: a goalkeeper instead of a striker), -until <decision> (with -demo: stop at the first academy, training, offers, retire, reinvention, promotion or check-in, or u18 for the middle of his first season in the U18s), -career none or saved (with -demo:
-/// start with nothing, or with what the last demo left) and -bench (with -demo: time some seasons, print the result and quit).
+/// start with nothing, or with what the last demo left), -year <start> (with -demo: the season the career starts in) and -bench (with -demo: time some seasons, print the result and quit).
 enum Launch {
     private static let args = ProcessInfo.processInfo.arguments
     private static func value(_ name: String) -> String? {
@@ -33,6 +33,7 @@ enum Launch {
     static let tab = value("-tab").flatMap(AppTab.init(rawValue:)) ?? .season
     static let query = value("-query") ?? ""
     static let until = value("-until")
+    static let year = value("-year").flatMap(Int.init)
     static let career = demo ? value("-career") : nil   // never touches the real career
 }
 
@@ -45,6 +46,7 @@ extension Engine {
         var player = Self.demoPlayer
         if keeper { player.merge(["pos": "GK", "arch": "random"]) { $1 } }
         player["seed"] = "demo"
+        if let year = Launch.year { player["startYear"] = year }
         await start(player)
         do {
             for _ in 0..<400 {
