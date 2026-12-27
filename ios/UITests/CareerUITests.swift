@@ -100,6 +100,7 @@ final class CareerUITests: XCTestCase {
         newest.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5)).press(forDuration: 0.05, thenDragTo: oldest.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5)), withVelocity: 300, thenHoldForDuration: 0.2)
         shows(oldest)
         try picture(name + "-oldest")
+        reach(app, newest)   // the first season says less above the line, which moves it up, under the bar when the text is large
         newest.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5)).tap()
         shows(newest)
 
