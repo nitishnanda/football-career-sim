@@ -357,9 +357,9 @@ Tick items off as they land. Each PR branches from the one before: `app-bugs`, `
 
 ## PR 5, clubs from other countries
 
-- [ ] 17. Add the strongest clubs from the other leagues in that folder, with their real squads and managers for each season from 2013/14, rated on the same scale as everyone else. Add enough to fill all three European competitions, up to 108 places. They only play in Europe: no league of their own, and they can't make me offers for now. After the last real season, keep them going like other clubs.
-- [ ] 18. Give each country the number of places it really had in each season. Places that belonged to countries we don't have go to the best remaining clubs from the added leagues.
-- [ ] 19. Use badges where we have them, initials where we don't. Tell Nitish how much bigger the app and save files get.
+- [x] 17. Add the strongest clubs from the other leagues in that folder, with their real squads and managers for each season from 2013/14, rated on the same scale as everyone else. Add enough to fill all three European competitions, up to 108 places. They only play in Europe: no league of their own, and they can't make me offers for now. After the last real season, keep them going like other clubs.
+- [x] 18. Give each country the number of places it really had in each season. Places that belonged to countries we don't have go to the best remaining clubs from the added leagues.
+- [x] 19. Use badges where we have them, initials where we don't. Tell Nitish how much bigger the app and save files get.
 
 ## PR 6, real Champions League and Europa League formats
 
