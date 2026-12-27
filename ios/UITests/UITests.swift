@@ -175,6 +175,35 @@ final class UITests: XCTestCase {
     @MainActor func testCreatingALeftFootedWingerIn2013() throws { try create("create", size: Self.usual) }
     @MainActor func testCreatingAPlayerAtTheLargestTextSize() throws { try create("create-largest", size: Self.largest) }
 
+    /// The keyboard goes with return, with a short scroll, and with a tap on anything else. The tap still does its work.
+    @MainActor func testTheKeyboardCloses() {
+        let app = launch(["-career", "none"], size: Self.usual, waitFor: "Create your player")
+        app.buttons["Create your player"].firstMatch.tap()
+        let field = app.textFields["name"].firstMatch, keys = app.keyboards.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 20))
+        continueAfterFailure = true
+        func closes(_ how: String, _ close: () -> Void) {
+            field.tap()
+            XCTAssertTrue(keys.waitForExistence(timeout: 5), "no keyboard before: " + how)
+            close()
+            XCTAssertTrue(keys.waitForNonExistence(timeout: 3), "still open after: " + how)
+        }
+        closes("return") { field.typeText("Al\n") }
+        func pull(_ points: CGFloat) {   // from above the keyboard
+            let from = app.coordinate(withNormalizedOffset: .init(dx: 0.03, dy: 0.45))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(.init(dx: 0, dy: -points)), withVelocity: 900, thenHoldForDuration: 0.2)
+        }
+        closes("scroll") { pull(40) }
+        toTop(app)
+        closes("menu") { any(app, "menu-Nationality").tap() }
+        app.coordinate(withNormalizedOffset: .init(dx: 0.03, dy: 0.12)).tap()   // closes the menu
+        pull(180)   // or the slider is under the keyboard
+        closes("slider") { XCTAssertLessThan(app.sliders.firstMatch.frame.maxY, keys.frame.minY); app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.9) }
+        toTop(app)
+        closes("words") { app.staticTexts["sheet-title"].firstMatch.tap() }
+        XCTAssertEqual(field.value as? String, "Al")
+    }
+
     @MainActor private func create(_ name: String, size: String) throws {
         let app = launch(["-career", "none"], size: size, waitFor: "Create your player")
         app.buttons["Create your player"].firstMatch.tap()

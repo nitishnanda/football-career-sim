@@ -1,6 +1,27 @@
 import SwiftUI
 
-/// A club's initials in a circle, with its logo in their place once the picture has loaded. Both match the website.
+/// Club logos that have loaded, kept while the app runs so that one is never loaded twice.
+@MainActor @Observable final class Badges {
+    static let shared = Badges()
+    private(set) var pictures: [URL: UIImage] = [:]
+    /// Logos that could not be loaded, for now.
+    private(set) var missing: Set<URL> = []
+    @ObservationIgnored private let fetch: @Sendable (URL) async throws -> (Data, URLResponse)
+
+    init(fetch: @escaping @Sendable (URL) async throws -> (Data, URLResponse) = { try await URLSession.shared.data(from: $0) }) { self.fetch = fetch }
+
+    func load(_ url: URL?) async {
+        guard let url, pictures[url] == nil else { return }
+        let picture = (try? await fetch(url)).flatMap { UIImage(data: $0.0) }
+        if let picture { pictures[url] = picture; missing.remove(url) } else if !Task.isCancelled { missing.insert(url) }
+    }
+
+    func load(ahead clubs: [Int]) async {
+        await withTaskGroup { group in for club in clubs { group.addTask { await self.load(ClubBadge.logo(club)) } } }
+    }
+}
+
+/// A club's logo in a circle, or its initials when there is no logo or no internet. While the logo loads the circle is empty, so the initials never flash. Both match the website.
 /// The name next to it is what VoiceOver reads.
 struct ClubBadge: View {
     let name: String
@@ -14,9 +35,10 @@ struct ClubBadge: View {
         ZStack {
             Circle().fill(Theme.fill)
             if let url = Self.logo(clubId) {
-                AsyncImage(url: url) { $0.resizable().scaledToFit().padding(size * 0.15) } placeholder: { letters }   // stays when there is no internet
+                if let picture = Badges.shared.pictures[url] { Image(uiImage: picture).resizable().scaledToFit().padding(size * 0.15) } else if Badges.shared.missing.contains(url) { letters }
             } else { letters }
         }
+        .task(id: clubId) { await Badges.shared.load(Self.logo(clubId)) }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
     }

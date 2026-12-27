@@ -5,6 +5,8 @@ struct CreateSheet: View {
     @Environment(Engine.self) private var engine
     @State private var choices: ChoicesData?
     @State private var player: ChoicesData.Player?
+    @FocusState private var typing: Bool
+    @State private var field = CGRect.zero
 
     var body: some View {
         SheetFrame(title: "Create your player", intro: engine.season.map { "This takes the place of \($0.player.name)'s career." }, leave: "Cancel", main: engine.season == nil ? "Start career" : "Replace and start") {
@@ -12,6 +14,7 @@ struct CreateSheet: View {
         } content: {
             if let choices, let player = Binding($player) { form(choices, player) }
         }
+        .simultaneousGesture(DragGesture(minimumDistance: 0, coordinateSpace: .global).onChanged { if typing, !field.contains($0.startLocation) { typing = false } })   // a touch anywhere else closes the keyboard, and still does its own work
         .task {
             guard choices == nil else { return }
             do {
@@ -29,7 +32,9 @@ struct CreateSheet: View {
             } trailing: {
                 TextField("Name", text: player.name, prompt: Text("Your player").foregroundStyle(Theme.secondary))
                     .textInputAutocapitalization(.words).autocorrectionDisabled().submitLabel(.done)
+                    .focused($typing)
                     .frame(minHeight: Theme.tap)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { field = $0 }
                     .accessibilityLabel("Name").accessibilityIdentifier("name")
             }
             MenuRow(label: "Nationality", options: choices.nations, key: player.nat)

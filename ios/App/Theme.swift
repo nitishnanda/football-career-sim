@@ -146,7 +146,7 @@ private struct Rolling<Value: Equatable>: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var calm
     let value: Value
 
-    func body(content: Content) -> some View { content.contentTransition(calm ? .identity : .numericText()).animation(calm ? nil : .snappy, value: value) }
+    func body(content: Content) -> some View { content.contentTransition(calm ? .identity : .numericText()).animation(calm ? nil : .snappy, value: value).geometryGroup() }   // the group keeps the animation off the place on the page
 }
 
 extension View {

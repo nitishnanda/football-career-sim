@@ -34,7 +34,7 @@ struct SheetFrame<Content: View>: View {
                     .padding(.horizontal, Theme.padding)
                     .padding(.bottom, 24)
                 }
-                .scrollDismissesKeyboard(.interactively)
+                .scrollDismissesKeyboard(.immediately)
                 .scrollEdgeEffectStyle(.hard, for: .top)   // or the text runs under the close button
                 .onChange(of: engine.revision) {
                     if engine.note != nil { withAnimation(calm ? nil : .default) { page.scrollTo("top", anchor: .top) } }

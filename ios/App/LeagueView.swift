@@ -460,7 +460,9 @@ private struct ClubLogo: View {
 
     var body: some View {
         if let url = ClubBadge.logo(clubId) {
-            AsyncImage(url: url) { $0.resizable().scaledToFit() } placeholder: { Color.clear }.frame(width: size, height: size).accessibilityHidden(true)
+            ZStack { if let picture = Badges.shared.pictures[url] { Image(uiImage: picture).resizable().scaledToFit() } }
+                .frame(width: size, height: size).accessibilityHidden(true)
+                .task(id: url) { await Badges.shared.load(url) }
         }
     }
 }
