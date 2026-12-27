@@ -223,7 +223,6 @@ private struct RoundPicker: View {
                 step("Next round", "chevron.right", shown + 1)
             }
         }
-        .padding(.leading, 4)
     }
 
     private func step(_ label: String, _ icon: String, _ to: Int) -> some View {
@@ -430,12 +429,13 @@ private struct CupLine: View {
 
 /// The ties of the round a cup is in, once asked for.
 private struct DrawList: View {
+    @Environment(\.accessibilityReduceMotion) private var calm
     let draw: LeagueData.Draw
     @State private var open = false
 
     var body: some View {
         Line()
-        Button { open.toggle() } label: {
+        Button { withAnimation(calm ? nil : .snappy) { open.toggle() } } label: {
             Text((open ? "Hide the " : "Show the ") + (draw.round ?? "round").lowercased() + (draw.ties.count == 1 ? "" : " matches")).fontWeight(.semibold).foregroundStyle(Theme.accent).multilineTextAlignment(.leading)
                 .padding(.vertical, 8).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(.rect)
         }
@@ -450,7 +450,7 @@ private struct DrawList: View {
 private struct Note: View {
     let text: String
     init(_ text: String) { self.text = text }
-    var body: some View { Text(text).font(.footnote).foregroundStyle(Theme.secondary).padding(.horizontal, 4) }
+    var body: some View { Text(text).font(.footnote).foregroundStyle(Theme.secondary) }
 }
 
 /// The logo next to a club's name in a list. With logos off there is nothing: initials would be too small to read.

@@ -39,7 +39,7 @@ extension EdgeInsets {
 struct Heading: View {
     let text: String
     init(_ text: String) { self.text = text }
-    var body: some View { Text(text).font(.title2.bold()).padding(.horizontal, 4).accessibilityAddTraits(.isHeader) }
+    var body: some View { Text(text).font(.title2.bold()).accessibilityAddTraits(.isHeader) }
 }
 
 /// The thin line between two rows.
@@ -80,7 +80,7 @@ struct Pair<Leading: View, Trailing: View>: View {
             trailing
         }
         .multilineTextAlignment(tall ? .leading : .trailing)
-        .padding(.vertical, tall ? 12 : 4)
+        .padding(.vertical, tall ? 12 : 10)
         .frame(minHeight: 48)
     }
 }
@@ -139,6 +139,19 @@ struct Tally: View {
         let parts = [(goals, "goal"), (assists, "assist")].filter { $0.0 > 0 }.map { "\($0) \($1)" + ($0 == 1 ? "" : "s") }
         return parts.isEmpty ? "" : ". " + parts.joined(separator: ", ")
     }
+}
+
+/// Numbers that roll to their new values when a match has been played.
+private struct Rolling<Value: Equatable>: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var calm
+    let value: Value
+
+    func body(content: Content) -> some View { content.contentTransition(calm ? .identity : .numericText()).animation(calm ? nil : .snappy, value: value) }
+}
+
+extension View {
+    /// Nil keeps them still.
+    func rolls(with value: (some Equatable)?) -> some View { modifier(Rolling(value: value)) }
 }
 
 extension Double {

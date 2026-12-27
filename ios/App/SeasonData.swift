@@ -9,7 +9,7 @@ struct SeasonData: Decodable, Sendable {
         /// What opens its report.
         var report: String
     }
-    struct Stats: Decodable, Sendable { var apps: Int; var goals: Int; var assists: Int; var avg: Double? }
+    struct Stats: Decodable, Equatable, Sendable { var apps: Int; var goals: Int; var assists: Int; var avg: Double? }
     /// His club shots on half a pitch, 100 by 62 with the goal at the top. The first group is all of them, and the others do not overlap.
     struct Shots: Decodable, Sendable {
         struct Group: Decodable, Sendable { var key: String; var label: String; var shots: Int; var goals: Int; var rate: String? }

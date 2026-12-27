@@ -39,8 +39,7 @@ struct Screen<Content: View>: View {
             .background(Theme.background)
             .navigationTitle(title)
             .toolbarTitleDisplayMode(titleMode)
-            .toolbarBackground(Theme.background, for: .navigationBar)
-            .toolbarBackgroundVisibility(.visible, for: .navigationBar)   // solid, or the rows behind it stay half visible
+            .scrollEdgeEffectStyle(.hard, for: .top)
             .toolbar {
                 if let unread {
                     ToolbarItem(placement: .topBarTrailing) { InboxButton(unread: unread, textSize: textSize) }
