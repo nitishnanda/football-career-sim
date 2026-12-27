@@ -47,6 +47,15 @@ final class SearchUITests: XCTestCase {
         toTop(app)
         open("Bukayo Saka", "Bukayo Saka, Right winger, [^,]+, age \\d+, overall \\d+")
         shows("Bukayo Saka, Right winger, Age ")
+        // his name goes into the bar once the title has scrolled away, and out again
+        let bar = app.descendants(matching: .any)["bar-title"].firstMatch
+        XCTAssertFalse(bar.exists, "the name is there twice")
+        for _ in 0..<4 where !bar.exists { drag(app, 200) }
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        XCTAssertEqual(bar.label, "Bukayo Saka")
+        XCTAssertLessThan(title.frame.minY, 60, "the name is there twice")
+        toTop(app)
+        XCTAssertTrue(bar.waitForNonExistence(timeout: 5))
         try shoot(app, name + "-player")
         toTop(app)
         let club = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'link-'")).firstMatch.identifier.dropFirst(5)

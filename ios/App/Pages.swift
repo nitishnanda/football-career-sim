@@ -14,7 +14,10 @@ enum Page: Hashable {
 }
 
 struct PageView: View {
+    @Environment(\.accessibilityReduceMotion) private var calm
     let page: Page
+    /// Whether the title at the top of the page has scrolled away.
+    @State private var titleGone = false
 
     var body: some View {
         ScrollView {
@@ -38,10 +41,17 @@ struct PageView: View {
             .padding(.horizontal, Theme.padding)
             .padding(.bottom, 24)
         }
+        .scrollEdgeEffectStyle(.hard, for: .top)
+        .onPreferenceChange(TitleGone.self) { titleGone = $0 }
         .background(Theme.background)
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar(removing: .title)   // the page starts with it, where a long name has room at every text size
+        .toolbar {
+            ToolbarItem(placement: .principal) {   // takes the place of the system's title: the page starts with it, where a long name has room at every text size
+                ZStack { if titleGone { Text(title).font(.headline).lineLimit(1).accessibilityIdentifier("bar-title") } }
+                    .animation(titleGone && !calm ? .easeOut(duration: 0.2) : nil, value: titleGone)   // it leaves at once, so the two are never there together
+            }
+        }
     }
 
     private var title: String { switch page { case .player(_, let name), .club(_, let name), .place(_, let name): name; case .match: "Match report"; case .inbox: "Inbox"; case .message: "Message" } }
@@ -100,12 +110,19 @@ private struct PlacePage: View {
 
 // MARK: - Parts
 
+/// True once the title of a page is behind the bar.
+private struct TitleGone: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
 /// The name at the top of a page, with a line about it. VoiceOver reads them as one heading.
 struct PageTitle: View {
     @Environment(\.dynamicTypeSize) private var textSize
     let title: String
     var note: String?
     var badge: ClubData?
+    @State private var gone = false
 
     var body: some View {
         let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 14))
@@ -113,6 +130,8 @@ struct PageTitle: View {
             if let badge { ClubBadge(name: badge.name, clubId: badge.clubId, size: 60) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.largeTitle.bold())
+                    .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).maxY <= 0 } action: { gone = $0 }   // zero is the bottom of the bar
+                    .opacity(gone ? 0 : 1)   // or it shines through the bar, behind the name there
                 if let note { Text(note.stacked(textSize)).font(.subheadline).foregroundStyle(Theme.secondary) }
             }
         }
@@ -120,6 +139,7 @@ struct PageTitle: View {
         .accessibilityLabel([title, note?.replacing(" · ", with: ", ")].compactMap(\.self).joined(separator: ", "))
         .accessibilityAddTraits(.isHeader)
         .accessibilityIdentifier("page-title")
+        .preference(key: TitleGone.self, value: gone)
     }
 }
 
