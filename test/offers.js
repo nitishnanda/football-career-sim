@@ -1,6 +1,6 @@
 // Lists the transfer offers a young striker and midfielder get, then totals over five careers. Usage: node test/offers.js
 const fs=require('fs'),D=__dirname+'/../data/',src=__dirname+'/../src';
-const code=fs.readdirSync(src).filter(f=>/^[0-4]\d-.*\.js$/.test(f)).sort().map(f=>fs.readFileSync(src+'/'+f,'utf8')).join('\n');const REAL=JSON.parse(fs.readFileSync(D+'world.json'));for(const k of['rating','wages'])REAL[k]=JSON.parse(fs.readFileSync(D+k+'.json'));
+const code=fs.readdirSync(src).filter(f=>/^[0-4]\d-.*\.js$/.test(f)).sort().map(f=>fs.readFileSync(src+'/'+f,'utf8')).join('\n');const REAL=JSON.parse(fs.readFileSync(D+'world.json'));for(const k of['rating','wages','euro'])REAL[k]=JSON.parse(fs.readFileSync(D+k+'.json'));
 const E=new Function('REAL',code+'\nreturn{newCareer,youthYear,pickAcademy,step,closePend,applyOffer,ARCH,calcRole,getST:()=>ST,club,LGN}')(REAL);
 let kept=0,same=0,loans=0,n=0,low=0,forlow=0,home=0,none=0,s=0,far=0;
 for(let i=0;i<5;i++){E.newCareer({seed:'of'+i,name:'T',nat:'England',pos:['ST','CM','W','CB','AM'][i],tier:[2,2,3,1,1][i]});const ST=E.getST();

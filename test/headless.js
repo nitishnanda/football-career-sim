@@ -4,6 +4,7 @@ const dir=path.join(__dirname,'../src');
 const code=fs.readdirSync(dir).filter(f=>/^[0-4]\d-.*\.js$/.test(f)).sort().map(f=>fs.readFileSync(path.join(dir,f),'utf8')).join('\n');
 const REAL=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/world.json'),'utf8'));
 if(fs.existsSync(path.join(__dirname,'../data/rating.json')))REAL.rating=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/rating.json'),'utf8'));
+REAL.euro=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/euro.json'),'utf8'));
 if(fs.existsSync(path.join(__dirname,'../data/wages.json')))REAL.wages=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/wages.json'),'utf8'));
 const E=new Function('REAL',code+'\nreturn{R,newCareer,youthYear,pickAcademy,step,closePend,applyOffer,table,getST:()=>ST,LGN,ARCH,club,NTOP}')(REAL);
 const N=+process.argv[2]||10,TIER=process.argv[3]==null?'random':+process.argv[3];

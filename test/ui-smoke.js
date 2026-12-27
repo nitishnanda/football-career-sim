@@ -8,6 +8,7 @@ const localStorage={getItem:k=>store[k]||null,setItem:(k,v)=>{store[k]=v},remove
 const window={scrollTo(){},addEventListener(){}};
 const REAL=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/world.json'),'utf8'));
 if(fs.existsSync(path.join(__dirname,'../data/rating.json')))REAL.rating=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/rating.json'),'utf8'));
+REAL.euro=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/euro.json'),'utf8'));
 if(fs.existsSync(path.join(__dirname,'../data/wages.json')))REAL.wages=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/wages.json'),'utf8'));
 if(process.env.LOGOS_TEST)REAL.logos=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/logos.json'),'utf8'));
 let alerts=0;
