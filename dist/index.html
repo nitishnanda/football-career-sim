@@ -5656,11 +5656,11 @@ const GAME=(()=>{
     const k=x=>yth?me.ss.yth[x]||0:clubSS(me,x),you={id:null,name:'You',full:me.name,me:true,ovr:me.ovr,avg:avg(k('rs'),k('rn')),goals:k('g'),starts:k('st')},him={id:idOf(man),name:surname(man.n),full:man.n,me:false,ovr:man.ovr,avg:avg(man.rs,man.ap),goals:man.g,starts:man.st|0};
     return{verb:ahead?'start ahead of':'starts ahead of',men:ahead?[you,him]:[him,you]};
   }
-  function squad(men,withMe){
+  function squad(men,withMe,yth){
     const me=ST.me,L=men.map(p=>({id:idOf(p),name:p.n,pos:plab(p),job:job(p.pos,p.sd),age:p.age||p.yrs,ovr:p.ovr,apps:p.ap,goals:p.g,assists:p.a,avg:avg(p.rs,p.ap),me:false}));
     if(withMe)L.push({id:null,name:me.name,pos:plab(me),job:job(me.pos,me.sd),age:me.age,ovr:me.ovr,apps:my('ap'),goals:my('g'),assists:my('a'),avg:avg(my('rs'),my('rn')),me:true});
-    // what he has done, for a list whose players have no page to show it
-    for(const p of L)p.did=p.id===null&&p.apps?[plural(p.apps,'game'),p.goals&&plural(p.goals,'goal'),p.assists&&plural(p.assists,'assist'),p.avg.toFixed(2)].filter(Boolean).join(' · '):null;
+    // what he has done, for the U18s, who have no page to show it
+    for(const p of L)p.did=yth&&p.apps?[plural(p.apps,'game'),p.goals&&plural(p.goals,'goal'),p.assists&&plural(p.assists,'assist'),p.avg.toFixed(2)].filter(Boolean).join(' · '):null;
     return L.sort((a,b)=>b.ovr-a.ovr);
   }
   // what the U18s of my club have done: a table row with the clean sheets and the record at home and away, like the one a club has
@@ -5675,7 +5675,7 @@ const GAME=(()=>{
   // side 'first' shows the first team to a player of the U18s, who otherwise gets his own
   function team(o){
     const c=mine(),inYouth=!!c&&in18(),yth=inYouth&&o.side!=='first';if(!c)return{youth:false,inYouth,club:clubName(),clubNo:null,clubId:logo(clubName()),summary:null,manager:null,board:null,ground:null,spot:null,formation:null,xi:[],squad:[],stats:[],scorers:[],assists:[],fixtures:[]};
-    const t=yth?record18(c.id):c.t,L=lineup(yth?u18Side(c.id):c,yth),sq=squad(yth?ST.u18.sq:c.sq.map(id=>ST.W.pl[id]),yth||inSquad()),place=yth?u18Table(c.lg).findIndex(x=>x.id===c.id)+1:posOf(c),rec=(...a)=>a.map(x=>x|0).join('–');
+    const t=yth?record18(c.id):c.t,L=lineup(yth?u18Side(c.id):c,yth),sq=squad(yth?ST.u18.sq:c.sq.map(id=>ST.W.pl[id]),yth||inSquad(),yth),place=yth?u18Table(c.lg).findIndex(x=>x.id===c.id)+1:posOf(c),rec=(...a)=>a.map(x=>x|0).join('–');
     const top=(k,k2)=>sq.filter(p=>p[k]>0).sort((a,b)=>b[k]-a[k]||b[k2]-a[k2]).slice(0,3).map(p=>({id:p.id,name:p.name,value:p[k],me:p.me}));
     return{youth:yth,inYouth,club:c.name,clubNo:c.id,clubId:logo(c.name),summary:(yth?u18Name(c.lg):LGN[c.lg].n)+' · '+(played(t)?ordE(place)+' · '+plural(t.p,'point'):'Pre-season'),manager:mgr(c),board:boardGoal(c).t,ground:c.gd||null,
       spot:versus(L,yth),formation:FORM,xi:L.xi,squad:sq,
