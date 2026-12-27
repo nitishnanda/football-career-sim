@@ -5,7 +5,18 @@ struct CareerData: Decodable, Sendable {
     struct Attribute: Decodable, Sendable { var key: String; var label: String; var value: Int; var parts: [Part] }
     struct Part: Decodable, Sendable { var key: String; var label: String; var value: Int }
     struct Peak: Decodable, Sendable { var key: String; var label: String; var from: Int; var to: Int }
-    struct Contract: Decodable, Sendable { var until: Int?; var wage: Double? }
+    struct Contract: Decodable, Sendable {
+        var until: Int?; var wage: Double?
+        /// It has run out this summer, so any club can sign him.
+        var free: Bool
+    }
+    struct Move: Decodable, Sendable {
+        var season: String; var from: String; var to: String
+        /// "transfer", "loan", or "return" from one.
+        var kind: String
+        /// "€45M" or "Free", and nil for a loan.
+        var fee: String?
+    }
     /// The seasons he won it in, in one league when it is an award that every league has.
     struct Won: Decodable, Sendable { var league: String?; var seasons: [String] }
     struct Trophy: Decodable, Sendable {
@@ -14,33 +25,53 @@ struct CareerData: Decodable, Sendable {
         var kind: String
         var count: Int; var won: [Won]
 
-        var icon: String {
+        var icon: String { Self.icon(key, kind) }
+
+        static func icon(_ key: String, _ kind: String) -> String {
             ["ucl": "star.fill", "wc": "globe", "euro": "flag.fill", "league": "crown.fill", "uel": "star", "cup": "trophy.fill",
              "bdo": "soccerball", "kopa": "sparkles", "gboy": "figure.soccer", "yashin": "hand.raised.fill", "gboot": "shoe.fill"][key] ?? (kind == "award" ? "medal.fill" : "trophy.fill")
         }
     }
-    struct Country: Decodable, Sendable { var name: String; var caps: Int; var goals: Int; var assists: Int; var cleanSheets: Int?; var avg: Double?; var since: String? }
+    struct Country: Decodable, Sendable { var name: String; var caps: Int; var goals: Int; var assists: Int; var cleanSheets: Int?; var avg: Double?; var since: String?
+        /// "First choice", "In the squad" and so on. Nil as a child and once retired.
+        var status: String?
+    }
     /// Since is the season the detail starts from, when there are older ones.
     struct Club: Decodable, Sendable { var apps: Int; var goals: Int; var assists: Int; var cleanSheets: Int?; var minutes: Int?; var avg: Double?; var since: String? }
     /// The competitions of a season for one team. The first group, of the team he was in, has no name.
     struct Group: Decodable, Sendable { var name: String?; var rows: [StatLine] }
+    /// One he won in a season, with the league when it is an award that every league has.
+    struct Prize: Decodable, Sendable {
+        var key: String; var name: String; var kind: String; var league: String?
+        var icon: String { Trophy.icon(key, kind) }
+        var title: String { [league, name].compactMap(\.self).joined(separator: " ") }
+    }
     struct Season: Decodable, Sendable {
-        var season: String; var club: String; var apps: Int; var goals: Int; var assists: Int; var cleanSheets: Int?; var avg: Double?; var loan: Bool
+        var season: String; var age: Int; var club: String; var clubId: Int?; var apps: Int; var goals: Int; var assists: Int; var cleanSheets: Int?; var avg: Double?; var loan: Bool
         /// Nil for the childhood years, which are only summed up.
         var ovr: Int?
         /// Nil when only the season's totals were saved.
         var groups: [Group]?
+        var trophies: [Prize]
+        /// Only for the season he is in.
+        var stats: [Fact]?
     }
 
     var when: String
     var name: String
-    var about: String
-    var ovr: Int
+    var position: String
+    /// Nil until the coaches have seen what it is.
     var style: String?
+    /// "Injured, 3 matchdays out"
+    var injured: String?
+    /// The best so far.
+    var peak: Int
     var value: String
     var peaks: [Peak]
     var attributes: [Attribute]
     var contract: Contract
+    /// The newest first, like the seasons.
+    var moves: [Move]
     /// The biggest first.
     var trophies: [Trophy]
     var keeper: Bool

@@ -5,10 +5,10 @@ import UIKit
 
 /// What VoiceOver stops at on the Career screen, in its order.
 @MainActor struct CareerTests {
-    private func engine(until: String? = nil) async throws -> Engine {
+    private func engine(until: String? = nil, keeper: Bool = false) async throws -> Engine {
         let engine = Engine(store: SaveStore(folder: .temporaryDirectory.appending(path: UUID().uuidString)))
         await engine.boot()
-        await engine.playDemo(until: until)
+        await engine.playDemo(until: until, keeper: keeper)
         return engine
     }
 
@@ -29,46 +29,105 @@ import UIKit
         unsafeBitCast(set, to: (@convention(c) (Int32) -> Void).self)(1)
     }
 
-    private func reading(_ engine: Engine, largestText: Bool) async throws -> [String] {
+    /// The whole tab, or only its content with a career that was made up.
+    private func reading(_ engine: Engine, _ career: CareerData? = nil, largestText: Bool) async throws -> [String] {
         let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene), window = UIWindow(windowScene: scene)
         window.traitOverrides.preferredContentSizeCategory = largestText ? .accessibilityExtraExtraExtraLarge : .large
-        window.rootViewController = UIHostingController(rootView: CareerView().environment(engine))
+        window.rootViewController = UIHostingController(rootView: Group { if let career { ScrollView { VStack { CareerContent(career: career) } } } else { CareerView() } }.environment(engine))
         window.isHidden = false
         defer { window.isHidden = true }
         var read: [String] = []
-        for _ in 0..<100 where !read.contains("Show childhood seasons") {
+        for _ in 0..<100 where !read.contains("Contract and transfers") {
             try await Task.sleep(for: .milliseconds(100))
             read = items(window)
         }
         return read
     }
 
-    /// A young player in his first season, and a veteran with trophies. Every row is one item, and nothing else is read.
-    @Test(arguments: [nil, "retire"], [false, true]) func readsEachRowAsOneItem(until: String?, largestText: Bool) async throws {
+    /// A young player in his first season, a veteran with trophies and a goalkeeper. Every season on the line is one item with its age and overall, and nothing else is read.
+    @Test(arguments: [(nil, false), ("retire", false), ("retire", true)] as [(String?, Bool)], [false, true]) func readsThePageInOrder(who: (until: String?, keeper: Bool), largestText: Bool) async throws {
         try turnAccessibilityOn()
-        let engine = try await engine(until: until), career = try #require(try await engine.view("career") as CareerData?)
+        let engine = try await engine(until: who.until, keeper: who.keeper), career = try #require(try await engine.view("career") as CareerData?)
         let read = try await reading(engine, largestText: largestText)
         for item in read { print("VOICEOVER career \(largestText ? "largest" : "usual"): \(item)") }
-        if until != nil { #expect(!career.trophies.isEmpty) }   // the young player has one in some worlds
-        let one = "[\\d.,]+", season = "20\\d\\d/\\d\\d, .+, (1 app|(?!1 )\\d+ apps), (1 goal|(?!1 )\\d+ goals), (1 assist|(?!1 )\\d+ assists), (rating [\\d.]+|no rating)"
-        let club = "Club career, Apps \\d+, Goals \\d+, Assists \\d+, Rating [\\d.]+, Minutes [\\d,]+", country = career.country.caps == 0 ? "No matches for England yet" : "My country, Caps \\d+, Goals \\d+, Assists \\d+, Rating [\\d.]+"
+        #expect(career.keeper == who.keeper)
+        let line = Array(career.seasons.filter { $0.ovr != nil }.reversed()), now = try #require(line.last)
+        let counted = "(1 app|(?!1 )\\d+ apps), " + (who.keeper ? "(1 clean sheet|(?!1 )\\d+ clean sheets)" : "(1 goal|(?!1 )\\d+ goals), (1 assist|(?!1 )\\d+ assists)")
+        let tiles = who.keeper ? ["Apps", "Clean sheets", "Rating"] : ["Apps", "Goals", "Assists", "Rating"]
         var grid: [String] = []
         for (kind, title) in [("trophy", "Team"), ("award", "Personal")] {
             let won = career.trophies.filter { $0.kind == kind }
             if !won.isEmpty { grid.append("\(title), \(won.reduce(0) { $0 + $1.count }) in all") }
             grid += won.map { "\($0.name), won (once|\\d+ times): collapsed" }
         }
-        let expected = ["20\\d\\d/\\d\\d · Season \\d+", "Test Kid, overall \\d\\d\\. .+, Age \\d\\d, England", "Attributes"] + career.attributes.map { "\($0.label): \\d+, collapsed" }
-            + ["When you peak"] + (largestText && (engine.season?.player.age ?? 0) >= 16 ? ["You, \\d\\d"] : [])
-            + career.peaks.map { "\($0.label), best from age \\d\\d to \\d\\d\\. (Still to come|Behind you|You are there now, at \\d\\d)" }
-            + ["Contract", "Wage, €\(one)k a week", "Runs until, 20\\d\\d", "Market value, €\(one)[Mk]", "Trophies"]
-            + (career.trophies.isEmpty ? ["Nothing won yet"] : grid)
-            + ["Club career", club, "My country", country, "Season by season"] + career.seasons.filter { $0.ovr != nil }.map { _ in season + ": collapsed" } + ["Show childhood seasons"]
-        let start = try #require(read.firstIndex { $0.contains(" · Season ") }, "\(read)"), found = Array(read[start...].prefix(expected.count))
+        let expected = ["Test Kid, \(career.position), England(, Injured, \\d+ matchdays? out)?", "Overall \(now.ovr ?? 0) in \(now.season), ((up|down) \\d+|no change) since 20\\d\\d/\\d\\d\\. Peak so far \(career.peak)"]
+            + line.map { "\($0.season), age \($0.age), overall \($0.ovr ?? 0)" }
+            + ["\(now.season), age \(now.age), .+, \(counted), (rating [\\d.]+|no rating)(\\. Won .+)?", "Trophies"] + (grid.isEmpty ? ["Nothing won yet"] : grid)
+            + ["Your game", "When you peak"] + career.attributes.map { "\($0.label): \\d+" + ($0.parts.isEmpty ? "" : ", collapsed") }
+            + ["All time", "Club", "Country"] + (largestText ? tiles.map { "\($0), [\\d.,]+" } : [tiles.map { "\($0) [\\d.,]+" }.joined(separator: ", ")])
+            + (who.keeper && career.club.since != nil ? ["Clean sheets count from .+"] : []) + ["Full club stats", "Contract and transfers"]
+        let start = try #require(read.firstIndex { $0.hasPrefix("Test Kid, ") }, "\(read)"), found = Array(read[start...].prefix(expected.count))
         try #require(found.count == expected.count, "\(read)")
         for (item, pattern) in zip(found, expected) { #expect(item.range(of: "^(\(pattern))$", options: .regularExpression) != nil, "\(item) is not \(pattern)") }
         let bar = ["Career", "Your player and settings"]
         for item in read[..<start] + read[(start + expected.count)...] where !bar.contains(item) { Issue.record("one item too many: \(item)") }
+    }
+
+    /// Before the U18s, in the first season with them, injured, and with no club, trophies or caps.
+    @Test(arguments: [false, true]) func readsTheOddMoments(largestText: Bool) async throws {
+        try turnAccessibilityOn()
+        let engine = try await engine(), real = try #require(try await engine.view("career") as CareerData?)
+        var child = real, first = real, hurt = real
+        child.seasons = real.seasons.filter { $0.ovr == nil }
+        var read = try await reading(engine, child, largestText: largestText)
+        #expect(read.contains("No overall yet, You get one with the U18s, at 15."), "\(read)")
+        #expect(!read.contains { $0.contains(", overall ") }, "a child has no line")
+        child.seasons = []
+        #expect(try await reading(engine, child, largestText: largestText).contains("Contract and transfers"))
+
+        first.seasons = Array(real.seasons.filter { $0.ovr != nil }.suffix(1))
+        let only = try #require(first.seasons.first)
+        read = try await reading(engine, first, largestText: largestText)
+        #expect(read.contains("Overall \(only.ovr ?? 0) in \(only.season), first season. Peak so far \(first.peak)"), "\(read)")
+        #expect(read.filter { $0 == "\(only.season), age \(only.age), overall \(only.ovr ?? 0)" }.count == 1)
+
+        hurt.injured = "Injured, 3 matchdays out"
+        hurt.trophies = []
+        hurt.club.apps = 0
+        hurt.contract = .init(until: nil, wage: nil, free: false)
+        read = try await reading(engine, hurt, largestText: largestText)
+        #expect(read.contains { $0.hasSuffix("England, Injured, 3 matchdays out") } && read.contains("Nothing won yet") && read.contains("No club matches yet"), "\(read)")
+    }
+
+    /// Every kind of move, and a contract that has run out.
+    @Test(arguments: [false, true]) func readsTheMoves(largestText: Bool) async throws {
+        try turnAccessibilityOn()
+        let engine = try await engine()
+        var career = try #require(try await engine.view("career") as CareerData?)
+        career.contract = .init(until: 2036, wage: 85.5, free: true)
+        career.moves = [.init(season: "2033/34", from: "Everton", to: "Chelsea", kind: "transfer", fee: "€45M"), .init(season: "2032/33", from: "Arsenal", to: "Everton", kind: "transfer", fee: "Free"),
+                        .init(season: "2030/31", from: "Everton", to: "Arsenal", kind: "return", fee: nil), .init(season: "2029/30", from: "Arsenal", to: "Everton", kind: "loan", fee: nil)]
+        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene), window = UIWindow(windowScene: scene)
+        window.traitOverrides.preferredContentSizeCategory = largestText ? .accessibilityExtraExtraExtraLarge : .large
+        window.rootViewController = UIHostingController(rootView: ScrollView { VStack(alignment: .leading) { ContractPage(career: career) } }.environment(engine))
+        window.isHidden = false
+        defer { window.isHidden = true }
+        var read: [String] = []
+        for _ in 0..<100 where read.last?.hasSuffix("loan") != true { try await Task.sleep(for: .milliseconds(100)); read = items(window) }
+        #expect(read == ["Contract and transfers", "Contract", "Wage, €85.5k a week", "Ran out, 2036, you are a free agent", "Market value, \(career.value)", "Transfers", "2033/34, from Everton to Chelsea, for €45M",
+                         "2032/33, from Arsenal to Everton, free transfer", "2030/31, from Everton to Arsenal, back from loan", "2029/30, from Arsenal to Everton, loan"])
+    }
+
+    /// The line ends with his last season, and the country says nothing about being picked.
+    @Test func aRetiredPlayerKeepsHisLine() async throws {
+        try turnAccessibilityOn()
+        let engine = try await engine(until: "retire"), before = try #require(try await engine.view("career") as CareerData?)
+        let choice = try #require(try await engine.view("pending") as PendingData?)
+        await engine.act("acc", try #require(choice.options.first { $0.kind == "retire" }).index)
+        #expect(engine.season?.phase == "retired")
+        let after = try #require(try await engine.view("career") as CareerData?)
+        #expect(after.seasons.map(\.season) == before.seasons.map(\.season) && after.country.status == nil && after.injured == nil)
+        #expect(try await reading(engine, largestText: false).contains { $0.hasPrefix("Test Kid, Striker, England, Retired") })
     }
 
     private static let half = #"{"name":"%","apps":12,"goals":7,"assists":1,"cleanSheets":3,"minutes":1040,"avg":7.254,"won":8,"drawn":1,"lost":3}"#

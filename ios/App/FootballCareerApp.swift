@@ -19,7 +19,7 @@ struct FootballCareerApp: App {
 }
 
 /// Launch options for screenshots and tests: -demo (a ready-made career that leaves the real one alone), -tab <name>, -query <text>
-/// -until <decision> (with -demo: stop at the first academy, training, offers, retire, reinvention, promotion or check-in), -career none or saved (with -demo:
+/// -keeper (with -demo: a goalkeeper instead of a striker), -until <decision> (with -demo: stop at the first academy, training, offers, retire, reinvention, promotion or check-in), -career none or saved (with -demo:
 /// start with nothing, or with what the last demo left) and -bench (with -demo: time some seasons, print the result and quit).
 enum Launch {
     private static let args = ProcessInfo.processInfo.arguments
@@ -29,6 +29,7 @@ enum Launch {
 
     static let demo = args.contains("-demo")
     static let bench = args.contains("-bench")
+    static let keeper = args.contains("-keeper")
     static let tab = value("-tab").flatMap(AppTab.init(rawValue:)) ?? .season
     static let query = value("-query") ?? ""
     static let until = value("-until")
@@ -40,8 +41,9 @@ extension Engine {
                                             "ht": 182, "frame": "Athletic", "tier": 3]
 
     /// The same career every time: from childhood to the first check-in of his first season in the first team, or to the first decision of the kind asked for.
-    func playDemo(until: String? = Launch.until) async {
+    func playDemo(until: String? = Launch.until, keeper: Bool = Launch.keeper) async {
         var player = Self.demoPlayer
+        if keeper { player.merge(["pos": "GK", "arch": "random"]) { $1 } }
         player["seed"] = "demo"
         await start(player)
         do {

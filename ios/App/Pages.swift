@@ -11,6 +11,10 @@ enum Page: Hashable {
     case match(key: String)
     case inbox
     case message(id: Int)
+    /// A season of his own career.
+    case season(String)
+    case peaks
+    case contract
 }
 
 struct PageView: View {
@@ -35,6 +39,12 @@ struct PageView: View {
                     Loaded(name: "inbox") { InboxPage(inbox: $0) }
                 case .message(let id):
                     Loaded(name: "message", params: ["id": "\(id)"], missing: "This message is no longer kept.") { MessagePage(message: $0) }
+                case .season(let name):
+                    Loaded(name: "career") { SeasonPage(career: $0, name: name) }
+                case .peaks:
+                    Loaded(name: "career") { (career: CareerData) in PeaksPage(peaks: career.peaks) }
+                case .contract:
+                    Loaded(name: "career") { ContractPage(career: $0) }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -54,7 +64,7 @@ struct PageView: View {
         }
     }
 
-    private var title: String { switch page { case .player(_, let name), .club(_, let name), .place(_, let name): name; case .match: "Match report"; case .inbox: "Inbox"; case .message: "Message" } }
+    private var title: String { switch page { case .player(_, let name), .club(_, let name), .place(_, let name): name; case .match: "Match report"; case .inbox: "Inbox"; case .message: "Message"; case .season(let name): name; case .peaks: "When you peak"; case .contract: "Contract and transfers" } }
 }
 
 // MARK: - The pages. Every text comes ready-made from GAME.view('player'), 'club' and 'place'
