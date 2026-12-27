@@ -75,13 +75,13 @@ function teamBlk(c,right){
 }
 function nextFixObj(){
   const me=ST.me;
-  if(me.role==='youth'){const s=ST.slots.slice(ST.si).find(x=>x.t==='yth');return s?{c:'U18 League · Match '+s.w/2,o:(ST.yopp&&ST.yopp[s.w]!=null)?ST.yopp[s.w]:null,h:true,w:s.w,y:1}:null}
+  if(me.role==='youth'){const s=ST.slots.slice(ST.si).find(x=>x.t==='yth');return s?{c:'U18 League · Match '+s.w/2,o:(ST.yopp&&ST.yopp[s.w]!=null)?ST.yopp[s.w]:null,h:true,w:s.w,y:1,k:'yth'}:null}
   const lg=club(me.cl).lg;
   for(let i=ST.si;i<ST.slots.length;i++){
     const s=ST.slots[i];
-    if(s.t==='lg'){if(s.w>LGN[lg].md)continue;const f=fixtures(lg)[s.w-1].find(x=>x[0]===me.cl||x[1]===me.cl),h=f[0]===me.cl;return{c:LGN[lg].n+' · Matchday '+s.w,o:h?f[1]:f[0],h,w:s.w,lg:1}}
-    if(s.t==='cup'||s.t==='eu'){const f=slotFixture(s,me.cl);if(f&&!f.bye)return{c:f.c,o:f.o,h:f.h,w:s.w,neutral:f.neutral};continue}
-    if(s.t==='int'&&me.nr)return{c:me.nat+' · international break',o:null,h:true,w:s.w};
+    if(s.t==='lg'){if(s.w>LGN[lg].md)continue;const f=fixtures(lg)[s.w-1].find(x=>x[0]===me.cl||x[1]===me.cl),h=f[0]===me.cl;return{c:LGN[lg].n+' · Matchday '+s.w,o:h?f[1]:f[0],h,w:s.w,lg:1,k:'lg'}}
+    if(s.t==='cup'||s.t==='eu'){const f=slotFixture(s,me.cl);if(f&&!f.bye)return{c:f.c,o:f.o,h:f.h,w:s.w,neutral:f.neutral,k:s.t};continue}
+    if(s.t==='int'&&me.nr)return{c:me.nat+' · international break',o:null,h:true,w:s.w,k:'nat'};
   }
   return null;
 }
@@ -260,12 +260,12 @@ function vOffer(it){
   const o=it.o,me=ST.me;
   if(o.k==='retire')return G('pad',`<h1>Retire from football</h1><p class="m">${me.age} years old. Peak OVR ${me.peak}. Your legacy will be scored on trophies, awards, goals and peak rating.</p><button class="btn" data-a="acc" data-v="${it.i}">Confirm retirement</button>`);
   const c=club(o.c),I=offerInfo(o),chg=I.cur?Math.round((o.w/I.cur-1)*100):0,x=pct(o.w-I.min,Math.max(1,I.top.w-I.min)),cx=pct(I.cur-I.min,Math.max(1,I.top.w-I.min)),tier=c.base>=82?1:c.base>=76?2:3;
-  const memo=I.old?`Replaces ageing ${I.old.n} (${I.old.age}). ${o.role==='starter'?'A guaranteed starting slot':'A place in the rotation'} with performance bonuses. ${esc(c.name)} will build the ${pname(me).toLowerCase()} position around your profile.`:'A good fit for your profile.';
+  const memo=I.old?`Replaces ageing ${I.old.n} (${I.old.age}). ${{starter:'A starting place',rotation:'A place in the rotation',bench:'A place in the squad',youth:'A place in the youth team'}[o.role]} with performance bonuses. ${esc(c.name)} will build the ${pname(me).toLowerCase()} position around your profile.`:'A good fit for your profile.';
   return G('pad',`<div class="row sp wr"><div class="row">${crestN(c.name,'lg')}<div><span class="pill hot">${it.tag}</span> <span class="pill">${LGN[c.lg].n.toUpperCase()}</span><h1 style="margin:6px 0 0">${esc(c.name)}</h1>${kk('Tier '+tier+' · '+LGN[c.lg].nat+' · '+esc(c.gd||c.name+' Stadium'))}</div></div></div>
   ${o.k==='transfer'?(()=>{const cu=club(me.parent>=0?me.parent:me.cl),st=o.sell||'ok';return`<div class="note" style="margin:14px 0 0;border-color:${st==='ok'?'rgba(95,213,143,.5)':st==='ask'?'rgba(255,209,102,.5)':'rgba(255,107,96,.5)'}"><b>${st==='ok'?'✓ '+esc(cu.name)+' have agreed to sell you':st==='ask'?esc(cu.name)+' are reluctant to sell':esc(cu.name)+' say you are not for sale'}</b><br><span class="m">${esc(sellWhy(o))}.${o.asked&&st!=='ok'?' Your transfer request was refused.':''}</span></div>`})():''}
   ${o.free?`<div class="note" style="margin:14px 0 0;border-color:rgba(95,213,143,.5)"><b>Free transfer</b><br><span class="m">Your contract has run out, so there is no fee and your club cannot stop you leaving.</span></div>`:''}${o.k==='keep'?`<div class="note" style="margin:14px 0 0"><b>Your current contract</b><br><span class="m">${o.y} season${o.y>1?'s':''} left at €${o.w}k a week. ${o.y===1?'Next summer you can leave for free, and clubs will bid less for you this year.':''}</span></div>`:''}  <div class="mt2">${kk(o.k==='loan'?'Loan agreement':'Transfer bid')}<div class="big" style="font-size:36px">${o.k==='loan'?'Loan':o.fee?euro(o.fee):'Free'}</div>${o.bids&&o.bids.length>1?`<div class="m sm mt">Bid history: ${o.bids.slice(0,o.bi+1).map(euro).join(' → ')}${o.maxed||o.bi>=o.bids.length-1?' (their limit)':''}. Spending power: about ${euro(clubMeans(c))}.</div>`:o.k==='transfer'?`<div class="m sm mt">Spending power: about ${euro(clubMeans(c))}.</div>`:''}</div>
   <div class="g12 mt" style="margin-bottom:0"><div class="tile s4" style="text-align:center"><h3>Tactical fit score</h3><div class="ovr-ring" style="--p:${I.fit};margin:0 auto"><b>${I.fit}</b></div><div class="mono sm m mt">MATCH FIT</div></div>
-  <div class="s8 grid" style="grid-template-columns:1fr 1fr"><div class="tile">${kk('Proposed squad role')}<b class="n" style="font-size:19px">${ROLEN[o.role]}</b><span class="m sm">${o.role==='starter'?'Guaranteed in domestic & European fixtures':'Competes for a place'}</span></div>
+  <div class="s8 grid" style="grid-template-columns:1fr 1fr"><div class="tile">${kk('Proposed squad role')}<b class="n" style="font-size:19px">${ROLEN[o.role]}</b><span class="m sm">${{starter:'First choice in domestic & European fixtures',rotation:'Competes for a place',bench:'Trains with the first team, few starts',youth:'Plays for the U18s'}[o.role]}</span></div>
   <div class="tile">${kk('Weekly wage')}<b class="n">€${o.w}k <small>/ wk</small></b><span class="m sm">${chg>=0?'+':''}${chg}% · current €${I.cur}k</span></div>
   <div class="tile">${kk('Contract length')}<b class="n">${o.y} <small>years</small></b><span class="m sm">Through June ${ST.season+1+o.y}</span></div>
   <div class="tile">${kk('Bonus incentives')}<b class="n" style="font-size:19px">€${I.sf}k cap</b><span class="m sm">€${I.ast}k per assist · €${I.sf}k UCL semi-final</span></div></div></div>

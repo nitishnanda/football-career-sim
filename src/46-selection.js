@@ -1,8 +1,9 @@
 /* Selection: head-to-head with the players competing for your place decides who starts. */
 const PARGA={ST:.55,W:.45,AM:.45,CM:.22,DM:.1,FB:.15,CB:.05,GK:0};
 const clubSS=(me,k)=>['lg','cup','eu'].reduce((a,x)=>a+((me.ss[x]&&me.ss[x][k])||0),0);
-function selData(){
-  const me=ST.me,c=club(me.cl),sided=!!SIDED[me.pos],k=sided?1:NSL[me.pos],par=PARGA[me.pos]||.2,w=ap=>Math.min(1,ap/10);
+// cl and fresh ask about another club, or the start of a season, when nobody has played yet
+function selData(cl=ST.me.cl,fresh){
+  const me=ST.me,c=club(cl),sided=!!SIDED[me.pos],k=sided?1:NSL[me.pos],par=PARGA[me.pos]||.2,w=ap=>fresh?0:Math.min(1,ap/10);
   const ap=clubSS(me,'ap'),rn=clubSS(me,'rn'),avg=rn?clubSS(me,'rs')/rn:null,ga=ap?(clubSS(me,'g')+clubSS(me,'a'))/ap:0;
   const f=(ovr,av,n,gr)=>ovr+w(n)*(av?9*(av-RAVG):0)+w(n)*3*(gr-par);
   let L=(byPos(c)[me.pos]||[]).filter(p=>p.id!==(me.p&&me.p.id));
@@ -19,11 +20,11 @@ const roleFromPs=ps=>ps>=.7?'starter':ps>=.3?'rotation':'bench';
 // this player's debut/rotation/starter-ready ages (see BRKAGE in 10-data.js), nudged by their own club's situation:
 // an established, clearly-better incumbent at the same position pushes the timeline back (up to +3 years); a
 // position with no senior options at all pulls it forward, since a desperate club bloods youth early
-function effBrk(me){
+function effBrk(me,cl=me.cl){
   if(!me.brk)me.brk=rollBrk(R(ST.seed+'|P|brk|'+me.name),me.pos,me.tier);
   let adj=0;
-  if(me.cl>=0){
-    const c=club(me.cl),L=(byPos(c)[me.pos]||[]).filter(p=>p.id!==(me.p&&me.p.id));
+  if(cl>=0){
+    const c=club(cl),L=(byPos(c)[me.pos]||[]).filter(p=>p.id!==(me.p&&me.p.id));
     if(L.length)adj=clamp((Math.max(...L.map(p=>p.ovr))-(me.ovr||me.base||50))*.08,-2,3);
     else adj=-1.5;
   }
@@ -32,14 +33,14 @@ function effBrk(me){
 // below the debut age: pure development, in the U18s. Between debut and rotation age: fringe first-team
 // involvement. Between rotation and starter-ready age: a trusted squad player, but not yet first-choice.
 // Past starter-ready age: the normal merit-based selection takes over fully.
-const calcRole=()=>{
+const calcRole=(cl=ST.me.cl,fresh)=>{
   const me=ST.me;
-  if(me.cl<0)return'youth';
-  const b=effBrk(me);
+  if(cl<0)return'youth';
+  const b=effBrk(me,cl);
   if(me.age<b.d)return'youth';
   if(me.age<b.r)return'bench';
   if(me.age<b.s)return'rotation';
-  return roleFromPs(selData().ps);
+  return roleFromPs(selData(cl,fresh).ps);
 };
 
 /* Ballon d'Or voters tire of the same winner: each consecutive win costs a slice of the score. */

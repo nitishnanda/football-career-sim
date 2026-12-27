@@ -333,10 +333,10 @@ Tick items off as they land. Each PR branches from the one before: `app-bugs`, `
 
 ## PR 2, game bugs
 
-- [ ] 4. With a 2013 start, about 100 of the top 300 players lose 3 or more overall by mid-season in years 2 and 3. Check whether `applyHistoricSeason` adds real squads above the limit that `holdEliteTail` then enforces. Fewer than 5 should drop that much, as in a 2026 start.
-- [ ] 5. With a 2013 start, the inbox says a player has left, then the next real squad brings him back. Only announce moves that are still true once the new squads are in.
-- [ ] 6. A contract offer says "Rotation", but accepting it puts me in the youth team. The offer must show the role I'll really get.
-- [ ] 7. The website's "Chance to start" uses `selData().ps`, which leaves out the limits `playProbs()` puts on young players. Show the chance the game really uses for my next match.
+- [x] 4. With a 2013 start, about 100 of the top 300 players lose 3 or more overall by mid-season in years 2 and 3. Check whether `applyHistoricSeason` adds real squads above the limit that `holdEliteTail` then enforces. Fewer than 5 should drop that much, as in a 2026 start.
+- [x] 5. With a 2013 start, the inbox says a player has left, then the next real squad brings him back. Only announce moves that are still true once the new squads are in.
+- [x] 6. A contract offer says "Rotation", but accepting it puts me in the youth team. The offer must show the role I'll really get.
+- [x] 7. The website's "Chance to start" uses `selData().ps`, which leaves out the limits `playProbs()` puts on young players. Show the chance the game really uses for my next match.
 
 ## PR 3, Season tab and promotion (app)
 

@@ -36,6 +36,8 @@ function playProbs(kind){
   }
   return{ps,pb};
 }
+// the chance that he starts his next match, which is of this kind
+const startChance=kind=>ST.me.inj>0||ST.me.sus>0?0:playProbs(kind).ps;
 function cond(){const me=ST.me;if(me.inj>0)return 55;const l=(ST.mineLog||[]).slice(-3);return clamp(Math.round(99-l.reduce((a,x)=>a+(x.mn||0),0)/270*13),70,99)}
 
 /* ---------- national team ---------- */
@@ -98,9 +100,9 @@ function counterOffer(i){
 }
 function consult(){
   if(ST.bud<1)return;ST.bud--;
-  const me=ST.me,hc=club(me.parent>=0?me.parent:me.cl),r=roleAt(hc,me.ovr);
+  const me=ST.me,hc=club(me.parent>=0?me.parent:me.cl),r=calcRole(hc.id,true);
   me.trust=Math.min(99,(me.trust||60)+3);
-  addMsg('club','Manager meeting: '+mgr(hc),`${mgr(hc)} sees you as ${ROLEN[r].toLowerCase()} next season at ${hc.name}. ${r==='starter'?'He wants to build the side around you.':r==='rotation'?'He expects you to push for a place.':'He suggests going out on loan for minutes.'}`);
+  addMsg('club','Manager meeting: '+mgr(hc),`${mgr(hc)} sees you as a ${r==='starter'?'starter':r==='rotation'?'rotation player':r==='bench'?'squad player':'youth team player'} next season at ${hc.name}. ${r==='starter'?'He wants to build the side around you.':r==='rotation'?'He expects you to push for a place.':r==='bench'?'He suggests going out on loan for minutes.':'He wants you to keep learning in the U18s.'}`);
   logArch('Met '+mgr(hc));
 }
 function matchDay(w){let d=new Date(Date.UTC(ST.season,7,15));while(d.getUTCDay()!==6)d=new Date(d.getTime()+864e5);return new Date(d.getTime()+(w-1)*7*864e5)}

@@ -104,7 +104,7 @@ function vStream(){
 }
 function roleBadge(){
   const me=ST.me;if(me.role==='youth'||me.cl<0)return'<span class="pill tag">Academy</span>';
-  const ps=selData().ps,b=ps>=.92?['Undisputed #1','hot']:ps>=.7?['Starter','good']:ps>=.3?['Rotation','']:['Reserve','bad'];
+  const ps=playProbs('lg').ps,b=ps>=.92?['Undisputed #1','hot']:ps>=.7?['Starter','good']:ps>=.3?['Rotation','']:['Reserve','bad'];
   return`<span class="pill tag ${b[1]}">${b[0]}</span>`;
 }
 function vCompRows(){
@@ -163,12 +163,12 @@ function vWatch(){
 
 function vH2H(){
   const me=ST.me;if(me.role==='youth'||me.cl<0)return G('pad s12',`${ico('⚔','Competition for my place')}<div class="m">You are in the academy side. Once you join the first team, the players you compete with appear here.</div>`);
-  const sd=selData(),f2=x=>x==null?'-':x.toFixed(2),rows=sd.rows.slice(0,sd.k+2),m=sd.me,ps=Math.round(sd.ps*100);
+  const sd=selData(),f2=x=>x==null?'-':x.toFixed(2),rows=sd.rows.slice(0,sd.k+2),m=sd.me,nf=nextFixObj(),ps=Math.round(startChance(nf?nf.k:'lg')*100);
   const beat=r=>[m.ovr>r.ovr,(m.avg||0)>(r.avg||0),m.ga>r.ga].filter(Boolean).length;
-  const need=sd.margin>=0?`You are ahead of the shirt by ${sd.margin.toFixed(1)} points.`:`You need ${(-sd.margin).toFixed(1)} more selection points to win a starting place.`;
+  const need=sd.margin>=0?`You are ahead of the shirt by ${sd.margin.toFixed(1)} points.`:`You need ${(-sd.margin).toFixed(1)} more selection points to win a starting place.`,young=me.age<effBrk(me).s?' At your age the club still limits how often you start.':'';
   return G('pad s12',`${ico('⚔','Competition for my place',pname(me))}
   <div class="grid2" style="grid-template-columns:repeat(3,1fr)"><div class="tile">${kk('Chance to start')}<b class="n">${ps}%</b></div><div class="tile">${kk('Minutes per game')}<b class="n">${m.ap?Math.round(m.mn/m.ap):0}</b></div><div class="tile">${kk('Starts / games played')}<b class="n">${m.st}/${m.ap}</b></div></div>
-  <div class="quote mt"><b>${need}</b><br><span class="m">The manager picks on form as well as ability: ${ST.me.role==='starter'?'you are first choice':ST.me.role==='rotation'?'you are in the rotation':'you are on the bench'}. A better average rating or more goal involvements than the player in front wins you minutes.</span></div>
+  <div class="quote mt"><b>${need}</b><br><span class="m">The manager picks on form as well as ability: ${ST.me.role==='starter'?'you are first choice':ST.me.role==='rotation'?'you are in the rotation':'you are on the bench'}. A better average rating or more goal involvements than the player in front wins you minutes.${young}</span></div>
   <div style="overflow-x:auto" class="mt"><table class="tb"><tr><th>Player</th><th class="r">Age</th><th class="r">OVR</th><th class="r">Avg rating</th><th class="r">G+A / game</th><th class="r">Apps</th><th class="r">Sel.</th><th class="r">You win</th></tr>
   <tr class="me"><td>${esc(me.name)} · YOU</td><td class="r">${me.age}</td><td class="r">${m.ovr}</td><td class="r">${m.avg?rb(m.avg):'-'}</td><td class="r">${f2(m.ga)}</td><td class="r">${m.ap}</td><td class="r">${sd.mySel.toFixed(1)}</td><td></td></tr>
   ${rows.map((r,i)=>`<tr><td>${plink(r.p)}${i<sd.k?' <span class="pill">Starter</span>':''}</td><td class="r">${r.p.age}</td><td class="r">${r.ovr}</td><td class="r">${r.avg?rb(r.avg):'-'}</td><td class="r">${f2(r.ga)}</td><td class="r">${r.ap}</td><td class="r">${r.sel.toFixed(1)}</td><td class="r">${beat(r)} of 3</td></tr>`).join('')}</table></div>

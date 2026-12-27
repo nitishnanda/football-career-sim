@@ -40,6 +40,9 @@ jobs:
       - name: Engine bridge test (three seasons through GAME, no browser code)
         run: node test/bridge.js
 
+      - name: Careers that start in 2013
+        run: node test/history.js
+
       - name: Build
         run: |
           python3 scripts/build.py

@@ -164,6 +164,9 @@ const canSwitch=(x,pos)=>{if(x.pos==='CM'&&(pos==='AM'||pos==='DM'))return true;
 function addReal(g,c,list){
   const L=list.map(([t,d,pos,by,nat,caps,no,v,m,pid,gs,asr,pf,evm])=>({gs,asr,pf,evm:evm||0,fx:pid!==0&&hasPosFix(t.replace(/\s*\(.*\)$/,'')),n:t.replace(/\s*\(.*\)$/,''),pos:pid!==0?posFix(t.replace(/\s*\(.*\)$/,''),pos):pos,age:clamp(ST.season-by,16,42),nat:nat==='United States'?'USA':(nat||LGN[c.lg].nat),caps,v:v||0,m:m||0,q:caps+(v||0)*2+(m||0)/20+(no>0&&no<=11?12:no>0&&no<=25?6:0)}));
   L.forEach(x=>{if(x.age>=24&&x.age<=31)x.q+=4});
+  // Among the real squads of the past, a club without one has today's squad. Whoever was not 16 yet, or is in a real squad, is a made-up player of the club's level instead
+  const H=realSquads();
+  if(H&&!H[c.id])L.forEach((x,i)=>{if(list[i][3]>ST.season-16||H.names.has(x.n))Object.assign(x,{n:'',mk:1,nat:'',caps:0,v:0,m:0,pf:null,gs:null,age:g.int(19,31),q:g.r()*10})});
   const cov=L.filter(x=>x.v>0).length/L.length;
   const cnt=p=>L.filter(x=>x.pos===p).length;
   for(const pos in NSL)while(cnt(pos)<NSL[pos]){let cv=null;for(const d of DON[pos]){if(cnt(d)<=NSL[d])continue;cv=L.filter(x=>x.pos===d&&!x.fx&&canSwitch(x,pos)).sort((a,b)=>a.q-b.q)[0];if(cv)break}if(!cv)break;cv.pos=pos;cv.conv=1}   // a converted player takes whichever flank the squad lacks
@@ -173,7 +176,7 @@ function addReal(g,c,list){
       const bump=x.caps>=80?5:x.caps>=50?3.5:x.caps>=25?2:x.caps>=10?1:0;
       let ovr=r<k?c.base+g.norm(0,3.2)+bump:c.base-4-2*Math.min(r-k,4)+g.norm(0,3)+bump*.5;
       if(x.age<22)ovr-=(22-x.age)*1.3;
-      if(!(x.v>0)&&cov>=.4&&x.m<400)ovr-=5+(x.age<21?4:0);  // no market value at a club that has them for its real players: fringe or academy
+      if(!(x.v>0)&&!x.mk&&cov>=.4&&x.m<400)ovr-=5+(x.age<21?4:0);  // no market value at a club that has them for its real players: fringe or academy
       // market value (EUR m) sets the rating when known; young players' values include potential, so they are discounted
       if(x.v>0)ovr=clamp(65+.9*Math.log(Math.max(x.v,.05)/5)/.155-(x.age<24?(24-x.age)*.9:0)+(pos==='GK'?3:0),c.base-14,c.base+14);
       // recent real performance (average match rating against his position, shrunk by minutes) moves the rating
@@ -182,7 +185,7 @@ function addReal(g,c,list){
       // potential: young players only keep the nominal growth if their real performances back it up
       let pa,gm;
       if(x.age<24){const rel=x.evm/(x.evm+600);gm=clamp(.8+.3*(x.pf||0)*rel-(x.evm<300?.1:0),.3,1.2);pa=Math.min(96,ovr/fAge(x.age,pos,null,[pkShiftOf(x.n),tkShiftOf(x.n),iqShiftOf(x.n)]))}
-      made.push({p:addPlayer(g,c,pos,ovr,x.age,pa,{n:x.n,nat:x.nat,gs:x.gs,asr:x.asr,pf:x.pf,gm}),n:x.n,conv:x.conv});
+      made.push({p:addPlayer(g,c,pos,ovr,x.age,pa,x.mk?null:{n:x.n,nat:x.nat,gs:x.gs,asr:x.asr,pf:x.pf,gm}),n:x.n,conv:x.conv});
     });
     // sides are settled once ratings are known, so the two players who start are one on each flank where possible
     if(SIDED[pos]){const it=made.sort((a,b)=>b.p.ovr-a.p.ovr),m=assignSides(it);for(const o of it)o.p.sd=m.get(o)}
@@ -203,17 +206,32 @@ function histDataFor(cid,fallback){
 // it, instead of the usual procedural ageing/retirement/AI-transfer machinery. Runs after rollWorld's own summer
 // so it has the final say; once ST.season runs past the last real season (2025) this simply finds nothing and the
 // normal procedural engine carries the world on exactly as it does for a 2026-start career.
+// the real squads of this season by club id, with everyone's name in names, or null when there are none
+let _RS=null;
+function realSquads(){
+  const H=REAL.hist&&REAL.hist[String(ST.season)];if(!H)return null;
+  if(!_RS||_RS.H!==H){_RS=Object.create(H);Object.defineProperties(_RS,{H:{value:H},names:{value:new Set(Object.values(H).flatMap(c=>c.p.map(p=>p[0])))}})}
+  return _RS;
+}
 function applyHistoricSeason(g){
   const H=REAL.hist&&REAL.hist[String(ST.season)];if(!H)return;
+  const names=realSquads().names;
+  for(const c of ST.W.clubs)if(!H[c.id]){   // nobody is at two clubs
+    const out=c.sq.filter(id=>names.has(ST.W.pl[id].n));if(!out.length)continue;
+    for(const id of out){ST.W.pl[id].cl=-1;ST.W.free.push(id)}
+    c.sq=c.sq.filter(id=>!out.includes(id));c._bp=null;c._av=null;fillSquad(g,c);
+  }
   for(const cid in H){
     const c=club(+cid);if(!c)continue;
     for(const id of c.sq){ST.W.pl[id].cl=-1;ST.W.free.push(id)}
     c.sq=[];c._bp=null;c._av=null;
     const hd=histDataFor(+cid,{ground:c.gd,manager:c.mgr});
+    if(c.id===ST.me.cl&&mgr(c)!==hd.manager)addMsg('club','New manager: '+hd.manager,hd.manager+' takes over from '+mgr(c)+' for the new season.');
     c.gd=hd.ground;c.mgr=hd.manager;
     addReal(g,c,hd.players);
     fillSquad(g,c);
   }
+  ST.W.q0=ST.W._q=topDist();ST.W._qs=ST.season;   // these are the real elite now, so they are this season's ceiling. The one from 2013, or a random shift, would cut them down at the first review
 }
 function genWorld(){
   const g=R(ST.seed+'|world'),RC=REAL.clubs;
@@ -267,7 +285,7 @@ function eliteCeiling(){
 function holdEliteTail(){
   const W=ST.W;if(!W.q0)return;
   const q=W._qs===ST.season&&W._q?W._q:(W._q=eliteCeiling(),W._qs=ST.season,W._q);
-  const P=W.pl.filter(p=>p&&p.cl>=0).sort((a,b)=>b.ovr-a.ovr);
+  const P=W.pl.filter(p=>p&&p.cl>=0).sort((a,b)=>b.ovr-a.ovr||(b.ovf||b.ovr)-(a.ovf||a.ovr));
   for(let i=0;i<Math.min(QN,P.length);i++){const c=Math.round(q[i]);if(P[i].ovr>c){P[i].ovr=c;P[i].o0=c}}
 }
 /* System effect: what a club gets beyond its players (coaching, cohesion, style), as a shift in its goal rates (ea attack, ed defence).
@@ -307,5 +325,6 @@ function rollWorld(){
   if(!W.q0)W.q0=topDist();   // older saves: anchor on the current world
   holdEliteTail();
   applyHistoricSeason(g);
+  tellMoves();
   rollWages(g);
 }
