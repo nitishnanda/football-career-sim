@@ -186,7 +186,7 @@ function vImpact(){
   return G('pad s12',`${ico('🛡','Performance profile','Per game')}<div class="grid2" style="grid-template-columns:repeat(3,1fr)">${pt('Shots',(sh/ap).toFixed(1),sh+' total')}${pt('Key passes',(clubSS(me,'kp')/ap).toFixed(1),clubSS(me,'kp')+' total')}${pt('Pass accuracy',clubSS(me,'pa')?Math.round(clubSS(me,'pc')/clubSS(me,'pa')*100)+'%':'-',clubSS(me,'pc')+'/'+clubSS(me,'pa'))}${pt('xG',(+clubSS(me,'xg')).toFixed(1),'vs '+clubSS(me,'g')+' goals')}${pt('xA',(+clubSS(me,'xa')).toFixed(1),'vs '+clubSS(me,'a')+' assists')}${pt('Clean sheets',clubSS(me,'cs'),'team, when you play')}</div>`);
 }
 function vHofCard(){
-  return G('pad s12',`${ico('🏆','Past seasons across Europe')}${ST.hof.length?`<div style="overflow-x:auto"><table class="tb"><tr><th></th><th>Champions League</th><th>Europa League</th><th>Ballon d'Or</th></tr>${ST.hof.slice().reverse().map(h=>`<tr><td>${h.s}</td><td>${esc(h.ucl)}</td><td>${esc(h.uel)}</td><td class="${h.bdo.me?'b':''}">${esc(h.bdo.n)} <span class="m">${esc(h.bdo.c)}</span></td></tr>`).join('')}</table></div>`:'<div class="m sm">History builds season by season.</div>'}`);
+  return G('pad s12',`${ico('🏆','Past seasons across Europe')}${ST.hof.length?`<div style="overflow-x:auto"><table class="tb"><tr><th></th><th>Champions League</th><th>Europa League</th><th>Conference League</th><th>Ballon d'Or</th></tr>${ST.hof.slice().reverse().map(h=>`<tr><td>${h.s}</td><td>${esc(h.ucl)}</td><td>${esc(h.uel)}</td><td>${esc(h.uecl||'–')}</td><td class="${h.bdo.me?'b':''}">${esc(h.bdo.n)} <span class="m">${esc(h.bdo.c)}</span></td></tr>`).join('')}</table></div>`:'<div class="m sm">History builds season by season.</div>'}`);
 }
 
 let SMF='all';

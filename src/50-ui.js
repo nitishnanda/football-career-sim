@@ -222,14 +222,14 @@ const ME_POSLABEL=()=>({GK:'Goalkeeper',CB:'Defender',FB:pname(ST.me),DM:'Midfie
 function zc(lg,i,n){
   if(i<0)return'';
   const l=LGN[lg],sib=LGN.filter(x=>x.country===l.country),top=Math.max(...sib.map(x=>x.tier));
-  if(l.tier===1){const k=euPlace(lg,i);return k?{ucl:'z1',uel:'z2'}[k]:i>=n-3?'z3':''}
+  if(l.tier===1){const k=euPlace(lg,i);return k?{ucl:'z1',uel:'z2',uecl:'z4'}[k]:i>=n-3?'z3':''}
   const nx=sib.filter(x=>x.tier===l.tier+1).length,dn=l.tier===top?0:(nx>1?nx*2:3),up=sib.filter(x=>x.tier===l.tier).length>1?2:3;
   return i<up?'z1':dn&&i>=n-dn?'z3':'';
 }
 function vTableL(lg,hl){
   const t=table(lg),n=t.length;
   return`<table class="tb"><tr><th>#</th><th>Club</th><th class="r">P</th>${COMPACT?'':'<th class="r">W</th><th class="r">D</th><th class="r">L</th>'}<th class="r">GD</th><th class="r">Pts</th>${COMPACT?'':'<th>Last 5</th>'}</tr>${t.map((c,i)=>`<tr class="${c.id===hl?'me':''} ${zc(lg,i,n)&&zc(lg,i,n)!==zc(lg,i-1,n)||(zc(lg,i,n)===''&&zc(lg,i-1,n)&&i>0)?'cut':''}"><td><span class="zone ${zc(lg,i,n)}"></span>${i+1}</td><td>${clink(c)}</td><td class="r">${c.t.w+c.t.d+c.t.l}</td>${COMPACT?'':`<td class="r">${c.t.w}</td><td class="r">${c.t.d}</td><td class="r">${c.t.l}</td>`}<td class="r">${c.t.gf-c.t.ga>0?'+':''}${c.t.gf-c.t.ga}</td><td class="r b">${c.t.p}</td>${COMPACT?'':`<td>${dots(c.f)}</td>`}</tr>`).join('')}</table>
-  <div class="row wr mt mono sm m">${LGN[lg].tier===1?'<span><span class="zone z1"></span>Champions League</span><span><span class="zone z2"></span>Europa League</span><span><span class="zone z3"></span>Relegation</span>':'<span><span class="zone z1"></span>Promotion</span><span><span class="zone z3"></span>Relegation</span>'}</div>`;
+  <div class="row wr mt mono sm m">${LGN[lg].tier===1?'<span><span class="zone z1"></span>Champions League</span><span><span class="zone z2"></span>Europa League</span>'+(euNext(lg).some(x=>x[0]==='uecl'&&x[1])?'<span><span class="zone z4"></span>Conference League</span>':'')+'<span><span class="zone z3"></span>Relegation</span>':'<span><span class="zone z1"></span>Promotion</span><span><span class="zone z3"></span>Relegation</span>'}</div>`;
 }
 function euOdds(a,b){return 1/(1+Math.exp(-.12*(strength(pickXI(club(a),R('o|'+a))).o-strength(pickXI(club(b),R('o|'+b))).o)))}
 function tieRow(t,hl){
@@ -336,7 +336,7 @@ function vCareer(){
   ${vTrain()}${vRadar()}${vLog()}
   ${vCabinet()}
   ${vAwardCabinet()}
-  ${G('pad s12',`<h2>Past seasons across Europe</h2>${ST.hof.length?`<table class="tb"><tr><th></th><th>Champions League</th><th>Europa League</th><th>Ballon d'Or</th></tr>${ST.hof.slice().reverse().map(h=>`<tr><td>${h.s}</td><td>${esc(h.ucl)}</td><td>${esc(h.uel)}</td><td class="${h.bdo.me?'b':''}">${esc(h.bdo.n)} <span class="m">${esc(h.bdo.c)}</span></td></tr>`).join('')}</table>`:'<div class="m sm">History builds season by season.</div>'}`)}</div>`;
+  ${G('pad s12',`<h2>Past seasons across Europe</h2>${ST.hof.length?`<table class="tb"><tr><th></th><th>Champions League</th><th>Europa League</th><th>Conference League</th><th>Ballon d'Or</th></tr>${ST.hof.slice().reverse().map(h=>`<tr><td>${h.s}</td><td>${esc(h.ucl)}</td><td>${esc(h.uel)}</td><td>${esc(h.uecl||'–')}</td><td class="${h.bdo.me?'b':''}">${esc(h.bdo.n)} <span class="m">${esc(h.bdo.c)}</span></td></tr>`).join('')}</table>`:'<div class="m sm">History builds season by season.</div>'}`)}</div>`;
 }
 
 /* ---------- youth / retired ---------- */
@@ -378,7 +378,7 @@ function vModal(){
     const r=p.row;
     h=`${kk('Season review')}<h1>${p.s}</h1><div class="grid"><div class="tile">${kk('Apps')}<b class="n">${r.ap}${r.y?' +'+r.y.ap:''}</b></div><div class="tile">${kk('Goals')}<b class="n">${r.g}</b></div><div class="tile">${kk('Assists')}<b class="n">${r.a}</b></div><div class="tile">${kk('Avg rating')}<b class="n">${r.avg?r.avg.toFixed(2):'-'}</b></div></div>
     ${p.hon.length?`<div class="mt">🏆 ${p.hon.map(esc).join(' · ')}</div>`:''}${p.aw.length?`<div class="b" style="margin-top:6px">${p.aw.map(esc).join(' · ')}</div>`:''}
-    <h2 class="mt2">Champions</h2><div class="sm">${LGN.slice(0,NTOP).map((l,i)=>`${l.s}: <b>${esc(p.H.champs[i])}</b>`).join(' · ')}<br>Champions League: <b>${esc(p.H.ucl)}</b> · Europa League: <b>${esc(p.H.uel)}</b></div>
+    <h2 class="mt2">Champions</h2><div class="sm">${LGN.slice(0,NTOP).map((l,i)=>`${l.s}: <b>${esc(p.H.champs[i])}</b>`).join(' · ')}<br>Champions League: <b>${esc(p.H.ucl)}</b> · Europa League: <b>${esc(p.H.uel)}</b>${p.H.uecl?` · Conference League: <b>${esc(p.H.uecl)}</b>`:''}</div>
     <h2 class="mt2">Ballon d'Or ${p.rank?kk('you finished '+ord(p.rank)):''}</h2>${p.bdo.slice(0,5).map((x,i)=>`<div class="lrow ${x.me?'me':''}"><span class="no">${i+1}</span><div class="g1"><b>${esc(x.n)}</b><br>${kk(esc(x.c))}</div><b class="mono">${x.sc}</b></div>`).join('')}
     <button class="btn full" style="text-align:center" data-a="rev">Review your options →</button>`}
   return`<div class="modal"><section class="glass">${h}</section></div>`;

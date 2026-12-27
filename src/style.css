@@ -129,7 +129,7 @@ h3{margin:0 0 10px;font:700 11px var(--sans);letter-spacing:.09em;text-transform
 .tb tr.grp td{font:700 12px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--mu);background:rgba(255,255,255,.025);border-top:1px solid rgba(255,255,255,.09)}
 .tb .r{text-align:right}
 .zone{display:inline-block;width:4px;height:16px;border-radius:2px;vertical-align:middle;margin-right:8px}
-.z1{background:var(--good)}.z2{background:#3aa0c9}.z3{background:var(--badc)}
+.z1{background:var(--good)}.z2{background:#3aa0c9}.z3{background:var(--badc)}.z4{background:#5fae6d}
 .bar{height:7px;background:rgba(255,255,255,.08);border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;border-radius:6px;background:var(--hot)}
 .lrow{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:14px;margin-bottom:6px;background:var(--card)}
 .lrow.me{background:rgba(255,180,84,.1);box-shadow:inset 0 0 0 1px rgba(255,180,84,.4)}

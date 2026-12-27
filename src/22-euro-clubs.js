@@ -62,6 +62,8 @@ function euroField(big){
   for(const n in big)line[n]=big[n].slice();for(const n of XCO)line[n]=X.filter(x=>x.lg===n).map(x=>x.id);
   const K=['ucl','uel','uecl'].filter(k=>P[k]);   // the best clubs first
   for(const k of K){out[k]=[];for(const n of CO.concat(XCO))out[k].push(...(line[n]||[]).splice(0,P[k][n]||0))}
+  // whoever won the Conference League plays in the Europa League, wherever he finished in his own league
+  const won=ST.eu&&ST.eu.uecl&&ST.eu.uecl.win;if(won!=null&&club(won)&&!out.ucl.includes(won)&&!out.uel.includes(won)){out.uel.push(won);if(out.uecl)out.uecl=out.uecl.filter(id=>id!==won)}
   // up to six of a country in one competition, the most there has been, and more only when no other club is left: the draw has to keep them apart
   const used=new Set(Object.values(out).flat()),rest=X.filter(x=>!used.has(x.id));
   for(const k of K)for(let most=6;out[k].length<P[k].size&&rest.length;){const i=rest.findIndex(x=>out[k].filter(id=>club(id).lg===x.lg).length<most);if(i<0)most++;else out[k].push(rest.splice(i,1)[0].id)}

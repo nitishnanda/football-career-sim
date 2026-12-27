@@ -267,7 +267,7 @@ function closePend(){
 }
 
 /* ---------- awards ---------- */
-// how far a club got in Europe this season: Champions League rounds count most, Europa League far less
+// how far a club got in Europe this season: Champions League rounds count most, the Europa League far less and the Conference League least
 // individual output + visibility (a player whose club is not in Europe is far less likely to be voted for) + team success + star reputation
 // Weights fitted (scratch fit over 84 simulated seasons) so the positions of winners and top-3 finishers match the real
 // Ballon d'Or 1995-2025: winners ~38 percent strikers, 30 wingers, 14 attacking mids, 9 central/holding mids, 7 centre-backs.
@@ -314,7 +314,7 @@ function clubCompStatus(cid){
 function finishSeason(){
   managerReview(false);
   const W=ST.W,me=ST.me,lab=label(ST.season),ss=me.ss,L=ss.lg,C=ss.cup,E=ss.eu,Y=ss.yth;
-  const tabs=LGN.map((_,i)=>table(i)),champ=tabs.map(t=>t[0].id),ucl=ST.eu.ucl.win,uel=ST.eu.uel.win,cups=ST.cup.map(c=>c.win);
+  const tabs=LGN.map((_,i)=>table(i)),champ=tabs.map(t=>t[0].id),ucl=ST.eu.ucl.win,uel=ST.eu.uel.win,uecl=ST.eu.uecl?ST.eu.uecl.win:null,cups=ST.cup.map(c=>c.win);
   const tb=id=>(champ.includes(id)?4:0)+eurPts(id).pts+(cups.includes(id)?1.5:0),vis=id=>eurPts(id).eu?1:.75;
   const rows=[];
   for(const p of W.pl)if(p.cl>=0&&p.ap>=12&&club(p.cl).lg<NTOP)rows.push({n:p.n,c:p.cl,pos:p.pos,age:p.age,fk:p.fk?1:0,sc:pscore(p.pos,p.ap,p.g,p.a,p.rs/p.ap,p.eg,p.cs,tb(p.cl),p.ovr,vis(p.cl))});
@@ -334,6 +334,7 @@ function finishSeason(){
   if(L.ap>=10&&champ.includes(me.cl))hon.push(LGN[lgM].n);
   if(E.ap>=1&&me.cl===ucl)hon.push('Champions League');
   if(E.ap>=1&&me.cl===uel)hon.push('Europa League');
+  if(E.ap>=1&&me.cl===uecl)hon.push('Conference League');
   if(C.ap>=1&&cups.includes(me.cl))hon.push(LGN[lgM].cup);
   me.hon.push(...hon.map(t=>({t,s:lab,c:club(me.cl).name})));
   me.aw.push(...aw.map(t=>({t,s:lab})));
@@ -341,7 +342,7 @@ function finishSeason(){
   const avg=rn?rsum/rn:Y.rn?Y.rs/Y.rn:0;
   const row={s:lab,age:me.age,club:club(me.cl).name,loan:me.parent>=0,ap:tot,g:L.g+C.g+E.g,a:L.a+C.a+E.a,avg,ovr:me.ovr,hon:hon.length,rank,y:Y.ap?{ap:Y.ap,g:Y.g,a:Y.a}:null,by:ss.by};
   me.rows.push(row);
-  const H={s:lab,champs:tabs.map(t=>t[0].name),ucl:club(ucl).name,uel:club(uel).name,bdo:{n:rows[0].n,c:club(rows[0].c).name,me:!!rows[0].me},boots,top:tabs.map(t=>t.slice(0,3).map(c=>c.name))};
+  const H={s:lab,champs:tabs.map(t=>t[0].name),ucl:club(ucl).name,uel:club(uel).name,uecl:uecl==null?null:club(uecl).name,bdo:{n:rows[0].n,c:club(rows[0].c).name,me:!!rows[0].me},boots,top:tabs.map(t=>t.slice(0,3).map(c=>c.name))};
   ST.hof.push(H);
   ST.prev=tabs.map(t=>t.map(c=>c.id));ST.prevPpg={};
   for(const c of W.clubs)ST.prevPpg[c.id]=c.t.p/Math.max(1,c.t.w+c.t.d+c.t.l);

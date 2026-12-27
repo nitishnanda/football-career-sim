@@ -299,7 +299,6 @@ const GAME=(()=>{
   }
 
   /* ---------- league ---------- */
-  const EUL=[[100,'ucl'],[101,'uel']];   // the two European competitions sit beside the divisions, with the ids the website uses
   // of a tie over two games: the first score, then both added up
   const tieOut=t=>{const h=club(t.h).name,a=club(t.a).name,d=t.w!=null,l=t.l1;return{home:h,homeId:logo(h),homeNo:t.h,away:a,awayId:logo(a),awayNo:t.a,hg:d?t.hg:l?l[0]:null,ag:d?t.ag:l?l[1]:null,pens:!!t.pen,note:d?(t.pen?club(t.w).name+' won on penalties':l?'On aggregate':null):l?'After the first leg':null,played:d||!!l,winner:d?club(t.w).name:null,me:t.h===ST.me.cl||t.a===ST.me.cl}};
   const rowOut=(c,t,i,p,zone)=>({pos:i+1,club:c.name,clubId:logo(c.name),clubNo:c.id,p,w:t.w,d:t.d,l:t.l,gd:t.gf-t.ga,pts:t.p,me:c.id===ST.me.cl,group:null,zone:zone||null});
@@ -356,7 +355,7 @@ const GAME=(()=>{
       out.leaders=leaders(list);
     }
     if(on('cups')&&ST.cup){
-      const own=k=>me.cl>=0&&LGN[club(me.cl).lg].country===LGN[lg].country&&inEu(k,me.cl)&&(euAlive(k,me.cl)||!(ST.eu.uel&&k==='ucl'&&inEu('uel',me.cl))),ks=euKeys(),top=ks.find(own)||ks[0];   // the European cup his own club is in comes first
+      const own=k=>me.cl>=0&&LGN[club(me.cl).lg].country===LGN[lg].country&&inEu(k,me.cl),ks=euKeys(),top=ks.find(k=>own(k)&&euAlive(k,me.cl))||ks.filter(own).pop()||ks[0];   // the European cup his own club is in comes first
       out.cups=[euCup(top,LGN[lg].country),homeCup(topLg(lg)),...ks.filter(k=>k!==top).map(k=>euCup(k,LGN[lg].country))].filter(Boolean);
       const tl=topLg(lg),cp=ST.cup[tl],n=cp.rounds.length,next=n<cp.nr?cupDraw(tl,n).ties:null,draw=next&&next.length,i=draw?n:n-1;   // the next draw, or the final once it is over
       out.cup={name:LGN[tl].cup,status:me.cl>=0&&LGN[club(me.cl).lg].country===LGN[lg].country?cupSay(tl):n+' of '+cp.nr+' rounds played',round:cp.names[i]||null,winner:cp.win!=null?club(cp.win).name:null,ties:(draw?next:cp.rounds[i]||[]).map(tieOut)};
@@ -406,10 +405,10 @@ const GAME=(()=>{
   }
   // tab (table, matches, leaders, cups) fills only that part, which is quicker; without it everything is filled
   function league(o){
-    const c=mine(),want=o.lg!=null?+o.lg:c?c.lg+(in18()?1000:0):0,eu=EUL.find(x=>x[0]===want),yth=ST.phase==='play'&&!!LGN[want-1000],lg=yth?want-1000:LGN[want]?want:0,tabs=['table','matches','leaders','cups'],on=t=>!tabs.includes(o.tab)||o.tab===t;
+    const c=mine(),want=o.lg!=null?+o.lg:c?c.lg+(in18()?1000:0):0,eu=euMenu().find(x=>x[0]===want),yth=ST.phase==='play'&&!!LGN[want-1000],lg=yth?want-1000:LGN[want]?want:0,tabs=['table','matches','leaders','cups'],on=t=>!tabs.includes(o.tab)||o.tab===t;
     const home=c?LGN[c.lg].country:CO[0],near=l=>l.country===home?-1:CO.indexOf(l.country);   // his own country first
     const young=ST.phase==='play'?LGN.map((l,i)=>({id:1000+i,name:u18Name(i),country:l.country,tier:l.tier+10})).filter(x=>x.tier===11||c&&x.id===1000+c.lg):[];   // after the divisions: the top U18 league of each country, and his own club's
-    const out={leagues:LGN.map((l,id)=>({id,name:l.n,country:l.country,tier:l.tier})).concat(young).sort((a,b)=>near(a)-near(b)||a.tier-b.tier).concat(EUL.map(([id,k])=>({id,name:EUN[k],country:'Europe',tier:1}))),
+    const out={leagues:LGN.map((l,id)=>({id,name:l.n,country:l.country,tier:l.tier})).concat(young).sort((a,b)=>near(a)-near(b)||a.tier-b.tier).concat(euMenu().map(([id,k])=>({id,name:EUN[k],country:'Europe',tier:1}))),
       table:[],tableNote:null,rounds:[],matches:[],matchNote:null,leaders:{goals:[],assists:[],rating:[]},cup:null,cups:[],race:[],young:[]};
     if(on('leaders')&&ST.me.ss&&!yth){
       // the ones the chances are shared between, and me wherever I am
@@ -422,7 +421,7 @@ const GAME=(()=>{
   const groups=()=>ST.me.pos==='GK'||!ST.me.sub?(ST.me.pos==='GK'?GKK:OUTK).map(k=>[k,[]]):GROUPS;
   const focusKeys=()=>groups().flatMap(([k,l])=>l.length?l:[k]);
   // the biggest first, in the order of the website's cabinet: Europe and the national team, the top divisions, the cups, then the lower divisions
-  const HONOURS=[['ucl','Champions League'],['wc','World Cup'],['euro','European Championship'],...LGN.filter(l=>l.tier===1).map(l=>['league',l.n]),['uel','Europa League'],...Object.values(CUPN).map(n=>['cup',n]),...LGN.filter(l=>l.tier>1).sort((a,b)=>a.tier-b.tier).map(l=>['league',l.n])];
+  const HONOURS=[['ucl','Champions League'],['wc','World Cup'],['euro','European Championship'],...LGN.filter(l=>l.tier===1).map(l=>['league',l.n]),['uel','Europa League'],['uecl','Conference League'],...Object.values(CUPN).map(n=>['cup',n]),...LGN.filter(l=>l.tier>1).sort((a,b)=>a.tier-b.tier).map(l=>['league',l.n])];
   const AWARDS=[['bdo',"Ballon d'Or"],['kopa','Kopa Trophy'],['gboy','Golden Boy'],['yashin','Yashin Trophy'],['gboot','Golden Boot'],['potsn','Player of the Season']];
   function trophies(){
     // an award of a league is stored as "PL Golden Boot": the leagues share one tile, and each says when he won it there
@@ -597,7 +596,7 @@ const GAME=(()=>{
     const r=p.row,u18=!r.ap&&r.y,g=u18?r.y:r,n=p.rein,agent=ST.inbox.find(m=>m.t==='agent'&&m.s.startsWith(p.s));
     return{type,title:p.s+' season review',text:p.rank&&p.rank<=30?"You finished "+ordE(p.rank)+" in the Ballon d'Or. Choose what happens next.":'The season is over. Choose what happens next.',
       stats:statList([['Apps',g.ap],['Goals',g.g],['Assists',g.a],['Rating',r.avg?r.avg.toFixed(2):'–']]),honours:p.hon.slice(),awards:p.aw.slice(),
-      champions:LGN.slice(0,NTOP).map((l,i)=>({name:l.n,club:p.H.champs[i]})).concat([{name:'Champions League',club:p.H.ucl},{name:'Europa League',club:p.H.uel}]),
+      champions:LGN.slice(0,NTOP).map((l,i)=>({name:l.n,club:p.H.champs[i]})).concat([{name:'Champions League',club:p.H.ucl},{name:'Europa League',club:p.H.uel}]).concat(p.H.uecl?[{name:'Conference League',club:p.H.uecl}]:[]),
       ballonDor:p.bdo.map(x=>({name:x.n,club:x.c,me:!!x.me})),decisionsLeft:ST.bud,canAdvise:ST.bud>=1,agent:agent?agent.body:null,
       reinvention:n?{title:n.title,text:n.body,options:n.opts.map((o,index)=>({index,title:o.arch+' ('+plab({pos:o.pos,sd:me.sd})+')',text:'Overall now '+o.ovr+', about '+o.p3+' in three years (about '+n.stay+' if you stay as you are). '+o.why}))}:null,
       options:p.opts.map((o,i)=>o.rej?null:offerOut(o,i)).filter(Boolean)};

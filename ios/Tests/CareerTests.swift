@@ -160,7 +160,7 @@ import UIKit
 
     /// Every kind of trophy the game can send has an icon that exists.
     @Test func everyTrophyHasAnIcon() {
-        for key in ["ucl", "wc", "euro", "league", "uel", "cup", "bdo", "kopa", "gboy", "yashin", "gboot", "potsn", "trophy", "award"] {
+        for key in ["ucl", "wc", "euro", "league", "uel", "uecl", "cup", "bdo", "kopa", "gboy", "yashin", "gboot", "potsn", "trophy", "award"] {
             for kind in ["trophy", "award"] {
                 let icon = CareerData.Trophy(key: key, name: "", kind: kind, count: 1, won: []).icon
                 #expect(UIImage(systemName: icon) != nil, "\(key): \(icon)")

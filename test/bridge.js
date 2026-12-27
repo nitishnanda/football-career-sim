@@ -603,7 +603,7 @@ const tests={
     const G=engine();assert.equal(G.view('browse'),null);G.start({name:'Browser',nat:'England',pos:'W',side:'L',tier:3,seed:'bridge'});toPro(G);G.act('cont');for(let i=0;i<9;i++)if(G.view('pending'))answer(G,G.view('pending'),stay);else G.act('next');
     const b=G.view('browse');assert.equal(b.summary,'324 clubs across 16 divisions');
     assert.deepEqual(b.countries.map(x=>[x.key,x.text]),[['England','Premier League down to League Two'],['Spain','La Liga, La Liga 2, Primera Federación'],['Germany','Bundesliga, 2. Bundesliga, 3. Liga'],['Italy','Serie A, Serie B'],['France','Ligue 1, Ligue 2, Ligue 3']]);
-    assert.deepEqual(b.europe.map(x=>[x.name,x.text]),[['Champions League','League phase'],['Europa League','League phase']]);
+    assert.deepEqual(b.europe.map(x=>[x.name,x.text]),[['Champions League','League phase'],['Europa League','League phase'],['Conference League','League phase']]);
     const seen=new Set(),men=new Set();
     for(const{key}of b.countries)for(const g of G.view('place',{key}).groups)for(const c of g.clubs){
       const v=G.view('club',{id:c.id});seen.add(c.id);assert.equal(v.name,c.name);assert.ok(v.summary.startsWith(g.name),v.summary);
@@ -614,7 +614,7 @@ const tests={
       const r=v.results[0],o=G.view('club',{id:r.id}).results[0];assert.deepEqual([o.id,o.gf,o.ga,o.home],[c.id,r.ga,r.gf,!r.home],'both clubs tell the same story');
     }
     assert.equal(seen.size,324);assert.ok(men.size>7000,men.size+' players');
-    for(const x of['ucl','uel'])for(const c of G.view('place',{key:x}).groups[0].clubs)assert.ok(c.id>=1000||seen.has(c.id));
+    for(const x of['ucl','uel','uecl'])for(const c of G.view('place',{key:x}).groups[0].clubs)assert.ok(c.id>=1000||seen.has(c.id));
     // my own row leads to my own page, and only my club has me
     const me=G.view('search',{q:'browser'}).players.find(x=>x.me);assert.equal(me.id,null);assert.equal(me.job,'Left winger');
     const mine=G.view('player',{name:'Browser'});assert.equal(mine.me,true);const c=G.view('club',{id:mine.club.id});assert.equal(c.me,true);
@@ -769,14 +769,14 @@ const H=engine();assert.equal(H.load(unpack(good)),true,'the plain JSON file the
     const{G,all}=schedule();G.start({name:'Fair',nat:'England',pos:'ST',tier:3,seed:'fair'});toPro(G);
     for(let y=0;y<3;y++){balanced(all());const at=G.view('season').player.age;while(G.view('season').player.age===at){const p=G.view('pending');if(p)answer(G,p,stay);else G.act('ssn')}}
   },
-  'in both European competitions no club has more than two league-phase games in a row at home or away, and every club has four at home'(){
+  'in the European competitions no club has more than two league-phase games in a row at home or away, and every club has half of them at home'(){
     const{G,st}=schedule();G.start({name:'Europe',nat:'England',pos:'ST',tier:3,seed:'europe'});toPro(G);
     for(let y=0;y<3;y++){
-      for(const k of['ucl','uel']){
-        const{teams,lp:{fx}}=st().eu[k],at={},met=new Set();assert.equal(teams.length,36);assert.equal(fx.length,8);
+      for(const k of['ucl','uel','uecl']){
+        const{teams,lp:{fx}}=st().eu[k],at={},met=new Set(),N=k==='uecl'?6:8;assert.equal(teams.length,36);assert.equal(fx.length,N);
         fx.forEach((ms,r)=>{assert.equal(new Set(ms.flat()).size,36,k+' game '+(r+1)+': a club plays twice');for(const[h,a]of ms){at[h]=(at[h]||'')+'H';at[a]=(at[a]||'')+'A';met.add(Math.min(h,a)+'-'+Math.max(h,a))}});
-        assert.equal(met.size,144,k+': a pair meets twice');
-        for(const id of teams){assert.ok(!/HHH|AAA/.test(at[id]),k+': '+at[id]);const n=at[id].split('H').length-1;assert.equal(n,4,k+': home games')}
+        assert.equal(met.size,18*N,k+': a pair meets twice');
+        for(const id of teams){assert.ok(!/HHH|AAA/.test(at[id]),k+': '+at[id]);const n=at[id].split('H').length-1;assert.equal(n,N/2,k+': home games')}
       }
       const age=G.view('season').player.age;while(G.view('season').player.age===age){const p=G.view('pending');if(p)answer(G,p,stay);else G.act('ssn')}
     }
@@ -805,7 +805,7 @@ const H=engine();assert.equal(H.load(unpack(good)),true,'the plain JSON file the
     assert.ok(seen,'no cup fixture ever listed');
   },
   'the league screen: a line under every group of places, and the clubs above and below it really go there'(){
-    const{G,where}=new Function(js+'\nreturn{G:GAME,where:n=>{const c=ST.W.clubs.find(x=>x.name===n);return{lg:LGN[c.lg].n,eu:ST.eu.ucl.teams.includes(c.id)?"ucl":ST.eu.uel.teams.includes(c.id)?"uel":null}}}')();
+    const{G,where}=new Function(js+'\nreturn{G:GAME,where:n=>{const c=ST.W.clubs.find(x=>x.name===n);return{lg:LGN[c.lg].n,eu:["ucl","uel","uecl"].find(k=>ST.eu[k].teams.includes(c.id))||null}}}')();
     G.start({name:'Lines',nat:'England',pos:'ST',tier:3,seed:'bridge'});toPro(G);
     const ids=G.view('league').leagues.filter(l=>l.id<100).map(l=>l.id);
     // how many clubs each kind of place has: Champions League, Europa League, up, down
@@ -833,9 +833,9 @@ const H=engine();assert.equal(H.load(unpack(good)),true,'the plain JSON file the
     while(G.view('season').player.role==='Youth team'||!G.view('season').table[0].p){const p=G.view('pending');if(p)answer(G,p,stay);else G.act(G.view('season').player.role==='Youth team'?'ssn':'blk')}
     if(G.view('pending'))answer(G,G.view('pending'),stay);
     const l=G.view('league'),s=G.view('season'),mine=l.leagues.find(x=>x.name===s.league);
-    assert.equal(l.name,s.league);assert.equal(l.when,s.when);assert.equal(l.leagues[0].country,mine.country,'his own country comes first');assert.deepEqual(l.leagues.slice(-2).map(x=>x.name),['Champions League','Europa League']);
+    assert.equal(l.name,s.league);assert.equal(l.when,s.when);assert.equal(l.leagues[0].country,mine.country,'his own country comes first');assert.deepEqual(l.leagues.slice(-3).map(x=>x.name),['Champions League','Europa League','Conference League']);
     assert.deepEqual([...new Set(l.leagues.map(x=>x.country))].length,6);assert.equal(l.leagues.map(x=>x.country).filter((c,i,a)=>c!==a[i-1]).length,6,'each country in one piece');
-    assert.equal(l.leagues.filter(x=>x.id<1000).length,18);const kids=l.leagues.filter(x=>x.id>=1000);assert.ok(kids.length>=5&&kids.length<=6&&kids.every(x=>x.name.startsWith('U18 ')));
+    assert.equal(l.leagues.filter(x=>x.id<1000).length,19);const kids=l.leagues.filter(x=>x.id>=1000);assert.ok(kids.length>=5&&kids.length<=6&&kids.every(x=>x.name.startsWith('U18 ')));
     const done=l.table[0].p;assert.deepEqual([...new Set(l.matches.map(m=>m.round))],[done+1,done]);assert.deepEqual([l.rounds.length,l.rounds[0]],[(l.table.length-1)*2,{round:1,name:'Matchday 1'}]);
     for(const m of l.matches)assert.equal(m.played,m.hg!==null);
     for(const{id}of l.leagues){const v=G.view('league',{lg:id});for(const r of v.rounds){const m=G.view('league',{lg:id,tab:'matches',round:r.round}).matches;assert.ok(m.length&&m.every(x=>x.round===r.round&&x.name===r.name),v.name+' '+r.name)}}
@@ -846,18 +846,18 @@ const H=engine();assert.equal(H.load(unpack(good)),true,'the plain JSON file the
     while(G.view('season').player.role==='Youth team'){const p=G.view('pending');if(p)answer(G,p,stay);else G.act('ssn')}
     for(let seasons=0;seasons<3&&n<400;n++){
       const club=G.view('season').player.club,l=G.view('league',{tab:'cups'});
-      assert.deepEqual(l.cups.map(c=>c.name).sort(),['Champions League','Europa League',l.cup.name].sort());assert.ok(l.cups.every(c=>c.rows.length));
+      assert.deepEqual(l.cups.map(c=>c.name).sort(),['Champions League','Europa League','Conference League',l.cup.name].sort());assert.ok(l.cups.every(c=>c.rows.length));
       const fa=l.cups.find(c=>c.name===l.cup.name),row=fa.rows.find(x=>x.title===club)||fa.rows.find(x=>x.title==='Winners'&&x.value===club&&(x.value='Winners'));assert.match(fa.rows[0].value,/^\d of \d$/);assert.ok(row);assert.ok(!/the round \d/.test(row.value),row.value);
       assert.equal(l.cup.status,row.value);if(/^0/.test(fa.rows[0].value))assert.match(row.value,/^Enters in round \d$/);assert.notEqual(row.value,'Not involved');
       for(const c of l.cups)for(const x of c.rows)said.add(x.title===club?'mine '+(x.text||'').replace(/\d+/g,'n'):x.text?x.value:x.title.replace(/^\S+ clubs/,'clubs'));
       const eu=l.cups[0];if(eu!==fa&&eu.rows[0].title===club&&/league phase/i.test(eu.rows[0].text))assert.match(eu.rows[0].value,/^(\d+(st|nd|rd|th) of 36|Out|Not started)$/);
-      for(const lg of[100,101])for(const m of G.view('league',{lg,tab:'matches'}).matches){if(m.note)notes.add(m.note.replace(/^.+ won/,'n won'));if(m.played&&m.hg===null)assert.equal(m.note,null)}
+      for(const lg of[100,101,102])for(const m of G.view('league',{lg,tab:'matches'}).matches){if(m.note)notes.add(m.note.replace(/^.+ won/,'n won'));if(m.played&&m.hg===null)assert.equal(m.note,null)}
       const p=G.view('pending');if(p){if(p.type==='offers')seasons++;answer(G,p,stay);continue}
       for(let i=0;i<4&&!G.view('pending');i++)G.act('next');
     }
     for(const t of['Home','Away','Winners','clubs in the top 8','clubs still in','mine League phase, n of n played'])assert.ok(said.has(t),t+' never shown: '+[...said].join(', '));
     for(const t of['After the first leg','On aggregate'])assert.ok(notes.has(t),[...notes].join(', '));
-    const es=G.view('league',{lg:1,tab:'cups'});assert.deepEqual(es.cups.map(c=>c.name),['Champions League','Copa del Rey','Europa League']);assert.ok(es.cups[0].rows.some(x=>x.title.startsWith('Spanish clubs')));
+    const es=G.view('league',{lg:1,tab:'cups'});assert.deepEqual(es.cups.map(c=>c.name),['Champions League','Copa del Rey','Europa League','Conference League']);assert.ok(es.cups[0].rows.some(x=>x.title.startsWith('Spanish clubs')));
     assert.deepEqual(G.view('league',{lg:101,tab:'cups'}).cups.map(c=>c.name),['Europa League']);
   },
   'managers: a club does not bring back a manager it sacked in the last 3 seasons, other clubs can'(){

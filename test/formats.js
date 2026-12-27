@@ -53,16 +53,28 @@ for(let n=0;n<N;n++){
     }
   }
 }
+// the winner of the Conference League plays in the Europa League the season after, unless his league has put him in the Champions League
+{
+  const{ev,st}=engine();ev(`newCareer({name:'A',pos:'ST',nat:'England',seed:'holder',startYear:2021});ST.me.cl=0;setupSeason()`);let sent=0;
+  for(let y=2021;y<2032;y++){
+    for(const s of st().slots.filter(s=>s.t==='eu'))ev(`playEuSlot(${JSON.stringify(s)},()=>false,()=>null,()=>null)`);
+    if(y%2)st().eu.uecl.win=ev('table(0)[12].id');   // a club that would not get in by its league
+    const won=st().eu.uecl.win;ev('ST.prev=LGN.map((_,i)=>table(i).map(c=>c.id));promoRel();ST.season++;rollWorld();setupSeason()');
+    if(!ev(`!!club(${won})`))continue;sent++;const e=st().eu;assert.equal(['ucl','uel','uecl'].filter(k=>e[k].teams.includes(won)).join(),e.ucl.teams.includes(won)?'ucl':'uel',y+': the holder');
+  }
+  assert.ok(sent>6);
+}
 // what the app and the website show in the years of the groups: a table each, who goes through, and his own club wherever it is
 {
   const{G,ev,st}=engine();G.start({name:'Groups',nat:'England',pos:'ST',tier:3,seed:'g3',startYear:2013});const said=new Set(),notes=new Set();let n=0,down=0;
   const step=()=>{const p=G.view('pending');if(p&&p.type==='offers'){const L=p.options.filter(o=>o.canAccept&&o.kind!=='retire');G.act('acc',{v:(L.find(o=>o.kind==='stay')||L[0]).index})}else if(p)G.act(p.type==='academy'?'sign':'cont');else if(G.view('season').promotion)G.act('promo');else G.act(G.view('season').phase==='youth'?'yr':'next')};
   while(G.view('season').phase==='youth')step();
-  for(;st().season<2022&&n<3000;n++){
+  for(;st().season<2023&&n<3500;n++){
     step();if(n%3||st().phase!=='play'||G.view('pending'))continue;const y=st().season;
-    ev('ST.eu&&1');for(const[id,k]of[[100,'ucl'],[101,'uel']]){
+    const menu=G.view('league').leagues.filter(l=>l.country==='Europe').map(l=>l.name);assert.deepEqual(menu,['Champions League','Europa League'].concat(y<2021?[]:['Conference League']),y+': the menu');assert.equal(G.view('browse').europe.length,menu.length);
+    for(const[id,k]of[[100,'ucl'],[101,'uel'],[102,'uecl']].slice(0,menu.length)){
       const v=G.view('league',{lg:id}),e=st().eu[k],by={};for(const r of v.table)(by[r.group]=by[r.group]||[]).push(r);
-      assert.deepEqual(Object.keys(by),e.grp.map((_,i)=>'Group '+String.fromCharCode(65+i)));for(const g in by){assert.deepEqual(by[g].map(r=>r.pos),[1,2,3,4]);assert.deepEqual(by[g].map(r=>r.zone),k==='ucl'?['Round of 16 place','Round of 16 place','Europa League place',null]:y<2021?['Round of 32 place','Round of 32 place',null,null]:['Round of 16 place','Play-off place',v.table.find(r=>r.pos===3).zone,null])}
+      assert.deepEqual(Object.keys(by),e.grp.map((_,i)=>'Group '+String.fromCharCode(65+i)));for(const g in by){assert.deepEqual(by[g].map(r=>r.pos),[1,2,3,4]);assert.deepEqual(by[g].map(r=>r.zone),k==='ucl'?['Round of 16 place','Round of 16 place','Europa League place',null]:y<2021?['Round of 32 place','Round of 32 place',null,null]:['Round of 16 place','Play-off place',k==='uel'?'Conference League place':null,null])}
       notes.add(v.tableNote);for(const r of v.rounds)assert.ok(G.view('league',{lg:id,tab:'matches',round:r.round}).matches.length,r.name);assert.ok(v.matches.length&&v.matches.every(m=>v.rounds[m.round-1].name===m.name));
       assert.equal(v.leaders.goals.every((x,i,a)=>!i||a[i-1].value>=x.value),true);
       if((e.drop||[]).includes(st().me.cl)){down++;const c=G.view('league',{lg:0,tab:'cups'}).cups;if(ev('LGN[club(ST.me.cl).lg].country')==='England')assert.equal(c[0].name,'Europa League','the cup he is still in comes first')}

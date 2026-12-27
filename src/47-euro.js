@@ -4,10 +4,12 @@
    ST.eu[k]={teams, grp: the groups or null, lp:{fx: games by round, tab}, rank: the final order, wait: who skips the first knockout round,
    drop: who came down from the competition above, rounds: ties by round (EUR), win}. A season from before the formats has no grp: one table of 32. */
 const EULPW=[5,9,13,17,19,23,27,29],EUKOW=[[31,32],[35,36],[39,40],[43,44],[46]];
-const EUR=['Knockout play-off','Round of 16','Quarter-final','Semi-final','Final'],EUN={ucl:'Champions League',uel:'Europa League'};
+const EUR=['Knockout play-off','Round of 16','Quarter-final','Semi-final','Final'],EUN={ucl:'Champions League',uel:'Europa League',uecl:'Conference League'};   // the Conference League starts in 2021/22
 const EUUP={uel:'ucl',uecl:'uel'};   // where the clubs that come down come from
+const EUL=[[100,'ucl'],[101,'uel'],[102,'uecl']],euMenu=()=>EUL.filter(x=>ST.eu?ST.eu[x[1]]:euExists(x[1],ST.season));   // their ids beside the divisions, and the ones there are this season
+const euExists=(k,y)=>k!=='uecl'||y>=2021;
 const euKeys=()=>Object.keys(EUN).filter(k=>ST.eu&&ST.eu[k]);
-const euFormat=(k,y)=>y>=2024?{n:36,grp:false,games:8}:{n:k==='uel'&&y<2021?48:32,grp:true,games:6};
+const euFormat=(k,y)=>y>=2024?{n:36,grp:false,games:k==='uecl'?6:8}:{n:k==='uel'&&y<2021?48:32,grp:true,games:6};
 const nation=id=>LGN[club(id).lg].country;
 const euRound=(k,i)=>i===0&&ST.eu[k].grp&&ST.eu[k].grp.length===12?'Round of 32':EUR[i];
 const euPhase=k=>ST.eu[k].grp?'Group stage':'League phase';
@@ -46,7 +48,7 @@ function groupGames(x,g){
 function leaguePhase(teams,games,g){
   const s=byLevel(teams),n=s.length,pots=games===6?6:4,want=games/pots,pot=s.map((_,i)=>Math.floor(i*pots/n)),land=s.map(nation);
   const M=Array.from({length:games},()=>{const o=g.shuffle(s.map((_,i)=>i)),m=[];for(let i=0;i<n;i+=2){m[o[i]]=o[i+1];m[o[i+1]]=o[i]}return m});
-  const bad=i=>{const by=Array(pots).fill(0),met=new Set();let c=0;for(const m of M){const o=m[i];if(land[o]===land[i]||met.has(o))c+=100;met.add(o);by[pot[o]]++}for(const x of by)c+=Math.abs(x-want);return c};
+  const bad=i=>{const by=Array(pots).fill(0),met=new Set();let c=0;for(const m of M){const o=m[i];if(land[o]===land[i]||met.has(o))c+=100;met.add(o);by[pot[o]]++}for(const x of by)c+=(x-want)**2;return c};
   let left=s.reduce((t,_,i)=>t+bad(i),0);
   for(let t=0;left&&(t<40000||left>=100);t++){
     if(t>400000)throw new Error('no league phase without two clubs of a country');
@@ -120,8 +122,8 @@ function euStage(k){
 }
 // how far a club got, for the individual awards
 function eurPts(id){
-  const e=ST.eu,n=k=>e[k].rounds.filter((r,i)=>i>=1&&r&&r.some(t=>t.h===id||t.a===id)).length,po=k=>e[k].rounds[0]&&e[k].rounds[0].some(t=>t.h===id||t.a===id),u=n('ucl'),l=n('uel');
-  return{pts:[0,1.5,4,7,10.5][Math.min(u,4)]+(e.ucl.win===id?4:0)+[0,.4,1,1.8,2.6][Math.min(l,4)]+(e.uel.win===id?1.2:0)+(po('ucl')&&!u?.5:0),eu:euKeys().some(k=>inEu(k,id))};
+  const e=ST.eu,n=k=>e[k].rounds.filter((r,i)=>i>=1&&r&&r.some(t=>t.h===id||t.a===id)).length,po=k=>e[k].rounds[0]&&e[k].rounds[0].some(t=>t.h===id||t.a===id),u=n('ucl'),l=n('uel'),c=e.uecl?n('uecl'):0;
+  return{pts:[0,1.5,4,7,10.5][Math.min(u,4)]+(e.ucl.win===id?4:0)+[0,.4,1,1.8,2.6][Math.min(l,4)]+(e.uel.win===id?1.2:0)+[0,.2,.5,.9,1.3][Math.min(c,4)]+(e.uecl&&e.uecl.win===id?.6:0)+(po('ucl')&&!u?.5:0),eu:euKeys().some(k=>inEu(k,id))};
 }
 
 function playEuSlot(s,inSen,decide,report){
