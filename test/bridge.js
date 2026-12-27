@@ -208,11 +208,12 @@ const tests={
     assert.deepEqual(club.records.map(r=>r.label),['Debut','Player of the match']);assert.equal(club.records[1].value,String(rec.potm));
   },
   'career stats: an old save keeps its totals, gets the current season from its match log, and says where the detail starts'(){
-    const G=engine();G.start({name:'Old',nat:'England',pos:'ST',tier:3,seed:'old5'});toPro(G);
+    let G;   // the first of these careers that starts with a whole season in the first team: nothing of it is missing then
     const upTo=(seasons,matches)=>{let k=0,m=0,guard=0;while(guard++<2000){const p=G.view('pending');if(p){if(p.type==='offers')k++;answer(G,p,stay);continue}if(k>=seasons&&G.view('season').stats.apps>=matches&&G.view('season').player.role!=='Youth team')return;G.act('next')}throw new Error('stuck')};
     const reload=()=>{const H=engine();assert.equal(H.load(JSON.stringify(forget(JSON.stringify(st(G))))),true);return H},st=g=>JSON.parse(new Function(js+'\nreturn unpackSave')()(g.save()));
     // in his first season of club football nothing of it is missing, so the log gives back everything. Caps he won before that, in the youth team, are a total and no more
-    upTo(0,8);const all=addsUp(G,'first season'),H=reload(),same=addsUp(H,'first season, old save');
+    for(let i=0;i<20;i++){G=engine();G.start({name:'Old',nat:'England',pos:'ST',tier:3,seed:'old'+i});toPro(G);upTo(0,8);if(!st(G).me.rows.some(r=>!r.youth&&r.ap))break}
+    const all=addsUp(G,'first season'),H=reload(),same=addsUp(H,'first season, old save');
     assert.ok(all.club.total.apps>=8);sameButAverages([same.club,same.c.club,same.c.seasons[0]],[all.club,all.c.club,all.c.seasons[0]]);const first=all.c.seasons[0].season,early=st(G).me.rows.some(r=>r.by&&Object.keys(r.by.n).length);assert.equal(same.nat.since,early?first:null);assert.equal(same.nat.total.apps,all.nat.total.apps);
     // later there are seasons with nothing but totals
     const before=all.c.seasons[0].season;upTo(2,12);const full=addsUp(G,'later'),I=reload(),old=addsUp(I,'later, old save'),now=full.c.seasons[0].season;
@@ -460,7 +461,8 @@ const tests={
   },
   'the Young Player race: 21 or under in the top divisions, the first eight share the chances, and my own place'(){
     const saw=new Set();
-    for(const[tier,seed]of[[3,'report'],[1,'bridge'],[0,'race']]){
+    for(const[tier,seed]of[[3,'report'],[1,'bridge'],[0,'race'],[3,'race'],[3,'race2'],[3,'race3']]){
+      if(saw.size===4)break;
       const{G,st,club,top}=new Function(js+'\nreturn{G:GAME,st:()=>ST,club,top:NTOP}')();G.start({name:'Racer',nat:'England',pos:'ST',tier,seed});toPro(G);
       for(let n=0;n<900&&saw.size<4;n++){
         const p=G.view('pending');if(p){answer(G,p,stay);continue}
