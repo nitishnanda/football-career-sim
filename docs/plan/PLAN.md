@@ -379,10 +379,49 @@ Tick items off as they land. Each PR branches from the one before: `app-bugs`, `
 
 ## PR 8, all the domestic cups
 
-- [ ] 30. Before writing code, look up the real rules for every season from 2013/14 and put them in a table here with sources: who enters and in which round, one or two legs, replays, extra time, the year it started or ended, and which European place the winner gets. Don't go from memory. After the last known season, keep the latest rules.
+- [x] 30. Before writing code, look up the real rules for every season from 2013/14 and put them in a table here with sources: who enters and in which round, one or two legs, replays, extra time, the year it started or ended, and which European place the winner gets. Don't go from memory. After the last known season, keep the latest rules.
 - [ ] 31. Add the League Cup, Community Shield, EFL Trophy, Supercopa de España, DFL-Supercup, Supercoppa Italiana, Trophée des Champions, Coupe de la Ligue (until 2019/20) and UEFA Super Cup.
 - [ ] 32. Bring the five cups we already have in line with that table, including two-legged rounds and FA Cup replays in the seasons that had them.
 - [ ] 33. For the EFL Trophy, include the under-21 teams of the clubs that really send them.
+
+### The rules (item 30)
+
+Read on 27 December 2026 from the English Wikipedia page of every season of every cup, 2013/14 to 2026/27, and the page of each cup ("2016–17 EFL Cup", "FA Cup" and so on). Extra time and penalties were also counted match by match in those pages, which is how the years they changed were checked. Seasons are named by the year they start in. After 2026 the last rules stay.
+
+| Cup | Who enters, and when | Legs and replays | Level after 90 minutes | The winner gets |
+|---|---|---|---|---|
+| FA Cup | Round 1: League One and Two (with 32 non-league clubs, which the game does not have). Round 3: Premier League and Championship. 64 clubs in round 3. | One match. Replay at the other ground: up to the quarter-finals to 2015; up to round 5 in 2016 and 2017; up to round 4 in 2018 and 2019; none in 2020; rounds 1 and 2 in 2021; up to round 4 in 2022 and 2023; none from 2024. Semi-finals and final on neutral ground. | Replay where there is one, then extra time and penalties | Europa League |
+| League Cup | Round 1: Football League. Round 2: Premier League clubs not in Europe, and as many of the best Championship clubs as it takes to get 32 into round 3. Round 3: clubs in Europe. With nine clubs in Europe, four League Two clubs play a preliminary round. | One match; semi-finals over two legs, but one match in 2020. | To 2017 extra time and penalties, and in the semi-finals away goals after extra time. From 2018 straight to penalties, except in the final | Europa League to the 2019 season, then the Conference League |
+| EFL Trophy | League One and Two. To 2015: a knockout in a northern and a southern half, 16 clubs with a bye in round 1. From 2016: 16 regional groups of four, each with one under-21 team, which plays all its group games away; the top two go through. Rounds 2 and 3 regional, group winners drawn against runners-up in round 2. | One match; to 2015 the two area finals were over two legs. Final at Wembley. | Penalties; extra time only in the final. A drawn group game: a point each, and one more for winning the penalties | Nothing |
+| Community Shield | League champions v FA Cup winners; if they are the same, the league runners-up. | One match, neutral, before the season | Penalties | |
+| Copa del Rey | Reserve teams may not enter. To 2018: third tier in round 1, second division in round 2, La Liga in the round of 32, the clubs in Europe drawn against the lowest. From 2019: all in round 1 except the four Supercopa clubs, who enter in the round of 32. | To 2018 two legs from the round of 32 to the semi-finals. From 2019 one match, semi-finals over two legs. The lower division is at home (first leg over two). Neutral final. | Away goals over two legs to 2020; extra time and penalties | Europa League |
+| Supercopa de España | To 2018: league champions v cup winners (the cup runners-up after a double). From the 2019 season: first and second of the league and both cup finalists, filled up from the league. | To 2017 two legs, first at the cup winners'. 2018 one neutral match. From 2019 semi-finals and final in January, neutral. | Extra time and penalties | |
+| DFB-Pokal | 64 clubs in round 1: both Bundesligas, four from the 3. Liga and the regional cup winners. No reserve teams. Round 1: the 3. Liga, the regional clubs and the bottom four of the second division are drawn at home against the rest. | One match. 3. Liga clubs are at home to higher ones. Neutral final. | Extra time and penalties | Europa League |
+| DFL-Supercup | Champions v cup winners; after a double, the league runners-up are at home. | One match before the season | Penalties | |
+| Coppa Italia | To 2020: Serie B in round 2, Serie A's 9th to 20th in round 3, the top eight in the round of 16. From 2021: Serie B and Serie A's 9th to 20th in round 1 (32 clubs), the top eight in the round of 16. | One match, semi-finals over two legs. Final in Rome. | Extra time and penalties. From 2024 extra time only in the semi-finals and the final. Away goals to 2020 | Europa League |
+| Supercoppa Italiana | Champions v cup winners (the cup runners-up after a double). 2023 to 2025: first and second of the league and both cup finalists. | One match; 2023 to 2025 semi-finals and final. August in 2013, 2015 and 2017, otherwise December or January. | Extra time and penalties; penalties only in 2023 to 2025 | |
+| Coupe de France | Ligue 2 in round 7, Ligue 1 in the round of 64. | One match. The first club drawn is at home, unless the other plays two levels lower. Neutral final. | To 2019 extra time and penalties. From 2020 straight to penalties, except in the final | Europa League |
+| Coupe de la Ligue | Last played in 2019. Ligue 2 and a few third-tier clubs in rounds 1 and 2; Ligue 1 clubs not in Europe in round 3; clubs in Europe in the round of 16. | One match. Neutral final. | To 2015 extra time and penalties. From 2016 straight to penalties, except in the final | Europa League |
+| Trophée des Champions | Champions v cup winners; after a double, the league runners-up. | One neutral match before the season; in January from 2023 to 2025. | Penalties | |
+| UEFA Super Cup | Champions League winners v Europa League winners. | One neutral match in August | To 2022 extra time and penalties, from 2023 straight to penalties | |
+
+A European place that a cup winner has already earned in the league goes to the next club in the league.
+
+Under-21 teams in the EFL Trophy, 16 a season (the clubs that said no are left out):
+
+- 2016: Blackburn, Brighton, Chelsea, Derby, Everton, Leicester, Middlesbrough, Norwich, Reading, Southampton, Stoke, Sunderland, Swansea, West Brom, West Ham, Wolves.
+- 2017: Brighton, Chelsea, Everton, Fulham, Leicester, Man City, Middlesbrough, Newcastle, Reading, Southampton, Stoke, Sunderland, Swansea, Tottenham, West Brom, West Ham.
+- 2018: as 2017, with Arsenal and Wolves for Reading and Sunderland.
+- 2019: Arsenal, Aston Villa, Brighton, Chelsea, Everton, Fulham, Leicester, Liverpool, Man City, Man Utd, Newcastle, Norwich, Southampton, Tottenham, West Ham, Wolves.
+- 2020: as 2019, with Leeds and West Brom for Everton and Tottenham.
+- 2021 and 2022: Arsenal, Aston Villa, Brighton, Chelsea, Crystal Palace, Everton, Leeds, Leicester, Liverpool, Man City, Man Utd, Newcastle, Southampton, Tottenham, West Ham, Wolves.
+- 2023 and 2024: as 2022, with Fulham and Nottingham Forest for Leeds and Southampton.
+- 2025: as 2024, with Leeds for Leicester.
+- 2026: Arsenal, Aston Villa, Brentford, Brighton, Chelsea, Crystal Palace, Everton, Fulham, Ipswich, Leeds, Liverpool, Man City, Newcastle, Nottingham Forest, Sunderland, Tottenham.
+
+A club that has dropped to League One or Two plays with its first team instead, and the best club above that is not on the list takes its under-21 place.
+
+Where the game has to differ: it has no non-league, regional or amateur clubs, so clubs that would have met one get a bye; its divisions have the clubs of today, so Ligue 1 and the Championship always have today's size; and every cup match before the end of the league is in midweek, because the league plays every weekend.
 
 ## For PRs 7 and 8
 
