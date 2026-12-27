@@ -37,7 +37,9 @@ struct ShotMap: View {
         Canvas { canvas, size in
             let unit = size.width / 100
             func rect(_ x: Double, _ y: Double, _ width: Double, _ height: Double) -> CGRect { CGRect(x: x * unit, y: y * unit, width: width * unit, height: height * unit) }
-            var lines = Path(roundedRect: rect(0.5, 0.5, 99, 61), cornerRadius: 12)
+            let scale = shown.count > 60 ? 0.6 : 1   // or a full season is one white patch
+            let goal = shown.count > 60 ? 0.75 : 1   // shrinks less, so the goals still stand out
+            var lines = Path(roundedRect: rect(0.5, 0.5, 99, 61), cornerRadius: 12)   // runs on below the drawing: no shot is further out than 36
             lines.addRect(rect(22, 0.5, 56, 17.5))
             lines.addRect(rect(38, 0.5, 24, 6.5))
             lines.move(to: CGPoint(x: 40 * unit, y: 18 * unit))
@@ -46,19 +48,19 @@ struct ShotMap: View {
             for shot in shown.sorted(by: { !$0.goal && $1.goal }) {   // the goals on top
                 let spot = CGRect(x: shot.x * unit, y: shot.y * unit, width: 0, height: 0)
                 if shot.goal {
-                    canvas.fill(Path(ellipseIn: spot.insetBy(dx: -5.5, dy: -5.5)), with: .color(Theme.card))   // keeps goals next to each other apart
-                    canvas.fill(Path(ellipseIn: spot.insetBy(dx: -4.5, dy: -4.5)), with: .color(.white))
+                    canvas.fill(Path(ellipseIn: spot.insetBy(dx: -4.5 * goal - 1, dy: -4.5 * goal - 1)), with: .color(Theme.card))   // keeps goals next to each other apart
+                    canvas.fill(Path(ellipseIn: spot.insetBy(dx: -4.5 * goal, dy: -4.5 * goal)), with: .color(.white))
                 } else {
-                    let box = spot.insetBy(dx: -3, dy: -3)
+                    let box = spot.insetBy(dx: -3 * scale, dy: -3 * scale)
                     var cross = Path()
                     cross.move(to: box.origin); cross.addLine(to: CGPoint(x: box.maxX, y: box.maxY))
                     cross.move(to: CGPoint(x: box.maxX, y: box.minY)); cross.addLine(to: CGPoint(x: box.minX, y: box.maxY))
-                    canvas.stroke(cross, with: .color(Theme.dash), lineWidth: 1.8)
+                    canvas.stroke(cross, with: .color(Theme.dash), lineWidth: 1.8 * scale)
                 }
-                if shot.last { canvas.stroke(Path(ellipseIn: spot.insetBy(dx: -8, dy: -8)), with: .color(.white), lineWidth: 1.5) }
+                if shot.last { canvas.stroke(Path(ellipseIn: spot.insetBy(dx: -8 * goal, dy: -8 * goal)), with: .color(.white), lineWidth: 1.5) }
             }
         }
-        .aspectRatio(100 / 62, contentMode: .fit)
+        .aspectRatio(100 / 42, contentMode: .fit)
     }
 }
 
