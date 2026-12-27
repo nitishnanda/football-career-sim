@@ -168,7 +168,7 @@ const GAME=(()=>{
       focus:me.focus?{key:me.focus,label:fLabel(me.focus)}:null,focuses:focuses(),
       recent:(ST.mineLog||[]).slice(-14).reverse().map((l,i)=>Object.assign(logRow(l),{goals:l.g||0,assists:l.a||0,note:short(l.c)+(HOW[l.m]?' · '+HOW[l.m]:''),report:H[i]&&H[i].c===l.c&&H[i].wk===l.wk?matchKey(H[i]):null})),   // both lists get every match; one from an old save can lack a report
       table:c?table(c.lg).map((x,i)=>({pos:i+1,club:x.name,clubId:logo(x.name),p:played(x.t),gd:x.t.gf-x.t.ga,pts:x.t.p,me:x.id===me.cl})):[],
-      next:upcoming(1)[0]||null,unread:unreadMail(),news:(ST.news||[]).map(x=>({kind:x.k,text:x.t,when:week(x.s)}))};
+      next:upcoming(1)[0]||null,ahead:[...new Set(upcoming(12).map(f=>f.oppId).filter(Boolean))],unread:unreadMail(),news:(ST.news||[]).map(x=>({kind:x.k,text:x.t,when:week(x.s)}))};
   }
 
   /* ---------- inbox ---------- */

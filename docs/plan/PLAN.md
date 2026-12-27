@@ -327,9 +327,9 @@ Tick items off as they land. Each PR branches from the one before: `app-bugs`, `
 
 ## PR 1, app bugs
 
-- [ ] 1. On the Season tab, the numbers in "Your season" fly over the heading when the score card changes height. `rolls(with:)` in `Theme.swift` animates their position too. Only the digits should roll.
-- [ ] 2. In Create your player, the keyboard never closes. Close it on return, on scroll, and when any other control is tapped.
-- [ ] 3. Club initials flash before the badge loads. Keep loaded badges in memory and load the next opponent's early. Show initials only if there's no badge.
+- [x] 1. On the Season tab, the numbers in "Your season" fly over the heading when the score card changes height. `rolls(with:)` in `Theme.swift` animates their position too. Only the digits should roll.
+- [x] 2. In Create your player, the keyboard never closes. Close it on return, on scroll, and when any other control is tapped.
+- [x] 3. Club initials flash before the badge loads. Keep loaded badges in memory and load the next opponent's early. Show initials only if there's no badge.
 
 ## PR 2, game bugs
 

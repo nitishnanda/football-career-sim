@@ -44,6 +44,8 @@ struct SeasonData: Decodable, Sendable {
     var recent: [Match]
     var table: [Place]
     var next: Fixture?
+    /// The badges of the next opponents, up to a whole block of matches, to load before they are needed.
+    var ahead: [Int]
     /// Messages not opened yet.
     var unread: Int
     var news: [Headline]
