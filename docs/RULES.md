@@ -31,13 +31,36 @@ A season is named by its first year: 2019 is 2019/20. After 2026/27 the last kno
 | European places (`data/euro.json`) | every season | each country's real number of places | Wikipedia season pages |
 | Cups and super cups (`47-cups.js`) | 2013 to 2026 | entry, legs, replays, extra time | see `docs/plan/PLAN.md` |
 
+## Play-offs (`src/47-playoffs.js`)
+
+Source: the English Wikipedia page of each season and competition.
+
+| Division | Season(s) | Who plays | How |
+|---|---|---|---|
+| Championship | to 2025/26 | 3rd to 6th for one place | semi-finals over two legs, one final; extra time, penalties |
+| Championship | from 2026/27 | 3rd to 8th | 5th v 8th and 6th v 7th one match, then as before |
+| League One / League Two | every season | 3rd to 6th / 4th to 7th | as the Championship to 2025/26 |
+| Bundesliga, 2. Bundesliga | every season | 16th v third of the division below | two legs; away goals to 2020/21 |
+| Ligue 1 | 2016/17 | 18th v 3rd of Ligue 2 | two legs |
+| Ligue 1 | from 2017/18, not 2019/20 or 2022/23 | 4th v 5th of Ligue 2, winner at 3rd, winner v 3rd from bottom of Ligue 1 | one match, one match, two legs |
+| Ligue 2 | from 2016/17, not 2019/20, 2022/23, 2023/24 | 3rd from bottom v 3rd of Ligue 3 | two legs |
+| La Liga 2 | every season | 3rd to 6th | two legs twice; level after extra time, the better placed goes up |
+| Primera Federación, each group | every season | 2nd to 5th | as La Liga 2 |
+| Serie B | every season | 3rd to 8th | 5v8 and 6v7 one match, then two legs twice; the better placed goes through when level (in the final only if ahead on points) |
+| Serie B, cancelled | to 2016/17 / from 2017/18 | 3rd is 10 / 15 points ahead of 4th | 3rd goes up |
+| Serie A | from 2022/23 | 17th and 18th level on points | one match at a neutral ground |
+
+Where the game differs: no play-off where there is no division below (Serie B's, League Two's, 3. Liga's and Ligue 3's relegation); Serie B clubs outside the points margin give their opponent a bye; before 2021/22 the third tier in Spain keeps today's two groups.
+
 ## Not by year (the game differs from real life)
 
 - **League sizes** are today's in every season. Real examples: Ligue 1 had 20 clubs to 2022/23, Ligue 2 had 20 to 2023/24, Serie B had 22 to 2018/19. The data holds only today's number of clubs for each country.
-- **Play-offs** are not played, for promotion or relegation. The places go straight up and down.
 - **Old names** are not used: Championnat National (now Ligue 3), Segunda División B (before 2021/22), UEFA Europa Conference League (2021/22 to 2023/24).
 
 ## Less certain
+
+- The season the Serie B margin went from 10 to 15 points; the game uses 2017/18.
+- Away goals in Spain's play-offs before 2021/22; the game does not count them.
 
 - The Golden Boy counts before 2020 (20 names) come from undated announcements, not from a source for each year.
 - The points-a-game method for League One and Two comes from news headlines, not the league's own statement.

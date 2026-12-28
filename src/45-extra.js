@@ -128,10 +128,14 @@ function promoRel(){
   for(const ct in by){
     const ts=Object.keys(by[ct]).map(Number).sort((a,b)=>a-b);
     for(let k=0;k<ts.length-1;k++){
-      const U=by[ct][ts[k]],L=by[ct][ts[k+1]],per=L.length>1?2:3,up=[];
-      L.forEach(d=>up.push(...ST.prev[d].slice(0,per)));
-      const down=[];U.forEach(d=>down.push(...ST.prev[d].slice(-Math.ceil(up.length/U.length))));
-      moves.push({U,L,up,down:down.slice(0,up.length)});
+      const U=by[ct][ts[k]],L=by[ct][ts[k+1]],per=L.length>1?2:3;let up=[],down=[];
+      const po=poMoves(U,L,ST.prev);
+      if(po){up=po.up;down=po.down}
+      else{
+        L.forEach(d=>up.push(...ST.prev[d].slice(0,per)));
+        U.forEach(d=>down.push(...ST.prev[d].slice(-Math.ceil(up.length/U.length))));down=down.slice(0,up.length);
+      }
+      moves.push({U,L,up,down});
     }
   }
   for(const m of moves){

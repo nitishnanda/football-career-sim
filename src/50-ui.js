@@ -80,7 +80,7 @@ function nextFixObj(){
   for(let i=ST.si;i<ST.slots.length;i++){
     const s=ST.slots[i];
     if(s.t==='lg'){if(s.w>LGN[lg].md||s.w>leagueStop(lg))continue;const f=fixtures(lg)[s.w-1].find(x=>x[0]===me.cl||x[1]===me.cl),h=f[0]===me.cl;return{c:LGN[lg].n+' · Matchday '+s.w,o:h?f[1]:f[0],h,w:s.w,lg:1,k:'lg'}}
-    if(s.t==='cup'||s.t==='eu'){const f=slotFixture(s,me.cl);if(f)return{c:f.c,o:f.o,h:f.h,w:s.w,neutral:f.neutral,rest:f.rest,k:s.t};continue}
+    if(s.t==='cup'||s.t==='eu'||s.t==='po'){const f=slotFixture(s,me.cl);if(f)return{c:f.c,o:f.o,h:f.h,w:s.w,neutral:f.neutral,rest:f.rest,k:s.t};continue}
     if(s.t==='int'&&me.nr)return{c:me.nat+' · international break',o:null,h:true,w:s.w,k:'nat'};
   }
   return null;
@@ -105,7 +105,7 @@ function nextFixList(n){
       if(s.w>LGN[lg].md)continue;
       const f=fixtures(lg)[s.w-1].find(x=>x[0]===me.cl||x[1]===me.cl);
       if(f){const h=f[0]===me.cl;out.push({c:LGN[lg].n+' · Matchday '+s.w,o:h?f[1]:f[0],h,w:s.w,lg:1})}
-    }else if(s.t==='cup'||s.t==='eu'){
+    }else if(s.t==='cup'||s.t==='eu'||s.t==='po'&&s.r===0){
       const f=slotFixture(s,me.cl);
       if(f)out.push({c:f.c,o:f.o,h:f.h,w:s.w,neutral:f.neutral});
     }else if(s.t==='int'&&me.nr){

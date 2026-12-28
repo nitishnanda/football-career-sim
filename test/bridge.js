@@ -879,22 +879,23 @@ const H=engine();assert.equal(H.load(unpack(good)),true,'the plain JSON file the
     G.start({name:'Lines',nat:'England',pos:'ST',tier:3,seed:'bridge'});toPro(G);
     const ids=G.view('league').leagues.filter(l=>l.id<100).map(l=>l.id);
     // how many clubs each kind of place has: Champions League, Europa League, up, down
-    const want={'Premier League':[5,2,0,3],'La Liga':[5,2,0,3],'Bundesliga':[4,2,0,3],'Serie A':[4,2,0,3],'Ligue 1':[3,3,0,3],'Championship':[0,0,3,3],'La Liga 2':[0,0,3,4],'2. Bundesliga':[0,0,3,3],'Serie B':[0,0,3,0],'Ligue 2':[0,0,3,3],
-      'League One':[0,0,3,3],'Primera Federación G1':[0,0,2,0],'Primera Federación G2':[0,0,2,0],'3. Liga':[0,0,3,0],'Ligue 3':[0,0,3,0],'League Two':[0,0,3,0]};
+    // champions league, europa league, straight up, straight down, into the promotion play-offs, into a relegation play-off
+    const want={'Premier League':[5,2,0,3,0,0],'La Liga':[5,2,0,3,0,0],'Bundesliga':[4,2,0,2,0,1],'Serie A':[4,2,0,3,0,0],'Ligue 1':[3,3,0,2,0,1],'Championship':[0,0,2,3,6,0],'La Liga 2':[0,0,2,4,4,0],'2. Bundesliga':[0,0,2,2,1,1],'Serie B':[0,0,2,0,6,0],'Ligue 2':[0,0,2,2,3,1],
+      'League One':[0,0,2,4,4,0],'Primera Federación G1':[0,0,1,0,4,0],'Primera Federación G2':[0,0,1,0,4,0],'3. Liga':[0,0,2,0,1,0],'Ligue 3':[0,0,2,0,1,0],'League Two':[0,0,3,0,4,0]};
     for(let season=0;season<2;season++){
       while(G.view('season').pending!=='offers'){const p=G.view('pending');if(p)answer(G,p,stay);else G.act('ssn')}
       const end=ids.map(lg=>G.view('league',{lg,tab:'table'}));
       for(const l of end){
         const n=z=>l.table.filter(x=>x.zone===z).length;
         // a cup winner from outside the division holds its Europa League place, so there is one line fewer in the table
-        const eu=n('Europa League place'),got=[n('Champions League place'),eu===want[l.name][1]-1?want[l.name][1]:eu,n('Promotion place'),n('Relegation place')];
+        const eu=n('Europa League place'),got=[n('Champions League place'),eu===want[l.name][1]-1?want[l.name][1]:eu,n('Promotion place'),n('Relegation place'),n('Play-off place'),n('Relegation play-off place')];
         assert.deepEqual(got,want[l.name],l.name);
         assert.match(l.when,/^20\d\d\/\d\d · Matchday (\d+) of \1$/);assert.match(l.tableNote,/^(Lines mark|The line marks) /);
       }
       answer(G,G.view('pending'),stay);
       for(const l of end)for(const x of l.table){
         const now=where(x.club),tier=n=>G.view('league',{lg:ids[0],tab:'table'}).leagues.find(y=>y.name===n).tier,step=tier(now.lg)-tier(l.name);
-        assert.equal(step,x.zone==='Promotion place'?-1:x.zone==='Relegation place'?1:0,x.club+' '+x.zone+' of '+l.name);
+        assert.ok((x.zone==='Play-off place'?[-1,0]:x.zone==='Relegation play-off place'?[0,1]:[x.zone==='Promotion place'?-1:x.zone==='Relegation place'?1:0]).includes(step),x.club+' '+x.zone+' of '+l.name+' moved '+step);
         if(x.zone==='Champions League place')assert.equal(now.eu,'ucl',x.club);if(x.zone==='Europa League place')assert.ok(now.eu,x.club);
       }
     }
@@ -985,7 +986,7 @@ const H=engine();assert.equal(H.load(unpack(good)),true,'the plain JSON file the
     const s=JSON.parse(unpack(G.save())),H=engine();delete s.me.trk;assert.equal(H.load(JSON.stringify(s)),true);assert.equal(H.view('progress').month.note,'Tracking starts now.');
   },
   'the league screen: cups say how his club is doing, in every round of a season'(){
-    const G=engine();G.start({name:'Cups',nat:'England',pos:'ST',tier:3,seed:'b2'});toPro(G);const said=new Set(),notes=new Set(),cups=new Set();let n=0;
+    const G=engine();G.start({name:'Cups',nat:'England',pos:'ST',tier:3,seed:'b5'});toPro(G);const said=new Set(),notes=new Set(),cups=new Set();let n=0;
     while(G.view('season').player.role==='Youth team'){const p=G.view('pending');if(p)answer(G,p,stay);else G.act('ssn')}
     for(let seasons=0;seasons<3&&n<400;n++){
       const club=G.view('season').player.club,l=G.view('league',{tab:'cups'});

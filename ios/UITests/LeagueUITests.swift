@@ -128,8 +128,9 @@ final class LeagueUITests: XCTestCase {
 
         try pick(app, ["Championship"], name)
         show("Table")
-        check("league-row", 24...24, "goal difference [+-]?\\d+, last results( (won|drawn|lost)){5}(\\. (Promotion|Relegation) place)?$")
-        XCTAssertEqual(labels(app, "league-row").filter { $0.hasSuffix("Promotion place") }.count, 3)
+        check("league-row", 24...24, "goal difference [+-]?\\d+, last results( (won|drawn|lost)){5}(\\. (Promotion|Play-off|Relegation) place)?$")
+        XCTAssertEqual(labels(app, "league-row").filter { $0.hasSuffix("Promotion place") }.count, 2)
+        XCTAssertEqual(labels(app, "league-row").filter { $0.hasSuffix("Play-off place") }.count, 6)
         XCTAssertEqual(labels(app, "standing").count, 0, "his club is not in this league")
         try pick(app, ["Champions League"], name)
         check("league-row", 36...36, "goal difference [+-]?\\d+(\\. (Round of 16|Play-off) place)?(\\. Your club)?$")

@@ -51,9 +51,10 @@ const GAME=(()=>{
     if(pend()==='training')closePend();
   }
   // The website stops at a review between blocks of matches. The app plays on: the review leaves a card, ST.check, that stays until the next match or a new training focus
-  function checkIn(){
+  // was: his role before the action. The manager can change it on the way to the review
+  function checkIn(was){
     if(!ST||!ST.pend||ST.pend.t!=='block')return;
-    const old=ST.me.role,n=ST.pend.n;closePend();ST.check=n;if(ST.me.role!==old&&ST.promo!==ST.season)note=roleNote(old);
+    const old=was||ST.me.role,n=ST.pend.n;closePend();ST.check=n;if(ST.me.role!==old&&!promotion())note=roleNote(old);
   }
   const seen=()=>{if(ST.check)ST.check=null};
   const roleNote=old=>ST.me.role==='youth'?'You are back in the U18s at '+clubName()+' for now. Play well there to return to the first team.':'Your squad role changed from '+ROLEN[old]+' to '+ROLEN[ST.me.role]+'.';
@@ -82,7 +83,7 @@ const GAME=(()=>{
     sim,
     yr:()=>{if(free()&&ST.phase==='youth')youthYear()},
     next:()=>{if(free()){seen();step();checkIn()}},
-    blk:()=>{if(free()){seen();simTo(false);checkIn()}},
+    blk:()=>{if(free()){const was=ST.me.role;seen();simTo(false);checkIn(was)}},
     ssn:()=>{if(free()){seen();simTo(true)}},
     cont:carryOn,
     promo:()=>{if(ST&&ST.promo!=null)ST.promo=null},   // he has seen that he is in the first team
@@ -123,7 +124,7 @@ const GAME=(()=>{
       if(s.t==='tour'){if(me.nr&&!(ST.tour&&!ST.tour.alive))add('nat',tourOf(ST.season).name,s.w,null,true);continue}
       if(yth){const f=s.t==='yth'&&u18Match(s);if(f)add('yth','U18 League · Match '+f.n,s.w,f.o,f.h,f.o!=null?club(f.o).name+' U18':null);continue}
       if(s.t==='lg'&&s.w<=LGN[lg].md&&s.w<=leagueStop(lg)){const f=fixtures(lg)[s.w-1].find(x=>x[0]===me.cl||x[1]===me.cl),h=f[0]===me.cl;add('lg',LGN[lg].n+' · Matchday '+s.w,s.w,h?f[1]:f[0],h)}
-      if(s.t==='cup'||s.t==='eu'){const f=slotFixture(s,me.cl);if(f)add(s.t,f.c,s.w,f.o,f.h,null,f)}
+      if(s.t==='cup'||s.t==='eu'||s.t==='po'&&s.r===0){const f=slotFixture(s,me.cl);if(f)add(s.t,f.c,s.w,f.o,f.h,null,f)}
     }
     return out;
   }
@@ -379,23 +380,24 @@ const GAME=(()=>{
     const T=table.filter(x=>x.group===table[at].group),i=T.indexOf(table[at]),x=T[i],zone=j=>T[j].zone;if(!T.some(y=>y.p))return null;
     const gap=j=>Math.abs(T[j].pts-x.pts),points=(j,after,level)=>gap(j)?plural(gap(j),'point')+' '+after:level;
     const top=i?points(0,'behind the top','Level on points with the top'):T[1]?points(1,'clear at the top','Level on points at the top'):null;
-    let end=0;while(end<T.length&&zone(end)&&zone(end)!=='Relegation place')end++;   // the good places at the top. A cup winner further down has one of his own, which nobody else can take
+    let end=0;while(end<T.length&&zone(end)&&!/^Releg/.test(zone(end)))end++;   // the good places at the top. A cup winner further down has one of his own, which nobody else can take
     const good=i<end,to=j=>points(j,'from the '+zone(j)+'s','Level on points with the '+zone(j)+'s');let next=null;
     if(good){
       let up=i;while(up>=0&&zone(up)===zone(i))up--;let down=i;while(down<T.length&&zone(down)===zone(i))down++;
       next=up>=0?to(up):down<T.length?points(down,'inside the '+zone(i)+'s','In the '+zone(i)+'s on goal difference'):null;
-    }else if(zone(i)==='Relegation place'){let up=i;while(up>=0&&zone(up)===zone(i))up--;next=up>=0?points(up,'from safety','Level on points with safety'):null}
+    }else if(/^Releg/.test(zone(i)||'')){let up=i;while(up>=0&&zone(up)===zone(i))up--;next=up>=0?points(up,'from safety','Level on points with safety'):null}
     else if(zone(i))next=zone(i)+' already won';
     else if(end)next=to(end-1);
     return{pos:x.pos,place:ordE(x.pos),of:T.length,pts:x.pts,top,next,near:T.slice(0,i+4).map(y=>({club:y.club,clubId:y.clubId,pos:y.pos,pts:y.pts,me:y.me}))};
   }
   // what each place in a division leads to, by the rules of euroField and promoRel
   function places(lg){
-    const l=LGN[lg],tier=t=>LGN.filter(x=>x.country===l.country&&x.tier===t).length,per=t=>tier(t)>1?2:3,N=['','one','two','three','four'];
-    const top=l.tier===1,eu=top?euNext(lg).filter(x=>x[1]):[],claims=top?euClaims(lg):null,T=table(lg),up=l.tier>1?per(l.tier):0,down=tier(l.tier+1)?Math.ceil(per(l.tier+1)*tier(l.tier+1)/tier(l.tier)):0;
-    return{zone:(i,n)=>i<up?'Promotion place':top&&claims.has(T[i].id)?EUN[claims.get(T[i].id)]+' place':i>=n-down?'Relegation place':null,
-      note:top?'Lines mark '+eu.map(x=>'the '+EUN[x[0]]+' places').join(', ')+' and the bottom '+N[down]+', who go down. A cup winner who finishes lower takes one of the European places.':
-        down?'Lines mark the top '+N[up]+', who go up, and the bottom '+N[down]+', who go down.':'The line marks the top '+N[up]+', who go up.'};
+    const l=LGN[lg],N=['','one','two','three','four','five','six'],{auto:up,po,down,rp}=poPlaces(lg);
+    const top=l.tier===1,eu=top?euNext(lg).filter(x=>x[1]):[],claims=top?euClaims(lg):null,T=table(lg);
+    return{zone:(i,n)=>i<up?'Promotion place':i<up+po?'Play-off place':top&&claims.has(T[i].id)?EUN[claims.get(T[i].id)]+' place':i>=n-down?'Relegation place':i>=n-down-rp?'Relegation play-off place':null,
+      note:(top?'Lines mark '+eu.map(x=>'the '+EUN[x[0]]+' places').join(', ')+' and the bottom '+N[down]+', who go down':
+        'Lines mark the top '+N[up]+', who go up'+(po?', the next '+N[po]+', who play off':'')+(down?', and the bottom '+N[down]+', who go down':''))+
+        (rp?', with the club above them in a play-off':'')+'.'+(top?' A cup winner who finishes lower takes one of the European places.':'')};
   }
   // which rounds to show: the one asked for, or the next one followed by the last one
   const rounds=(want,done,n)=>want!=null?[clamp(Math.round(+want)||1,1,n)]:[done+1,done].filter(x=>x>=1&&x<=n);

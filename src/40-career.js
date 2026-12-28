@@ -128,6 +128,7 @@ function setupSeason(){
     if(INTW.includes(w))ST.slots.push({t:'int',w});
     if(w===14&&T&&T.winter)for(let r=0;r<tourRounds(T);r++)ST.slots.push({t:'tour',r,w});
   }
+  ST.po=null;for(let r=0;r<PO_LEGS;r++)ST.slots.push({t:'po',r,w:PO_WEEK+r});
   if(T&&!T.winter)for(let r=0;r<tourRounds(T);r++)ST.slots.push({t:'tour',r,w:47+r});
   ST.si=0;ST.last=null;ST.mineLog=[];ST.tour=null;ST.bud=2;
   delete ST.yopp;ST.u18=ST.me.cl>=0?{sq:u18Squad(ST.me.cl),res:{}}:null;
@@ -238,6 +239,8 @@ function runSlot(){
     trainSnap(s.w);
   }else if(s.t==='cup'){
     rep=playCupSlot(s,inSen,decidePlay,mkReport);
+  }else if(s.t==='po'){
+    rep=playPoSlot(s,inSen,decidePlay,mkReport);
   }else if(s.t==='eu'){
     rep=playEuSlot(s,inSen,decidePlay,mkReport);
   }else if(s.t==='int'&&me.nr){
