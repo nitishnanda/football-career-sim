@@ -150,6 +150,7 @@ final class LeagueUITests: XCTestCase {
     @MainActor private func pick(_ app: XCUIApplication, _ path: [String], _ name: String) throws {
         toTop(app)
         let title = any(app, "competition")
+        RunLoop.current.run(until: .now + 1)   // the page bounces at the top, and a press then only stops it
         title.tap()
         for (step, item) in path.enumerated() {
             let button = app.buttons[item].firstMatch

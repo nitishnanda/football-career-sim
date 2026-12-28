@@ -51,6 +51,7 @@ import UIKit
     /// The clubs on the line: the fewest points on the left, the most on the right, none on top of another.
     @Test func theLineKeepsClubsApart() {
         #expect(ByPoints(points: [10, 20, 30], gap: 40).places(width: 340) == [20, 170, 320])
+        #expect(ByPoints(points: [13, 15], gap: 40).places(width: 340) == [120, 220])   // two points apart, in the middle
         for points in [[4], [1, 2], [20, 21, 22, 40], [3, 30, 31, 32, 33], [1, 2, 3, 4, 5]] {
             for width in [361.0, 150] {
                 let x = ByPoints(points: points, gap: 40).places(width: width), gap = min(40, width / Double(points.count))

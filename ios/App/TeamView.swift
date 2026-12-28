@@ -95,7 +95,7 @@ private struct Chance: View {
                         Text("\(start.pct)").font(.system(size: size, weight: .bold)).rolls(with: start.pct)
                         Text("%").font(.system(size: size * 0.45, weight: .bold))
                     }
-                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).padding(.vertical, -size * 0.1)   // the font leaves room for accents
+                    .lineLimit(1).minimumScaleFactor(0.5).padding(.vertical, -size * 0.1)   // the font leaves room for accents
                     Text("chance to start").foregroundStyle(Theme.secondary)
                     Text(start.status).fontWeight(.semibold)
                 }

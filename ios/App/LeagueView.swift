@@ -216,7 +216,7 @@ private struct Standing: View {
         VStack(alignment: .leading, spacing: 2) {
             beside {
                 HStack(alignment: .firstTextBaseline, spacing: 2) {
-                    Text(mine.place.filter(\.isNumber)).font(.system(size: size, weight: .bold)).monospacedDigit().rolls(with: mine.place)
+                    Text(mine.place.filter(\.isNumber)).font(.system(size: size, weight: .bold)).rolls(with: mine.place)
                     Text(mine.place.filter(\.isLetter)).font(.system(size: size * 0.4, weight: .bold))
                 }
                 .lineLimit(1).minimumScaleFactor(0.5).padding(.vertical, -size * 0.1)   // the font leaves room for accents
@@ -257,6 +257,7 @@ private struct Standing: View {
 }
 
 /// Puts each view where its points are on a line from the fewest to the most, but never so close that two run into each other.
+/// The line is at least six points long, or one point would look like a big gap.
 struct ByPoints: Layout {
     let points: [Int]
     let gap: CGFloat
@@ -273,7 +274,8 @@ struct ByPoints: Layout {
     func places(width: CGFloat) -> [CGFloat] {
         guard let least = points.first, let most = points.last, most > least else { return points.map { _ in width / 2 } }
         let gap = min(gap, width / CGFloat(points.count))
-        var x = points.map { gap / 2 + CGFloat($0 - least) / CGFloat(most - least) * (width - gap) }
+        let span = CGFloat(max(most - least, 6)), start = (span - CGFloat(most - least)) / 2
+        var x = points.map { gap / 2 + (start + CGFloat($0 - least)) / span * (width - gap) }
         for i in x.indices.dropFirst() { x[i] = max(x[i], x[i - 1] + gap) }
         x[x.count - 1] = min(x[x.count - 1], width - gap / 2)
         for i in x.indices.dropLast().reversed() { x[i] = min(x[i], x[i + 1] - gap) }
