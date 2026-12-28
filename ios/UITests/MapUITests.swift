@@ -28,11 +28,16 @@ final class MapUITests: XCTestCase {
         XCTAssertLessThan(try shown(), every)
         try shoot(app, name + "-shots-box", from: box)
 
-        // the touches of a match he scored in, which can be further back than the few matches shown at first
+        // the touches of a match he scored in, which can be further back than the few matches shown at first, or still to come: his career changes with the game
         let more = app.buttons["more-Recent matches"].firstMatch
         reach(app, more)
         more.tap()
         let match = app.buttons.matching(NSPredicate(format: "identifier == 'recent-match' AND label CONTAINS 'Your rating' AND label CONTAINS 'goal'")).firstMatch
+        for _ in 0..<20 where !match.exists {
+            play.tap()
+            RunLoop.current.run(until: .now + 1)
+            wait(for: [expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: play)], timeout: 30)
+        }
         reach(app, match)
         match.tap()
         let touches = any("touch-map")
