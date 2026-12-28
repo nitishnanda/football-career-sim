@@ -11,6 +11,7 @@ final class LookUITests: XCTestCase {
     @MainActor private func compare(_ name: String, size: String) throws {
         let bold = try season(name + "-bold", look: "Bold", size: size), clean = try season(name + "-clean", look: "Clean", size: size)
         XCTAssertGreaterThan(bold.count, 60)
+        XCTAssertTrue(bold.contains("blk: Skip ahead"), "the block has no Skip ahead")
         XCTAssertEqual(bold, clean)
     }
 
@@ -52,10 +53,10 @@ final class LookUITests: XCTestCase {
         return (home > away) == clubs.contains(score.1) ? "win" : "loss"
     }
 
-    /// What every part of the page says, in order.
+    /// What every part of the page says, in order. Not the bar above the tabs: it drops Skip ahead whenever scrolling has shrunk the tab bar.
     @MainActor private func labels(_ app: XCUIApplication) -> [String] {
         let ids = ["me", "next", "blk", "last-match", "mail", "rating", "season-about", "season-row", "table-row", "focus", "recent-match", "score", "event", "my-stat", "my-rating", "side", "best", "touch-map"]
-        return ids.flatMap { id in app.descendants(matching: .any).matching(identifier: id).allElementsBoundByIndex.map { id + ": " + $0.label } }
+        return ids.flatMap { id in app.scrollViews.descendants(matching: .any).matching(identifier: id).allElementsBoundByIndex.map { id + ": " + $0.label } }
     }
 
     @MainActor func testTheLookIsChosenInTheMenuAndKept() {
