@@ -49,20 +49,37 @@ struct RootView: View {
         .modifier(Messages(active: engine.sheet == nil || (landing && engine.sheet != .create)))
         .task(id: engine.season?.ahead) { await Badges.shared.load(ahead: engine.season?.ahead ?? []) }
         .sensoryFeedback(trigger: engine.finished) { $1.shone ? .success : .impact(weight: .light) }
+        .overlay { if let moment = engine.moment { BreakMoment(moment: moment).transition(.opacity) } }
+        .animation(.easeInOut(duration: 0.25), value: engine.moment)
         .environment(\.look, look)
     }
 }
 
 /// The bar, where it has something to add. iOS 26.0 cannot hide it for a moment, so there it only goes for good, once he has retired.
+/// iOS does not animate the switch, so what is inside fades before it goes and after it comes.
 private struct PlayBar: ViewModifier {
     @Environment(Engine.self) private var engine
+    @Environment(\.accessibilityReduceMotion) private var still
     let shown: Bool
     let textSize: DynamicTypeSize
+    @State private var there = false
+    @State private var seen = false
 
     func body(content: Content) -> some View {
-        if #available(iOS 26.1, *) { content.tabViewBottomAccessory(isEnabled: shown) { NextMatchBar(textSize: textSize) } }
-        else if engine.season?.phase == "retired" { content }
-        else { content.tabViewBottomAccessory { NextMatchBar(textSize: textSize) } }
+        Group {
+            if #available(iOS 26.1, *) { content.tabViewBottomAccessory(isEnabled: there) { bar } }
+            else if engine.season?.phase == "retired" { content }
+            else { content.tabViewBottomAccessory { NextMatchBar(textSize: textSize) } }
+        }
+        .onChange(of: shown, initial: true) { _, shown in
+            if shown { there = true }
+            withAnimation(.easeOut(duration: 0.2)) { seen = shown } completion: { if !self.shown { there = false } }
+        }
+    }
+
+    private var bar: some View {
+        NextMatchBar(textSize: textSize).opacity(seen ? 1 : 0).offset(y: seen || still ? 0 : 8)
+            .onAppear { if shown { withAnimation(.easeOut(duration: 0.2)) { seen = true } } }
     }
 }
 
@@ -152,5 +169,53 @@ struct NextMatchBar: View {
         .accessibilityLabel(label)
         .accessibilityIdentifier(action)
         .accessibilityShowsLargeContentViewer { Label(label, systemImage: icon) }
+    }
+}
+
+/// The full screen for a moment when he goes away with his country, and a smaller card on the way back. It leaves by itself, and a tap skips it.
+private struct BreakMoment: View {
+    @Environment(Engine.self) private var engine
+    let moment: Engine.Moment
+
+    var body: some View {
+        Group {
+            switch moment {
+            case .away(let nat, let id, let opp, let comp):
+                VStack(spacing: 16) {
+                    ClubBadge(name: nat, clubId: id, size: 140)
+                    Text("International break").font(.largeTitle.bold())
+                    Text("\(nat) v \(opp)").font(.title2)
+                    Text(comp).foregroundStyle(Theme.secondary)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(.black)
+                .ignoresSafeArea()
+            case .back(let club, let id, let next):
+                VStack(spacing: 8) {
+                    ClubBadge(name: club, clubId: id, size: 64)
+                    Text("Back to \(club)").font(.title2.bold())
+                    Text(next).foregroundStyle(Theme.secondary)
+                }
+                .padding(24)
+                .background(Theme.card, in: .rect(cornerRadius: Theme.radius))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(.black.opacity(0.6))
+                .ignoresSafeArea()
+            }
+        }
+        .multilineTextAlignment(.center)
+        .padding(0)
+        .contentShape(.rect)
+        .onTapGesture { engine.moment = nil }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits([.isButton, .isModal])
+        .accessibilityHint("Closes")
+        .accessibilityAction { engine.moment = nil }
+        .accessibilityIdentifier("break-moment")
+        .task(id: moment) {
+            AccessibilityNotification.ScreenChanged().post()
+            try? await Task.sleep(for: .seconds(1.5))
+            if !Task.isCancelled { engine.moment = nil }
+        }
     }
 }

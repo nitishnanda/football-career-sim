@@ -42,7 +42,7 @@ struct SaveStoreTests {
 
     @Test func theTableShowsThreePlacesWithThePlayersClubInThem() {
         for (mine, first) in [(1, 1), (2, 1), (3, 2), (12, 11), (19, 18), (20, 18)] {
-            let table = (1...20).map { SeasonData.Place(pos: $0, club: "Club \($0)", gd: 0, pts: 0, me: $0 == mine) }
+            let table = (1...20).map { SeasonData.Place(pos: $0, club: "Club \($0)", p: 0, gd: 0, pts: 0, me: $0 == mine) }
             #expect(SeasonData.near(table).map(\.pos) == Array(first..<first + 3), "place \(mine)")
         }
     }
@@ -141,7 +141,7 @@ struct SaveStoreTests {
         for item in read { print("VOICEOVER \(largestText ? "largest" : "usual"): \(item)") }
         let season = try #require(engine.season), compare = try #require(season.compare), ratings = season.recent.prefix(10)
         let match = "(Won|Drew|Lost) \\d+ to \\d+ against .+\\. (Your rating [\\d.]+|No rating)"
-        let place = "Number \\d+, .+, \\d+ points, goal difference [+-]?\\d+(\\. Your club)?"
+        let place = "Number \\d+, .+, \\d+ points, played \\d+, goal difference [+-]?\\d+(\\. Your club)?"
         let progress = try #require(try await engine.view("progress") as SeasonData.Progress?)
         let spans = [("Last month", progress.month), ("Since August", progress.season)].flatMap { title, span in
             ["\(title).*"] + Array(repeating: ".+, \\d+ to \\d+ \\([+-]\\d+\\)", count: min(span.rows.count, 4)) + (span.rows.count > 4 ? ["Show all \\d+ changes, .+"] : [])

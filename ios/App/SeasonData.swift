@@ -50,7 +50,7 @@ struct SeasonData: Decodable, Sendable {
     struct Focus: Decodable, Sendable { var key: String; var label: String }
     struct FocusGroup: Decodable, Sendable { var name: String?; var options: [Focus] }
     struct Match: Decodable, Sendable { var opp: String; var gf: Int; var ga: Int; var result: String; var rating: Double?; var goals: Int; var assists: Int; var note: String; var report: String? }
-    struct Place: Decodable, Sendable { var pos: Int; var club: String; var gd: Int; var pts: Int; var me: Bool }
+    struct Place: Decodable, Sendable { var pos: Int; var club: String; var p: Int; var gd: Int; var pts: Int; var me: Bool }
 
     struct Headline: Decodable, Sendable {
         var kind: String; var text: String; var when: String
@@ -81,6 +81,8 @@ struct SeasonData: Decodable, Sendable {
     var recent: [Match]
     var table: [Place]
     var next: Fixture?
+    /// Why he is not playing for his country in the break that comes.
+    var callUp: String?
     /// The badges of the next opponents, up to a whole block of matches, to load before they are needed.
     var ahead: [Int]
     /// How many unread messages matter: offers, injuries, call-ups, his place in the team, a new manager, trophies.
