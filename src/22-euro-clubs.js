@@ -54,16 +54,23 @@ function readyX(){
 function euPlaces(y){const P=EUD.places[Math.min(y,XLAST)];if(y<=XLAST)return P;const o=JSON.parse(JSON.stringify(P));o.ucl.England=Math.min(5,o.ucl.England);return o}
 // what a finishing place in a top division is worth next season, first place being 0: the competition's key, or null
 const euNext=lg=>{const P=euPlaces(ST.season+1);return Object.keys(EUN).map(k=>[k,P&&P[k]&&P[k][LGN[lg].country]||0])};
-const euPlace=(lg,i)=>{let n=0;for(const[k,x]of euNext(lg))if(i<(n+=x))return k;return null};
-/* big: {country: its clubs, best first, from last season's table}. A country takes its real number of places, the best clubs in the Champions League.
+// {club: the competition} for the clubs of one country. L: its top division, best first. A cup winner who has not got further up takes one of the places, the next clubs of the league the others
+function euTake(L,places,won){
+  const out=new Map();
+  for(const[k,x]of places){let n=x;for(const[id,w]of k==='ucl'?[]:won||[])if(n&&!out.has(id)&&(w===k||w==='uel')){out.set(id,k);n--}for(const id of L)if(n&&!out.has(id)){out.set(id,k);n--}}
+  return out;
+}
+// what each club has as the table stands, with the cups that are over
+const euClaims=lg=>euTake(table(lg).map(c=>c.id),euNext(lg),cupPlaces(ST.cups,ST.season)[LGN[lg].country]);
+/* big: {country: its clubs, best first, from last season's table}, won: cupPlaces() of last season. A country takes its real number of places, the best clubs in the Champions League.
    What is left belonged to countries that are not in the game, and goes to the best clubs of the added countries that have not got in. */
-function euroField(big){
+function euroField(big,won={}){
   const P=euPlaces(ST.season),g=R(ST.seed+'|L|euplaces|'+ST.season),X=xClubs().map(c=>({id:c.id,lg:c.lg,s:c.base+g.norm(0,1.2)})).sort((a,b)=>b.s-a.s),line={},out={};
   for(const n in big)line[n]=big[n].slice();for(const n of XCO)line[n]=X.filter(x=>x.lg===n).map(x=>x.id);
   const K=['ucl','uel','uecl'].filter(k=>P[k]);   // the best clubs first
-  for(const k of K){out[k]=[];for(const n of CO.concat(XCO))out[k].push(...(line[n]||[]).splice(0,P[k][n]||0))}
+  for(const k of K)out[k]=[];for(const n of CO.concat(XCO))for(const[id,k]of euTake(line[n]||[],K.map(k=>[k,P[k][n]||0]),won[n]))out[k].push(id);
   // whoever won the Conference League plays in the Europa League, wherever he finished in his own league
-  const won=ST.eu&&ST.eu.uecl&&ST.eu.uecl.win;if(won!=null&&club(won)&&!out.ucl.includes(won)&&!out.uel.includes(won)){out.uel.push(won);if(out.uecl)out.uecl=out.uecl.filter(id=>id!==won)}
+  const cl=ST.eu&&ST.eu.uecl&&ST.eu.uecl.win;if(cl!=null&&club(cl)&&!out.ucl.includes(cl)&&!out.uel.includes(cl)){out.uel.push(cl);if(out.uecl)out.uecl=out.uecl.filter(id=>id!==cl)}
   // up to six of a country in one competition, the most there has been, and more only when no other club is left: the draw has to keep them apart
   const used=new Set(Object.values(out).flat()),rest=X.filter(x=>!used.has(x.id));
   for(const k of K)for(let most=6;out[k].length<P[k].size&&rest.length;){const i=rest.findIndex(x=>out[k].filter(id=>club(id).lg===x.lg).length<most);if(i<0)most++;else out[k].push(rest.splice(i,1)[0].id)}

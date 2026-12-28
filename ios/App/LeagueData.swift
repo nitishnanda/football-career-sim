@@ -23,8 +23,9 @@ struct LeagueData: Decodable, Sendable {
     struct Club: Decodable, Sendable { var id: Int; var name: String }
     /// club is the one the line names, if it names one.
     struct Line: Decodable, Sendable { var title: String; var text: String?; var value: String; var club: Club? }
-    struct Cup: Decodable, Sendable { var name: String; var rows: [Line] }
-    struct Draw: Decodable, Sendable { var name: String; var round: String?; var ties: [Match] }
+    /// draw is the round the cup is in, or its last one: who plays whom, or the results.
+    struct Cup: Decodable, Sendable { var name: String; var rows: [Line]; var draw: Draw? }
+    struct Draw: Decodable, Sendable { var round: String?; var ties: [Match] }
 
     var id: Int
     /// The U18 leagues have ids from 1000. They have no cups, and only goals and assists to lead in.
@@ -42,8 +43,6 @@ struct LeagueData: Decodable, Sendable {
     /// The Young Player race, for players of 21 or under.
     var young: [Runner]
     var cups: [Cup]
-    /// The draw or the results of the round one of the cups is in.
-    var cup: Draw?
 
     /// The competitions for the menu, a country at a time, in the order they came: his own country first, Europe last.
     var countries: [(name: String, leagues: [League])] {

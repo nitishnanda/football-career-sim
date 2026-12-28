@@ -44,6 +44,16 @@ import UIKit
         #expect(league.cups.isEmpty && !league.leaders.goals.isEmpty && !league.leaders.assists.isEmpty)
     }
 
+    /// Every cup of the country has a card, with its own draw or results.
+    @Test func everyCupHasItsOwnDraw() async throws {
+        let engine = await opened()
+        await engine.playDemo()
+        let cups = try #require(try await engine.view("league", ["tab": "cups"]) as LeagueData?).cups
+        #expect(Set(cups.map(\.name)) == ["Champions League", "Europa League", "Conference League", "FA Cup", "League Cup", "EFL Trophy", "Community Shield", "UEFA Super Cup"])
+        for cup in cups where !cup.name.contains("League") || cup.name == "League Cup" { #expect(cup.draw?.ties.isEmpty == false && !cup.rows.isEmpty, "\(cup.name)") }
+        #expect(cups.first { $0.name == "Community Shield" }?.draw?.ties.first?.played == true)
+    }
+
     /// What VoiceOver stops at, in its order: every row is one item.
     @Test(arguments: [false, true]) func readsEachRowAsOneItem(largestText: Bool) async throws {
         try turnAccessibilityOn()

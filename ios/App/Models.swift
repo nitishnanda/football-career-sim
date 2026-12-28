@@ -15,10 +15,11 @@ struct Fixture: Decodable, Sendable {
     var opp: String
     var oppId: Int?
     var home: Bool
+    var neutral: Bool
     var comp: String
 
-    /// "Everton at home". A national team, or an opponent not drawn yet, has no badge and is shown by name only.
-    var title: String { oppId == nil ? opp : opp + (home ? " at home" : " away") }
+    /// "Everton at home", or just "Everton" on neutral ground. A national team, or an opponent not drawn yet, has no badge and is shown by name only.
+    var title: String { oppId == nil || neutral ? opp : opp + (home ? " at home" : " away") }
     /// "Matchday 11" out of "Premier League · Matchday 11".
     var round: String { comp.components(separatedBy: " · ").last ?? comp }
 }

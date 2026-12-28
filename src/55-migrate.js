@@ -44,7 +44,14 @@ function upgradeSave(){
   if(wages)notes.push('player wages');
   if(!W.q0)W.q0=topDist();
   ensureContracts(g);
-  const oldCups=!S.cup||!S.cup[0]||S.cup[0].nr==null,oldEu=!S.eu||!S.eu.ucl||!S.eu.ucl.teams;
+  // v20: every cup by its own rules. The season under way keeps its five cups as they were, one match a tie, and the others start with the next one
+  if(S.cup&&S.cup[0]&&S.cup[0].nr!=null){
+    const W8=[2,7,11,15,21,25,33,38];S.cups={};
+    S.cup.forEach(({names,ent,cur,rounds,byes,win},i)=>{S.cups[mainCup(i)]={old:i,R:names.map((n,r)=>({n,w:[W8[8-names.length+r]],et:1,nt:r===names.length-1?1:0,to:0})),ent,cur,rounds,byes,win}});
+    for(const k in S.cups){const c=S.cups[k];let f=c.cur.length;for(let r=c.rounds.length;r<c.R.length;r++){f+=c.ent[r]?c.ent[r].length:0;const p=2**Math.floor(Math.log2(f));f=c.R[r].to=p===f?f/2:p}while(c.ent.length<c.R.length)c.ent.push([])}
+    delete S.cup;
+  }
+  const oldCups=!S.cups,oldEu=!S.eu||!S.eu.ucl||!S.eu.ucl.teams;
   if((oldCups||oldEu)&&S.phase==='play'){
     setupSeason();S.me.role=calcRole();S.pend={t:'train'};
     notes.push('the new cup and European formats (this season restarts from matchday 1)');

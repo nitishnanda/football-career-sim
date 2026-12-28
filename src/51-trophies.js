@@ -131,6 +131,9 @@ league2:{vb:'0 30 100 170',h:96,d:()=>{const h=hndl('M23,70 C8,70 8,98 30,104',4
   return`<rect x="28" y="176" width="44" height="20" rx="2" fill="${K_}"/><path fill="${S_}" d="M34,176 L66,176 L60,162 L40,162Z"/><rect x="46" y="136" width="8" height="26" fill="${S_}"/>
   ${h}${mir(h,100)}<path fill="${S_}" d="M22,64 L78,64 C78,104 64,130 54,136 L46,136 C36,130 22,104 22,64Z"/>
   <path fill="${S_}" d="M26,64 C28,50 40,44 50,44 C60,44 72,50 74,64Z"/><rect x="48" y="40" width="4" height="5" fill="${S_}"/><circle cx="50" cy="37" r="5" fill="url(#tgSr)"/>`}},
+// the super cups: a silver plate on a stand
+scup:{vb:'0 60 100 140',h:80,d:()=>`<rect x="26" y="184" width="48" height="12" rx="2" fill="${K_}"/><path fill="${K_}" d="M40,184 L44,160 L56,160 L60,184Z"/>
+  <circle cx="50" cy="114" r="46" fill="url(#tgSr)"/><circle cx="50" cy="114" r="34" fill="none" stroke="rgba(60,66,76,.5)" stroke-width="1.5"/><circle cx="50" cy="114" r="14" fill="${S_}"/>`},
 // Ballon d'Or: a golden football on a gold base
 bdo:{vb:'0 76 80 124',h:90,d:()=>`<path fill="${G_}" d="M16,196 L64,196 L56,150 L24,150Z"/><rect x="21" y="146" width="38" height="5" rx="1" fill="${G_}"/><rect x="34" y="136" width="12" height="11" fill="${G_}"/>
   <circle cx="40" cy="110" r="30" fill="url(#tgGr)"/>${ballSeams(40,110,30,'rgba(100,66,8,.55)')}`},
@@ -154,14 +157,13 @@ potsn:{vb:'0 52 80 148',h:86,d:()=>{const s=ring(40,124,8,-90,10).map(([x,y],i)=
   <circle cx="40" cy="124" r="14" fill="none" stroke="rgba(110,72,10,.5)"/><polygon points="${s}" fill="rgba(110,72,10,.45)" stroke="none"/>`}}
 };
 const TROSHORT={ucl:'UCL',uel:'UEL',uecl:'UECL',wc:'World Cup',euro:'EURO',pl:'Prem',laliga:'LaLiga',bl:'Bundesliga',seriea:'Serie A',l1:'Ligue 1',hexagoal:'Ligue 1',facup:'FA Cup',copa:'Copa',dfb:'DFB-Pokal',coppa:'Coppa',cdf:'CdF',bdo:"Ballon d'Or",kopa:'Kopa',gboy:'Golden Boy',yashin:'Yashin',gboot:'Golden Boot',potsn:'POTS'};
-const TROORD=['ucl','wc','euro','pl','laliga','bl','seriea','l1','hexagoal','uel','uecl','facup','copa','dfb','coppa','cdf','league2','bdo','kopa','gboy','yashin','gboot','potsn'];
+const TROORD=['ucl','wc','euro','pl','laliga','bl','seriea','l1','hexagoal','uel','uecl','facup','copa','dfb','coppa','cdf','lcup','league2','scup','bdo','kopa','gboy','yashin','gboot','potsn'];
 function trophyKey(t,s){
   const fixed={'Champions League':'ucl','Europa League':'uel','Conference League':'uecl','World Cup':'wc','European Championship':'euro'};
   if(fixed[t])return fixed[t];
   const L=LGN.find(l=>l.n===t);
   if(L)return L.tier===1?({England:'pl',Spain:'laliga',Germany:'bl',Italy:'seriea',France:parseInt(s)>=2024?'l1':'hexagoal'}[L.country]||'league2'):'league2';
-  const C=Object.keys(CUPN).find(k=>CUPN[k]===t);
-  return C?{England:'facup',Spain:'copa',Germany:'dfb',Italy:'coppa',France:'cdf'}[C]:'league2';
+  const k=cupByName(t);return k?{fa:'facup',cdr:'copa',dfb:'dfb',ci:'coppa',cdf:'cdf'}[k]||(CUPS[k].t===4?'scup':'lcup'):'league2';
 }
 function awardKey(t){
   if(t==="Ballon d'Or")return'bdo';if(t==='Kopa Trophy')return'kopa';if(t==='Golden Boy')return'gboy';if(t==='Yashin Trophy')return'yashin';

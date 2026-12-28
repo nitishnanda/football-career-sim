@@ -109,7 +109,8 @@ final class LeagueUITests: XCTestCase {
 
         show("Cups")
         XCTAssertTrue(app.staticTexts["FA Cup"].waitForExistence(timeout: 5))
-        check("cup-row", 5...12, "^.+, .+$")
+        check("cup-row", 8...30, "^.+, .+$")
+        for cup in ["League Cup", "EFL Trophy", "Community Shield", "UEFA Super Cup"] { XCTAssertTrue(app.staticTexts[cup].exists, cup) }
         try shoot(app, name + "-cups")
         let cup = app.buttons["cup-row"].firstMatch
         XCTAssertTrue(cup.label.contains(app.page(behind: cup).components(separatedBy: ", ")[0]), cup.label)

@@ -268,7 +268,7 @@ private struct FixturesPart: View {
             Card(title: "Coming up") { Text("No matches left this season.").foregroundStyle(Theme.secondary) }
         } else {
             ShortList(title: "Coming up", items: coming, limit: 5, all: "Show all \(coming.count) matches") { match, first in
-                let place = match.home ? "Home" : "Away"
+                let place = match.neutral ? "Neutral" : match.home ? "Home" : "Away"
                 LinkRow(page: page(match), title: match.opp, note: match.note, value: place, first: first, spoken: "\(match.opp), \(place.lowercased()). \(match.note.replacing(" · ", with: ", "))", identifier: "coming-row")
             }
         }

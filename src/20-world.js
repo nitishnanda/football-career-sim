@@ -64,7 +64,7 @@ function peakWindows(p){
   const sh=shiftsOf(p),w=mixOf(p.pos,p.arch),win=fn=>{let m=0;for(let a=16;a<=43;a++)m=Math.max(m,fn(a));let lo=null,hi=null;for(let a=16;a<=43;a++)if(fn(a)>=m*.99){if(lo==null)lo=a;hi=a}return[lo,hi]};
   return{ph:win(a=>compAt(0,a,sh[0])),te:win(a=>compAt(1,a,sh[1])),iq:win(a=>compAt(2,a,sh[2])),st:win(a=>curveAt(w,a,sh,SMUL)),ab:win(a=>curveAt(w,a,sh))};
 }
-const club=id=>id>=1000?ST.X.clubs[id-1000]:ST.W.clubs[id];   // from 1000: src/22-euro-clubs.js
+const club=id=>id>=1000?ST.X.clubs[id-1000]:isU21(id)?u21Club(u21Of(id)):ST.W.clubs[id];   // from 1000: src/22-euro-clubs.js, under-21 teams: src/47-cups.js
 const poolOf=n=>POOLS[n]?n:(NATS.find(x=>x[0]===n)||NATS[0])[1];
 
 const SLOPE=.034,FSA=1.1,FSD=1.4,EFC=.6;   // FS undoes the shrinkage in the fitted strengths (right for forecasting one match, but it compresses a whole simulated league); EFC caps a club effect

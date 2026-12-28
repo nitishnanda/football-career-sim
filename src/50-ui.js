@@ -18,7 +18,7 @@ const ab=n=>{const w=String(n).replace(/[^A-Za-zÀ-ÿ ]/g,'').split(' ').filter(
 // Club badge: initials, with the club's logo on top when the build includes logo ids. If the image cannot load (offline, blocked, no id) the
 // initials underneath show, so nothing ever looks broken. Youth sides and national teams have no id and keep initials.
 const LOGOS=REAL.logos||{},logoUrl=n=>LOGOS[n]?'https://media.api-sports.io/football/teams/'+LOGOS[n]+'.png':'';
-const logoS=n=>LOGOS[n]?`<img class="lgs" src="${logoUrl(n)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">`:'';   // small logo in front of a club name in tables and lists
+const logoS=n=>(n=n.replace(/ U21$/,''),LOGOS[n])?`<img class="lgs" src="${logoUrl(n)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">`:'';   // small logo in front of a club name in tables and lists
 const crestN=(n,sz)=>`<span class="crest${sz?' '+sz:''}${LOGOS[n]?' has':''}">${ab(n)}${LOGOS[n]?`<img src="${logoUrl(n)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onload="this.parentNode.classList.add('ok')" onerror="this.remove()">`:''}</span>`;
 const dots=f=>`<span class="dots">${(f||'').split('').map(x=>`<i class="d ${x}"></i>`).join('')}</span>`;
 const pct=(v,t)=>t?Math.round(v/t*100):0;
@@ -71,7 +71,7 @@ function vBanner(){
   return`<div class="banner glass pad"><div class="row sp wr"><div><b>Season ${p.s} is over.</b> <span class="m">Decisions are waiting in your inbox before the next season starts.</span></div><button class="btn sm" data-a="goinbox">Review options →</button></div></div>`;
 }
 function teamBlk(c,right){
-  return`<div class="team ${right?'r':''}">${crestN(c.name,'lg')}<div style="min-width:0"><div class="tn">${esc(c.name)}</div>${kk(isX(c.id)?c.lg:`${ord(posOf(c))} · ${c.t.p} pts · GD ${c.t.gf-c.t.ga>0?'+':''}${c.t.gf-c.t.ga}`)}<br>${dots(c.f)}</div></div>`;
+  return`<div class="team ${right?'r':''}">${crestN(c.name,'lg')}<div style="min-width:0"><div class="tn">${esc(c.name)}</div>${kk(isX(c.id)?c.lg:isU21(c.id)?'Under-21 team':`${ord(posOf(c))} · ${c.t.p} pts · GD ${c.t.gf-c.t.ga>0?'+':''}${c.t.gf-c.t.ga}`)}<br>${dots(c.f)}</div></div>`;
 }
 function nextFixObj(){
   const me=ST.me;
@@ -80,7 +80,7 @@ function nextFixObj(){
   for(let i=ST.si;i<ST.slots.length;i++){
     const s=ST.slots[i];
     if(s.t==='lg'){if(s.w>LGN[lg].md)continue;const f=fixtures(lg)[s.w-1].find(x=>x[0]===me.cl||x[1]===me.cl),h=f[0]===me.cl;return{c:LGN[lg].n+' · Matchday '+s.w,o:h?f[1]:f[0],h,w:s.w,lg:1,k:'lg'}}
-    if(s.t==='cup'||s.t==='eu'){const f=slotFixture(s,me.cl);if(f&&!f.bye)return{c:f.c,o:f.o,h:f.h,w:s.w,neutral:f.neutral,k:s.t};continue}
+    if(s.t==='cup'||s.t==='eu'){const f=slotFixture(s,me.cl);if(f)return{c:f.c,o:f.o,h:f.h,w:s.w,neutral:f.neutral,rest:f.rest,k:s.t};continue}
     if(s.t==='int'&&me.nr)return{c:me.nat+' · international break',o:null,h:true,w:s.w,k:'nat'};
   }
   return null;
@@ -107,7 +107,7 @@ function nextFixList(n){
       if(f){const h=f[0]===me.cl;out.push({c:LGN[lg].n+' · Matchday '+s.w,o:h?f[1]:f[0],h,w:s.w,lg:1})}
     }else if(s.t==='cup'||s.t==='eu'){
       const f=slotFixture(s,me.cl);
-      if(f&&!f.bye)out.push({c:f.c,o:f.o,h:f.h,w:s.w,neutral:f.neutral});
+      if(f)out.push({c:f.c,o:f.o,h:f.h,w:s.w,neutral:f.neutral});
     }else if(s.t==='int'&&me.nr){
       out.push({c:me.nat+' · international break',o:null,h:true,w:s.w,nat:1});
     }else if(s.t==='tour'&&me.nr){
@@ -222,7 +222,7 @@ const ME_POSLABEL=()=>({GK:'Goalkeeper',CB:'Defender',FB:pname(ST.me),DM:'Midfie
 function zc(lg,i,n){
   if(i<0)return'';
   const l=LGN[lg],sib=LGN.filter(x=>x.country===l.country),top=Math.max(...sib.map(x=>x.tier));
-  if(l.tier===1){const k=euPlace(lg,i);return k?{ucl:'z1',uel:'z2',uecl:'z4'}[k]:i>=n-3?'z3':''}
+  if(l.tier===1){const c=table(lg)[i],k=c&&euClaims(lg).get(c.id);return k?{ucl:'z1',uel:'z2',uecl:'z4'}[k]:i>=n-3?'z3':''}
   const nx=sib.filter(x=>x.tier===l.tier+1).length,dn=l.tier===top?0:(nx>1?nx*2:3),up=sib.filter(x=>x.tier===l.tier).length>1?2:3;
   return i<up?'z1':dn&&i>=n-dn?'z3':'';
 }
@@ -235,7 +235,7 @@ function euOdds(a,b){return 1/(1+Math.exp(-.12*(strength(pickXI(club(a),R('o|'+a
 function tieRow(t,hl){
   const done=t.w!=null,legs=t.l1?` <span class="m sm">(${t.l1[0]}–${t.l1[1]}${t.l2?', '+t.l2[0]+'–'+t.l2[1]:''})</span>`:'';
   const sc=done?`${t.hg}–${t.ag}${t.pen?' p':''}`:t.l1?`${t.l1[0]}–${t.l1[1]}`:'v';
-  return`<div class="lrow ${t.h===hl||t.a===hl?'me':''}"><span class="g1 ${done&&t.w===t.h?'b':done?'m':''}">${clink(club(t.h))}</span><span style="text-align:center"><b class="mono">${sc}</b>${done&&t.l1?legs:''}${!done&&t.l1?'<div class="m sm">1st leg</div>':''}</span><span class="g1 ${done&&t.w===t.a?'b':done?'m':''}" style="text-align:right">${clink(club(t.a))}</span></div>`;
+  return`<div class="lrow ${t.h===hl||t.a===hl?'me':''}"><span class="g1 ${done&&t.w===t.h?'b':done?'m':''}">${clink(club(t.h))}</span><span style="text-align:center"><b class="mono">${sc}</b>${done&&t.l1?legs:''}${t.aw?'<div class="m sm">away goals</div>':t.rp?`<div class="m sm">${done?'replay':'to be replayed'}</div>`:!done&&t.l1?'<div class="m sm">1st leg</div>':''}</span><span class="g1 ${done&&t.w===t.a?'b':done?'m':''}" style="text-align:right">${clink(club(t.a))}</span></div>`;
 }
 let EUV='lp';
 function vEuro(k,title){

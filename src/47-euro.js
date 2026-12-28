@@ -68,7 +68,7 @@ function initEurope(field){
     const f=euFormat(k,ST.season),teams=field[k].slice(0,f.n),g=R(ST.seed+'|L|eulp|'+ST.season+'|'+k),grp=f.grp?drawGroups(teams,g):null,tab={};
     let fx;if(grp){const G=grp.map(x=>groupGames(x,g)),half=[0,1,2].map(r=>G.flatMap(x=>x[r]));fx=half.concat(half.map(m=>m.map(([h,a])=>[a,h])).reverse())}else fx=leaguePhase(teams,f.games,g);
     teams.forEach(id=>tab[id]={p:0,w:0,d:0,l:0,gf:0,ga:0,pl:0});
-    ST.eu[k]={teams,grp,lp:{fx,tab},rounds:[],win:null};
+    ST.eu[k]={teams,grp,lp:{fx,tab},rounds:[],win:null,aw:ST.season<2021?1:0};   // away goals counted until 2020/21
   }
 }
 
@@ -144,16 +144,8 @@ function playEuSlot(s,inSen,decide,report){
       for(const t of ties){
         const mine=inSen(t.h,t.a),first=s.leg===1&&!fin,hid=first||fin?t.h:t.a,aid=first||fin?t.a:t.h,hc=club(hid),ac=club(aid),rk=ST.season+'|'+k+s.rd+s.leg+'|'+t.h+'|'+t.a,pl=mine?decide('eu',rk):null;
         const o={detail:mine,scorers:true,eu:true,drop:e.drop,me:mine?me:null,play:pl,side:mine?(me.cl===hid?0:1):-1,neutral:fin};
-        if(fin){const res=koPlay(hc,ac,rk,o);t.hg=res.hg;t.ag=res.ag;t.pen=res.pen?1:0;t.w=res.w;if(mine)rep=report(res,'eu',euLabel(k,s),hc,ac,pl);continue}
-        if(!first)o.etNeed=(h,a)=>t.l1[1]+h===t.l1[0]+a;   // second leg: home side here is t.a
-        const res=playMatch(hc,ac,rk,o);
-        if(first)t.l1=[res.hg,res.ag];
-        else{
-          t.l2=[res.ag,res.hg];t.hg=t.l1[0]+t.l2[0];t.ag=t.l1[1]+t.l2[1];
-          res.etTie=res.et;if(t.hg===t.ag){const gp=R(ST.seed+'|L|pen|'+rk),sh=strength(pickXI(club(t.h),R('o|'+t.h))).o,sa=strength(pickXI(club(t.a),R('o|'+t.a))).o;t.pen=1;t.w=gp.r()<clamp(.5+.012*(sh-sa),.3,.7)?t.h:t.a;res.pen=true;res.w=t.w}
-          else{t.w=t.hg>t.ag?t.h:t.a;res.w=t.w}
-          res.agg=[t.hg,t.ag];
-        }
+        if(fin){const res=koPlay(hc,ac,rk,o);t.hg=res.hg;t.ag=res.ag;t.pen=res.pen?1:0;t.w=res.w;crowned(EUN[k],t);if(mine)rep=report(res,'eu',euLabel(k,s),hc,ac,pl);continue}
+        const res=first?playMatch(hc,ac,rk,o):secondLeg(t,hc,ac,rk,o,e.aw,1);if(first)t.l1=[res.hg,res.ag];
         if(mine)rep=report(res,'eu',euLabel(k,s),hc,ac,pl);
       }
       if(ties.length&&(fin||s.leg===2))euAdvance(k);

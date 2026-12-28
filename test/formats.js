@@ -66,7 +66,7 @@ for(let n=0;n<N;n++){
 }
 // what the app and the website show in the years of the groups: a table each, who goes through, and his own club wherever it is
 {
-  const{G,ev,st}=engine();G.start({name:'Groups',nat:'England',pos:'ST',tier:3,seed:'g3',startYear:2013});const said=new Set(),notes=new Set();let n=0,down=0;
+  const{G,ev,st}=engine();G.start({name:'Groups',nat:'England',pos:'ST',tier:3,seed:'shown1',startYear:2013});const said=new Set(),notes=new Set();let n=0,down=0;
   const step=()=>{const p=G.view('pending');if(p&&p.type==='offers'){const L=p.options.filter(o=>o.canAccept&&o.kind!=='retire');G.act('acc',{v:(L.find(o=>o.kind==='stay')||L[0]).index})}else if(p)G.act(p.type==='academy'?'sign':'cont');else if(G.view('season').promotion)G.act('promo');else G.act(G.view('season').phase==='youth'?'yr':'next')};
   while(G.view('season').phase==='youth')step();
   for(;st().season<2023&&n<3500;n++){

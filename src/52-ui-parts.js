@@ -4,7 +4,7 @@ const GRP={all:null,GK:['GK'],DEF:['CB','FB'],MID:['DM','CM','AM'],ATT:['W','ST'
 const SLOTXY=[[50,90],[36,74],[64,74],[11,67],[89,67],[37,56],[63,56],[50,39],[14,31],[86,31],[50,14]];   // GK CB CB FB FB DM CM AM W W ST on a 4-2-3-1
 const f1=x=>x==null?'-':(+x).toFixed(1);
 const plink=(p,txt)=>p&&p.me?`<b>${esc(p.n)}</b> <span class="pill hot">YOU</span>`:p&&typeof p.id==='number'?`<a class="lk" data-a="pcard" data-v="${p.id}">${esc(txt||p.n)}</a>`:esc(txt||(p?p.n:''));
-const clink=(c,txt)=>`<a class="lk" data-a="ccard" data-v="${c.id}">${txt?'':logoS(c.name)}${esc(txt||c.name)}</a>`;
+const clink=(c,txt)=>`<a class="lk" data-a="ccard" data-v="${parentClub(c.id)}">${txt?'':logoS(c.name)}${esc(txt||c.name)}</a>`;
 
 /* ---- season state helpers ---- */
 function curWeek(){let w=0;for(const lg in ST.res)for(const k in ST.res[lg])w=Math.max(w,+k);return w}
@@ -23,6 +23,7 @@ function projXI(c){
   return xi;
 }
 function oppPreview(oc){
+  if(isU21(oc.id))return null;
   const ps=oc.sq.map(id=>ST.W.pl[id]),n=Math.max(1,oc.t.w+oc.t.d+oc.t.l),top=ps.slice().sort((a,b)=>b.g-a.g||b.a-a.a)[0],best=ps.filter(p=>p.ap>=3).sort((a,b)=>b.rs/b.ap-a.rs/a.ap)[0];
   const last=(ST.res&&ST.res[oc.lg])?Object.values(ST.res[oc.lg]).flat().find(m=>(m[0]===ST.me.cl&&m[1]===oc.id)||(m[1]===ST.me.cl&&m[0]===oc.id)):null;
   return{top,best,gf:oc.t.gf/n,ga:oc.t.ga/n,last};

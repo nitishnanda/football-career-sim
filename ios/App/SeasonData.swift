@@ -36,9 +36,9 @@ struct SeasonData: Decodable, Sendable {
 
     struct Headline: Decodable, Sendable {
         var kind: String; var text: String; var when: String
-        /// The same subjects as on the website: a hat-trick, a big win, the player himself, an injury, a transfer, a new manager.
+        /// The same subjects as on the website: a hat-trick, a big win, the player himself, an injury, a transfer, a new manager, a cup.
         static func icon(_ kind: String) -> String {
-            ["hat": "soccerball", "big": "flame", "me": "star", "inj": "cross.case", "tr": "arrow.left.arrow.right", "mg": "chair"][kind] ?? "newspaper"
+            ["hat": "soccerball", "big": "flame", "me": "star", "inj": "cross.case", "tr": "arrow.left.arrow.right", "mg": "chair", "cup": "trophy"][kind] ?? "newspaper"
         }
     }
 

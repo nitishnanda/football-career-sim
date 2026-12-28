@@ -39,7 +39,7 @@ function vSeasonHero(){
     pl=t.w+t.d+t.l;lbl='U18 League season';rc2=esc(mc.name)+' U18 record';
   }
   const pct=Math.min(100,Math.round(pl/md*100));   // never past the end of the bar
-  const nx=nf?(oc?`${nf.h?'vs':'@'} ${esc(oc.name)}${isX(oc.id)?'':` (${oc.t.w}-${oc.t.d}-${oc.t.l})`}`:nf.y&&nf.o!=null?`${nf.h?'vs':'@'} ${esc(club(nf.o).name)} U18`:esc(nf.c)):'Season complete';
+  const nx=nf?(oc?`${nf.h?'vs':'@'} ${esc(oc.name)}${isX(oc.id)||isU21(oc.id)?'':` (${oc.t.w}-${oc.t.d}-${oc.t.l})`}`:nf.y&&nf.o!=null?`${nf.h?'vs':'@'} ${esc(club(nf.o).name)} U18`:esc(nf.c)):'Season complete';
   const fm=me.form.slice(-5).map(r=>rb(r)).join('');
   const f=me.focus||keysOf(me)[0];
   const ss=me.ss,S=k=>me.role==='youth'?((ss.yth&&ss.yth[k])||0):clubSS(me,k),sAp=S('ap'),sG=S('g'),sA=S('a'),sRn=S('rn'),sAvg=sRn?S('rs')/sRn:0;
@@ -110,8 +110,9 @@ function roleBadge(){
 function vCompRows(){
   const me=ST.me,c=club(me.cl),ss=me.ss,yth=me.role==='youth';
   const eu=EUN[euKeys().find(k=>inEu(k,me.cl))]||'European competition';
-  const defs=yth?[['yth','U18 League','🎓']]:[['lg',LGN[c.lg].n,'🏆'],['cup',LGN[c.lg].cup,'🥇'],['eu',eu,'★']];
-  const rows=defs.map(([k,n,i])=>({n,i,s:ss[k]||{}})).filter(r=>(r.s.ap||0)>0);
+  // every cup has its own line where the season kept them apart
+  const cupRows=ss.by?Object.keys(ss.by.c).filter(cupByName).map(n=>{const x=ss.by.c[n];return{n,i:'🥇',s:{ap:x[0],g:x[2],a:x[3],mn:x[5],rs:x[6],rn:x[0]}}}):[{n:LGN[c.lg].cup,i:'🥇',s:ss.cup}];
+  const rows=(yth?[{n:'U18 League',i:'🎓',s:ss.yth}]:[{n:LGN[c.lg].n,i:'🏆',s:ss.lg},...cupRows,{n:eu,i:'★',s:ss.eu}]).filter(r=>r.s&&r.s.ap>0);
   if(!yth&&ss.nat&&ss.nat.ap)rows.push({n:me.nat+' · national team',i:'🌍',s:ss.nat,intl:1});
   const club_=rows.filter(r=>!r.intl),T=k=>club_.reduce((a,r)=>a+(r.s[k]||0),0),rn=T('rn'),rt=rn?T('rs')/rn:null;
   const rate=s=>s.rn?rb(s.rs/s.rn):'<span class="m">-</span>';
@@ -136,7 +137,7 @@ function vAverages(){
   <div class="row mt wr"><span class="pill">Pass accuracy ${S('pa')?Math.round(S('pc')/S('pa')*100)+'%':'-'}</span><span class="pill">Shots ${S('sh')}</span><span class="pill">Key passes ${S('kp')}</span><span class="pill">xG ${(+S('xg')).toFixed(1)}</span></div>`);
 }
 function vWire(){
-  const ic={hat:'⚽',big:'🔥',me:'★',inj:'✚',tr:'💸',mg:'🪑'},mc=club(ST.me.cl),n=(ST.news||[]).slice(0,5),t=table(mc.lg),p=posOf(mc);
+  const ic={hat:'⚽',big:'🔥',me:'★',inj:'✚',tr:'💸',mg:'🪑',cup:'🥇'},mc=club(ST.me.cl),n=(ST.news||[]).slice(0,5),t=table(mc.lg),p=posOf(mc);
   return G('pad s6',`${ico('📡','League wire','after '+(mc.t.w+mc.t.d+mc.t.l)+' games')}${n.map(x=>`<div class="nrow"><span>${ic[x.k]||'•'}</span><span>${esc(x.t)}</span></div>`).join('')}
   <div class="nrow"><span>🥇</span><span>${esc(t[0].name)} lead the ${esc(LGN[mc.lg].n)} on ${t[0].t.p} points.</span></div><div class="nrow"><span>📍</span><b>You are ${ord(p)} in the ${esc(LGN[mc.lg].n)} (${mc.t.w}-${mc.t.d}-${mc.t.l}).</b></div>`);
 }
@@ -163,7 +164,7 @@ function vWatch(){
 
 function vH2H(){
   const me=ST.me;if(me.role==='youth'||me.cl<0)return G('pad s12',`${ico('⚔','Competition for my place')}<div class="m">You are in the academy side. Once you join the first team, the players you compete with appear here.</div>`);
-  const sd=selData(),f2=x=>x==null?'-':x.toFixed(2),rows=sd.rows.slice(0,sd.k+2),m=sd.me,nf=nextFixObj(),ps=Math.round(startChance(nf?nf.k:'lg')*100);
+  const sd=selData(),f2=x=>x==null?'-':x.toFixed(2),rows=sd.rows.slice(0,sd.k+2),m=sd.me,nf=nextFixObj(),ps=Math.round(startChance(nf?nf.k:'lg',nf&&nf.rest)*100);
   const beat=r=>[m.ovr>r.ovr,(m.avg||0)>(r.avg||0),m.ga>r.ga].filter(Boolean).length;
   const need=sd.margin>=0?`You are ahead of the shirt by ${sd.margin.toFixed(1)} points.`:`You need ${(-sd.margin).toFixed(1)} more selection points to win a starting place.`,young=me.age<effBrk(me).s?' At your age the club still limits how often you start.':'';
   return G('pad s12',`${ico('⚔','Competition for my place',pname(me))}

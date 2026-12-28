@@ -405,7 +405,7 @@ private struct CupsPart: View {
         ForEach(league.cups, id: \.name) { cup in
             Card(title: cup.name, inset: .rows) {
                 ForEach(Array(cup.rows.enumerated()), id: \.offset) { CupLine(line: $1, first: $0 == 0) }
-                if let draw = league.cup, draw.name == cup.name, !draw.ties.isEmpty { DrawList(draw: draw) }
+                if let draw = cup.draw, !draw.ties.isEmpty { DrawList(draw: draw) }
             }
         }
         if league.cups.isEmpty { Card { Text("The cups start with the season.").foregroundStyle(Theme.secondary) } }

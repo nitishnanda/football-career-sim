@@ -28,7 +28,7 @@ struct CareerData: Decodable, Sendable {
         var icon: String { Self.icon(key, kind) }
 
         static func icon(_ key: String, _ kind: String) -> String {
-            ["ucl": "star.fill", "wc": "globe", "euro": "flag.fill", "league": "crown.fill", "uel": "star", "uecl": "star.circle", "cup": "trophy.fill",
+            ["ucl": "star.fill", "wc": "globe", "euro": "flag.fill", "league": "crown.fill", "uel": "star", "uecl": "star.circle", "cup": "trophy.fill", "lcup": "trophy", "scup": "shield.fill",
              "bdo": "soccerball", "kopa": "sparkles", "gboy": "figure.soccer", "yashin": "hand.raised.fill", "gboot": "shoe.fill"][key] ?? (kind == "award" ? "medal.fill" : "trophy.fill")
         }
     }

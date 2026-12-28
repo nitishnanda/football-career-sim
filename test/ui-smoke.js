@@ -12,7 +12,7 @@ REAL.euro=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/euro.json'),'u
 if(fs.existsSync(path.join(__dirname,'../data/wages.json')))REAL.wages=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/wages.json'),'utf8'));
 if(process.env.LOGOS_TEST)REAL.logos=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/logos.json'),'utf8'));
 let alerts=0;
-const api=new Function('REAL','document','localStorage','window','confirm','alert','FileReader',code+'\nreturn{save:()=>save(),app:()=>GAME.save(),plain:()=>JSON.stringify(ST,replacer),setTab:t=>{TAB=t},setLg:i=>{LGV=i},getST:()=>ST,plays:n=>{const f=nextFixObj();let k=0;for(let i=0;i<n;i++)if(decidePlay(f?f.k:"lg","try"+i).mode==="start")k++;return k/n*100}}')(REAL,document,localStorage,window,()=>true,()=>{alerts++},class{readAsText(t){this.result=t;this.onload()}});
+const api=new Function('REAL','document','localStorage','window','confirm','alert','FileReader',code+'\nreturn{save:()=>save(),app:()=>GAME.save(),plain:()=>JSON.stringify(ST,replacer),setTab:t=>{TAB=t},setLg:i=>{LGV=i},getST:()=>ST,plays:n=>{const f=nextFixObj();let k=0;for(let i=0;i<n;i++)if(decidePlay(f?f.k:"lg","try"+i,f&&f.rest).mode==="start")k++;return k/n*100}}')(REAL,document,localStorage,window,()=>true,()=>{alerts++},class{readAsText(t){this.result=t;this.onload()}});
 const click=(a,v)=>handlers.click({target:{closest:()=>({dataset:{a,v}})}});
 const bad=[];
 const check=(where)=>{const h=app.innerHTML;if(!h.length)bad.push(where+': empty');if(/undefined|NaN|\[object/.test(h))bad.push(where+': '+(h.match(/.{30}(undefined|NaN|\[object).{30}/)||[''])[0])};

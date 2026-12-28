@@ -114,11 +114,11 @@ function setupSeason(){
     t=t.concat(mem.filter(c=>!t.includes(c.id)).sort((a,b)=>b.base-a.base).map(c=>c.id));
     big[LGN[lg].country]=t;
   }
-  readyX();initComps(euroField(big));
+  readyX();const old=ST.cups,oldEu=ST.eu;initEurope(euroField(big,cupPlaces(old,ST.season-1)));initCups(big,old,oldEu);
+  const cupWks=new Set(Object.values(ST.cups).flatMap(c=>c.R.flatMap(r=>r.w)));
   ST.slots=[];
   for(let w=1;w<=46;w++){
-    const ci=CUPWK.indexOf(w);
-    if(ci>=0)ST.slots.push({t:'cup',r:ci,w});
+    if(cupWks.has(w))ST.slots.push({t:'cup',w});
     const lm=EULPW.indexOf(w);if(lm>=0)ST.slots.push({t:'eu',p:'lp',m:lm+1,w});
     EUKOW.forEach((ws,rd)=>{const li=ws.indexOf(w);if(li>=0)ST.slots.push({t:'eu',p:'ko',rd,leg:li+1,w})});
     ST.slots.push({t:'lg',w});
@@ -149,11 +149,11 @@ function fixtures(lg){
   return ST._fx[lg]=rounds.concat(rounds.map(m=>m.map(([h,a])=>[a,h])));
 }
 /* ---------- playing time ---------- */
-function decidePlay(kind,key){
+function decidePlay(kind,key,rest){
   const me=ST.me,gp=R(ST.seed+'|P|play|'+key);
   if(me.inj>0)return{mode:'out',why:'Injured'};
   if(me.sus>0)return{mode:'out',why:'Suspended'};
-  const{ps,pb}=playProbs(kind);
+  const{ps,pb}=playProbs(kind,rest);
   let mode,min;
   if(gp.r()<ps){mode='start';min=gp.chance(.62)?90:gp.int(55,89)}
   else if(gp.r()<pb){mode='sub';min=gp.int(8,40)}
@@ -204,7 +204,7 @@ function mkReport(res,kind,lab,hc,ac,pl){
       if(pl.inj.w>=12)injuryCost(me,pl.inj);
     }
   }
-  ST.mineLog.push({c:lab,o:sd?hc.name:ac.name,h:sd?0:1,gf,ga,rt:res.me?res.me.rating:null,bd:res.me&&res.me.bd?res.me.bd.bs:null,g:res.me?res.me.g:0,a:res.me?res.me.a:0,m:pl.mode,mn:res.me?res.me.min:0,wk:r.wk});
+  ST.mineLog.push({c:lab,o:sd?hc.name:ac.name,h:sd?0:1,gf,ga,rt:res.me?res.me.rating:null,bd:res.me&&res.me.bd?res.me.bd.bs:null,g:res.me?res.me.g:0,a:res.me?res.me.a:0,m:pl.mode,mn:res.me?res.me.min:0,wk:r.wk,nt:res.nt});
   if(res.me)careerAdd(ST.mineLog[ST.mineLog.length-1],mgr(club(me.cl)),!!(r.motm&&r.motm.me));
   ST.hist=ST.hist||[];ST.hist.unshift(r);if(ST.hist.length>40)ST.hist.pop();
   return r;
@@ -307,15 +307,14 @@ function youngOdds(rows){const top=rows.length?rows[0].sc:0,a=rows.slice(0,YPN).
 function clubCompStatus(cid){
   const c=club(cid),lg=c.lg,t=table(lg),pos=t.findIndex(x=>x.id===cid)+1;
   const eu=EUN[euKeys().find(k=>inEu(k,cid))]||null;
-  const tl=topLg(lg),cp=ST.cup&&ST.cup[tl];let cupTxt=null;
-  if(cp)for(let r=cp.rounds.length-1;r>=0;r--){if(cp.rounds[r]&&cp.rounds[r].some(x=>x.h===cid||x.a===cid)){cupTxt=cp.names[r];break}}
-  return{pos,lgName:LGN[lg].n,eu,cupTxt,cupName:tl!=null?LGN[tl].cup:null};
+  const cp=ST.cups&&ST.cups[mainCup(lg)],r=cp?cp.rounds.findLastIndex(x=>x.some(t=>t.h===cid||t.a===cid)):-1;
+  return{pos,lgName:LGN[lg].n,eu,cupTxt:r<0?null:cp.R[r].n,cupName:LGN[lg].cup};
 }
 function finishSeason(){
   managerReview(false);
   const W=ST.W,me=ST.me,lab=label(ST.season),ss=me.ss,L=ss.lg,C=ss.cup,E=ss.eu,Y=ss.yth;
-  const tabs=LGN.map((_,i)=>table(i)),champ=tabs.map(t=>t[0].id),ucl=ST.eu.ucl.win,uel=ST.eu.uel.win,uecl=ST.eu.uecl?ST.eu.uecl.win:null,cups=ST.cup.map(c=>c.win);
-  const tb=id=>(champ.includes(id)?4:0)+eurPts(id).pts+(cups.includes(id)?1.5:0),vis=id=>eurPts(id).eu?1:.75;
+  const tabs=LGN.map((_,i)=>table(i)),champ=tabs.map(t=>t[0].id),ucl=ST.eu.ucl.win,uel=ST.eu.uel.win,uecl=ST.eu.uecl?ST.eu.uecl.win:null;
+  const tb=id=>(champ.includes(id)?4:0)+eurPts(id).pts+Object.keys(ST.cups).reduce((t,k)=>t+(ST.cups[k].win===id?[1.5,0,.6,0,.2][CUPS[k].t||0]:0),0),vis=id=>eurPts(id).eu?1:.75;
   const rows=[];
   for(const p of W.pl)if(p.cl>=0&&p.ap>=12&&club(p.cl).lg<NTOP)rows.push({n:p.n,c:p.cl,pos:p.pos,age:p.age,fk:p.fk?1:0,sc:pscore(p.pos,p.ap,p.g,p.a,p.rs/p.ap,p.eg,p.cs,tb(p.cl),p.ovr,vis(p.cl))});
   const lgM=club(me.cl).lg;let mine=null;
@@ -335,7 +334,7 @@ function finishSeason(){
   if(E.ap>=1&&me.cl===ucl)hon.push('Champions League');
   if(E.ap>=1&&me.cl===uel)hon.push('Europa League');
   if(E.ap>=1&&me.cl===uecl)hon.push('Conference League');
-  if(C.ap>=1&&cups.includes(me.cl))hon.push(LGN[lgM].cup);
+  for(const k in ST.cups)if(ST.cups[k].win===me.cl&&(ss.by?ss.by.c[CUPS[k].n]:C.ap))hon.push(CUPS[k].n);   // he played in it
   me.hon.push(...hon.map(t=>({t,s:lab,c:club(me.cl).name})));
   me.aw.push(...aw.map(t=>({t,s:lab})));
   const tot=L.ap+C.ap+E.ap,rn=L.rn+C.rn+E.rn,rsum=L.rs+C.rs+E.rs;
@@ -377,8 +376,8 @@ function newSeason(role){
 function retire(){
   const me=ST.me,rs=me.rows.filter(r=>!r.youth),T=k=>rs.reduce((a,r)=>a+r[k],0);
   const bd=me.aw.filter(a=>a.t==="Ballon d'Or").length,lg=me.hon.filter(h=>LGN.some(l=>l.n===h.t&&l.tier===1)).length,ucl=me.hon.filter(h=>h.t==='Champions League').length;
-  const oth=me.hon.length-lg-ucl,aw=me.aw.length-bd;
-  const sc=2.5*lg+7*ucl+1.5*oth+22*bd+2*aw+(me.peak-70)*.9+T('g')*.04+T('a')*.03+T('ap')*.01;
+  const sup=me.hon.filter(h=>(CUPS[cupByName(h.t)]||{}).t===4).length,oth=me.hon.length-lg-ucl,aw=me.aw.length-bd;
+  const sc=2.5*lg+7*ucl+1.5*(oth-sup)+.5*sup+22*bd+2*aw+(me.peak-70)*.9+T('g')*.04+T('a')*.03+T('ap')*.01;
   const tier=sc<8?'Journeyman':sc<20?'Solid professional':sc<40?'Club legend':sc<75?'World-class':sc<130?'All-time great':'The GOAT';
   ST.sum={ap:T('ap'),g:T('g'),a:T('a'),lg,ucl,oth,bd,aw,peak:me.peak,sc:Math.round(sc),tier,seasons:rs.length};
   ST.phase='retired';ST.pend=null;

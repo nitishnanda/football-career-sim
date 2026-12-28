@@ -10,7 +10,7 @@ function vHero(){
   const opp=oc?(null):yth&&nf.o!=null?`<div class="team ${nf.h?'r':''}">${crestN(club(nf.o).name,'lg')}<div><div class="tn">${esc(club(nf.o).name)} U18</div>${kk('Academy side')}</div></div>`:`<div class="team ${nf&&nf.h?'r':''}"><span class="crest lg">?</span><div><div class="tn">Opponent TBC</div>${kk('Drawn on the day')}</div></div>`;
   const mine=me.role==='youth'?`<div class="team ${nf&&nf.h?'':'r'}">${crestN(mc.name,'lg')}<div><div class="tn">${esc(mc.name)} U18</div>${kk('Academy side')}</div></div>`:teamBlk(mc,nf&&!nf.h);
   const o2=oc?teamBlk(oc,!nf.h):opp,l=nf&&nf.h!==false?[mine,o2]:[o2,mine],hc=nf&&nf.h!==false?mc:oc;
-  const sp=Math.round(startChance(nf?nf.k:'lg')*100),pv=oc?oppPreview(oc):null;
+  const sp=Math.round(startChance(nf?nf.k:'lg',nf&&nf.rest)*100),pv=oc?oppPreview(oc):null;
   return G('pad s8',`<div class="row sp wr"><div class="row wr">${nf?`<span class="pill hot">${nf.y?'U18':nf.o!=null?(nf.h?'HOME':'AWAY'):'NEXT'}</span>`:''}${tag?`<span class="pill good">${tag}</span>`:''}<b>${nf?esc(nf.c):'Season complete'}</b></div>${nf&&hc?kk(esc(hc.gd||hc.name+' Stadium')+' · '+matchDate(nf.w,mc.id)):''}</div>
   ${nf?`<div class="hero">${l[0]}<div class="vs">VS</div>${l[1]}</div>`:'<div class="empty">Choose your next move in the inbox.</div>'}
   ${pv?`<div class="grid" style="margin-bottom:12px"><div class="tile">${kk('Their top scorer')}<div class="b">${pv.top&&pv.top.g?plink(pv.top)+' · '+pv.top.g:'-'}</div></div>${isX(oc.id)?'':`<div class="tile">${kk('Scoring / conceding')}<div class="b mono">${pv.gf.toFixed(1)} / ${pv.ga.toFixed(1)} per game</div></div>`}<div class="tile">${kk('Their manager')}<div class="b">${esc(oc.mgr||'n/a')}</div></div><div class="tile">${kk('Earlier this season')}<div class="b mono">${pv.last?(pv.last[0]===me.cl?club(pv.last[0]).name.slice(0,3).toUpperCase()+' '+pv.last[2]+'–'+pv.last[3]+' '+oc.name.slice(0,3).toUpperCase():oc.name.slice(0,3).toUpperCase()+' '+pv.last[2]+'–'+pv.last[3]+' '+mc.name.slice(0,3).toUpperCase()):'first meeting'}</div></div></div>`:''}
@@ -145,14 +145,19 @@ function vLeague(){
   }else if(LT==='aw'){
     body=vAwards(lg,ps);
   }else{
-    const tl=topLg(lg),cp=ST.cup[tl],cs=cupStatus(lg),nxt=cp.rounds.length<cp.nr?cupDraw(tl,cp.rounds.length):null,lastR=cp.rounds.length-1;
-    body=G('pad s6',`<h2>${LGN[tl].cup} ${kk(cs)}</h2><div class="m sm" style="margin-bottom:10px">Every club in ${esc(LGN[tl].country)} enters. The lower divisions start in round 1 and the biggest clubs join later. One match per tie.</div>
-    ${lastR>=0?`<h3>${esc(cp.names[lastR])} · results</h3>${cp.rounds[lastR].map(x=>tieRow(x,me.cl)).join('')}${(cp.byes[lastR]||[]).length?`<div class="m sm mt">${cp.byes[lastR].length} clubs received a bye.</div>`:''}`:'<div class="m sm">The first round has not been played.</div>'}
-    ${nxt&&nxt.ties.length?`<h3 class="mt">Next: ${esc(cp.names[cp.rounds.length])} · draw</h3>${nxt.ties.slice(0,12).map(x=>tieRow(x,me.cl)).join('')}${nxt.ties.length>12?`<div class="m sm">…and ${nxt.ties.length-12} more ties</div>`:''}`:''}
-    <button class="btn alt sm mt" data-a="brk">${BRK?'Hide':'View'} all rounds</button>${BRK?cp.rounds.map((rs,i)=>rs?`<h3 class="mt">${esc(cp.names[i])}</h3>${rs.map(x=>tieRow(x,me.cl)).join('')}`:'').join(''):''}`)
+    body=G('pad s6',cupKeys(LGN[lg].country).concat(ST.cups.usc?'usc':[]).map(k=>vCup(k,lg)).join(''))
     +G('pad s6',`${ico('🏆','Europe')}${euKeys().map(k=>`<div class="tile" style="margin-bottom:10px"><div class="row sp"><b>${EUN[k]}</b><span class="pill">${esc(ST.eu[k].win!=null?'Winners: '+club(ST.eu[k].win).name:euStage(k))}</span></div><div class="m sm mt">${inEu(k,me.cl)?'Your club is in this competition.':'Your club is not in this competition.'}</div><button class="btn alt sm mt" data-a="lg" data-v="${EUL.find(x=>x[1]===k)[0]}">Open →</button></div>`).join('')}`);
   }
   return head+sub+`<div class="g12" style="margin-top:14px">${body}</div>`;
+}
+
+// one cup: the last round, the next draw, and all of them once asked for
+function vCup(k,lg){
+  const cp=ST.cups[k],me=ST.me,n=cp.rounds.length,own=inCup(k,me.cl)||!CUPS[k].t&&LGN[club(me.cl).lg].country===LGN[lg].country,next=cupDraw(k).ties,rows=L=>L.map(x=>tieRow(x,me.cl)).join(''),how=r=>r.two?' · two legs':r.rp?' · draws are replayed':'';
+  const last=n?`<h3>${esc(cp.R[n-1].n)}${how(cp.R[n-1])}</h3>${rows(cp.rounds[n-1])}${cp.byes[n-1].length?`<div class="m sm mt">${cp.byes[n-1].length} clubs received a bye.</div>`:''}`:'';
+  return`<div class="mt"><h2>${CUPS[k].n} ${kk(own?cupStatus(k):cp.win!=null?'winners: '+esc(club(cp.win).name):n+' of '+cp.R.length+' rounds played')}</h2>${last}
+  ${next.length?`<h3 class="mt">Next: ${esc(cp.R[n].n)} · draw${how(cp.R[n])}</h3>${rows(next.slice(0,12))}${next.length>12?`<div class="m sm">…and ${next.length-12} more ties</div>`:''}`:''}
+  ${n>1?`<button class="btn alt sm mt" data-a="brk">${BRK?'Hide':'View'} all rounds</button>${BRK?cp.rounds.slice(0,-1).map((rs,i)=>`<h3 class="mt">${esc(cp.R[i].n)}</h3>${rows(rs)}`).join(''):''}`:''}</div>`;
 }
 
 /* ---------- shell ---------- */
@@ -183,14 +188,14 @@ function vAwards(lg,ps){
 
 /* my matches in cups and Europe: what I played, and what is drawn next */
 function vCompPanel(){
-  const me=ST.me,c=club(me.cl),cupN=LGN[c.lg].cup,isC=l=>l.c.startsWith(cupN+' · ')||Object.values(EUN).some(n=>l.c.startsWith(n));
+  const me=ST.me,c=club(me.cl),isC=l=>cupByName(l.c.split(' · ')[0])||Object.values(EUN).some(n=>l.c.startsWith(n));
   const played=ST.mineLog.filter(isC);
   const stat=l=>l.m==='out'?'<span class="m">Out</span>':l.m==='dnp'?`<span class="m">${unused(l)}</span>`:`${l.rt!=null?rb(l.rt):''} <span class="m sm">${[l.g?l.g+' G':'',l.a?l.a+' A':'',l.mn+"'"].filter(Boolean).join(' · ')}</span>`;
   const rows=played.map(l=>{const w=l.gf>l.ga?'W':l.gf<l.ga?'L':'D',parts=l.c.split(' · ');return`<div class="res" style="display:block"><div class="row sp"><span class="pill">${esc(parts.slice(1).join(' · '))}</span><span class="k">${esc(parts[0])}</span></div><div class="row sp mt"><span><span class="wl ${w}">${w}</span> &nbsp;${l.h?'vs':'@'} <b>${esc(l.o)}</b></span><b class="mono" style="font-size:22px">${l.gf} - ${l.ga}</b><span>${stat(l)}</span></div></div>`}).reverse().join('');
-  const up=[];for(let i=ST.si;i<ST.slots.length&&up.length<4;i++){const s=ST.slots[i];if(s.t!=='cup'&&s.t!=='eu')continue;const f=slotFixture(s,me.cl);if(f&&!f.bye)up.push(f)}
-  const tl=topLg(c.lg),st=cupStatus(c.lg);
+  const up=[];for(let i=ST.si;i<ST.slots.length&&up.length<4;i++){const s=ST.slots[i];if(s.t!=='cup'&&s.t!=='eu')continue;const f=slotFixture(s,me.cl);if(f)up.push(f)}
+  const cups=Object.keys(ST.cups).filter(k=>inCup(k,me.cl)).map(k=>`<span class="pill">${esc(CUPS[k].n)}: ${esc(cupStatus(k))}</span>`).join(' ');
   const eus=euKeys().filter(k=>inEu(k,me.cl)).map(k=>{const e=ST.eu[k],i=(e.grp?euGroups(k).find(x=>x.includes(me.cl))||[]:euRank(k)).indexOf(me.cl)+1;return`<span class="pill hot">${EUN[k]}: ${e.rounds.length?euStage(k):(e.grp?'group stage, ':'league phase, ')+ord(i)}</span>`}).join(' ');
-  return G('pad s5',`<h2>Cups and Europe</h2><div class="row wr" style="margin-bottom:12px"><span class="pill">${esc(cupN)}: ${esc(st)}</span>${eus}</div>
+  return G('pad s5',`<h2>Cups and Europe</h2><div class="row wr" style="margin-bottom:12px">${cups}${eus}</div>
   ${up.length?`<h3>Coming up</h3>${up.map(f=>`<div class="kv"><span>${esc(f.c)}</span><b>${f.h?'vs':'@'} ${esc(club(f.o).name)}${f.neutral?' (neutral)':''}</b></div>`).join('')}`:''}
   <h3 class="mt">Played</h3>${rows||'<div class="m sm">No cup or European matches yet.</div>'}`);
 }
