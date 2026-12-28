@@ -106,7 +106,7 @@ struct SaveStoreTests {
         await engine.boot()
         let read: [String]
         if what == "create" {
-            read = try await reading(CreateSheet().environment(engine), largestText: largestText, until: ["Era", "Start career"])
+            read = try await reading(CreateSheet().environment(engine), largestText: largestText, until: ["Era", "Height", "Start career"])
             for item in ["Create your player", "Name", "Nationality", "Position", "Foot", "Height", "Build", "Start career"] { #expect(read.contains(item), "\(item) is missing from \(read)") }
             #expect(read.contains { $0.hasPrefix("Surprise me, A hidden style") })
         } else {
@@ -142,7 +142,7 @@ struct SaveStoreTests {
         let season = try #require(engine.season), compare = try #require(season.compare), ratings = season.recent.prefix(10)
         let match = "(Won|Drew|Lost) \\d+ to \\d+ against .+\\. (Your rating [\\d.]+|No rating)"
         let place = "Number \\d+, .+, \\d+ points, goal difference [+-]?\\d+(\\. Your club)?"
-        let expected = ["20\\d\\d/\\d\\d · Matchday \\d+ of 38", "Test Kid, overall \\d+, Age \\d+, ST, .+, (Starter|Rotation|Squad player), .+ this season", "Play next match: .+", "Skip ahead", "Last match, .+\\. You .+\\. Match report"]
+        let expected = ["20\\d\\d/\\d\\d · Matchday \\d+ of 38", "Test Kid, overall \\d+, Age \\d+, ST, .+, (Starter|Rotation|Squad player), .+ this season(, (Injured, .+ out|Suspended))?", "Play next match: .+", "Skip ahead", "Last match, .+\\. You .+\\. Match report"]
             + (season.check == nil ? [] : ["Training check-in", "You have .+", "You are training .+", "Training focus"])
             + (season.mail.isEmpty ? [] : ["Messages"] + Array(repeating: ".+, (Club|National team|Medical staff|Your agent)", count: season.mail.count))
             + ["Your last \\d+ ratings"] + Array(repeating: ".+, (your rating [\\d.]+|no rating)", count: ratings.count)

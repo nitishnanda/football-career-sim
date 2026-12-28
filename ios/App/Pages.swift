@@ -324,7 +324,7 @@ struct StatGrid: View {
 
     var body: some View {
         if textSize.isAccessibilitySize {
-            ForEach(facts, id: \.label) { Row(label: $0.label, value: $0.value, first: $0.label == facts.first?.label) }
+            ForEach(facts, id: \.label) { Row(label: $0.label, value: $0.value, first: $0.label == facts.first?.label).accessibilityIdentifier("my-stat") }
         } else {
             Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 12) {
                 ForEach(Array(stride(from: 0, to: facts.count, by: 3)), id: \.self) { start in

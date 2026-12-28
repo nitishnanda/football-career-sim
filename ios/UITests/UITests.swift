@@ -128,10 +128,11 @@ final class UITests: XCTestCase {
 
     /// Scrolls the open sheet until the element can be pressed.
     @MainActor private func reach(_ app: XCUIApplication, _ element: XCUIElement) {
+        let bars: CGFloat = any(app, "next-match").exists ? 160 : 110   // once he has retired there is only the tab bar
         for _ in 0..<60 {
             // what is behind the bars counts as hittable, so its middle must be between them
             let middle = element.exists ? element.frame.midY : .infinity
-            if (130...app.frame.maxY - 160).contains(middle), element.isHittable { return }
+            if (130...app.frame.maxY - bars).contains(middle), element.isHittable { return }
             drag(app, (middle < app.frame.midY ? -1 : 1) * ((0...app.frame.maxY).contains(middle) ? 130 : 350))
         }
         XCTFail("cannot reach \(element)")
@@ -460,14 +461,14 @@ final class UITests: XCTestCase {
 
 extension XCUIApplication {
     /// Prints what Apple's accessibility check says. The text of the header and of the bar above the tabs must pass; the rest is only printed,
-    /// because the check also reports rows that are out of sight behind them. Running out of time is forgiven: a slow Mac or a long sheet can cause that.
+    /// because the check also reports rows that are out of sight behind them, as the header itself is once the page has scrolled. Running out of time is forgiven: a slow Mac or a long sheet can cause that.
     @MainActor func audit(_ name: String) throws {
         let bar = descendants(matching: .any)["next-match"].firstMatch, match = bar.exists ? bar.label : ""
         do {
             try performAccessibilityAudit { issue in
                 let text = issue.element?.label ?? "-"
                 print("AUDIT \(name): \(issue.compactDescription) | \(text) | \(issue.element?.frame.integral ?? .zero)")
-                let ours = ["TK", "Choose"].contains(text) || text.wholeMatch(of: /\d{4}\/\d\d · (?!Week).+/) != nil || (text.count > 3 && (issue.element?.frame.height ?? 0) < 60 && (match.hasPrefix(text) || match.hasSuffix(text)))   // taller than the bar: a row about the same club, behind it
+                let ours = ["TK", "Choose"].contains(text) || (text.wholeMatch(of: /\d{4}\/\d\d · (?!Week).+/) != nil && (issue.element?.frame.minY ?? 0) > 100) || (text.count > 3 && (issue.element?.frame.height ?? 0) < 60 && (match.hasPrefix(text) || match.hasSuffix(text)))   // taller than the bar: a row about the same club, behind it
                 if ours, [.contrast, .dynamicType, .textClipped].contains(issue.auditType) { XCTFail("\(name): \(issue.compactDescription): \(text)") }
                 return true
             }
