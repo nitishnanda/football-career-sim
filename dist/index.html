@@ -3473,7 +3473,7 @@ const finalLoser=cp=>{const t=cp.rounds[cp.rounds.length-1][0];return t.w===t.h?
 // the champions first, then the others
 function superTeams(k,y,big,old,oldEu){
   const nat=CUPS[k].c,four=k==='sde'&&y>=2019||k==='si'&&y>=2023&&y<=2025,all=ST.W.clubs.concat(xClubs()),n=four?4:2,L=[];
-  const add=id=>{if(id!=null&&L.length<n&&!L.includes(id))L.push(id)};
+  const add=id=>{if(id!=null&&club(id)&&L.length<n&&!L.includes(id))L.push(id)};   // a club from another country can be gone by the next season
   const main=nat&&old&&old[Object.keys(CUPS).find(x=>CUPS[x].c===nat&&!CUPS[x].t)],won=main&&main.win!=null?main:null;
   if(!nat){if(oldEu&&oldEu.ucl.win!=null){add(oldEu.ucl.win);add(oldEu.uel.win)}}
   else if(won){add(big[nat][0]);if(four)add(big[nat][1]);add(won.win);if(four||k==='sde'||k==='si')add(finalLoser(won))}

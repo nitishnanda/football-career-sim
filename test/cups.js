@@ -26,7 +26,7 @@ for(let n=0;n<N;n++){
       const champ=S.prev[ev(`LGN.findIndex(l=>l.country==='${c}')`)];assert.equal(T[0],champ[0],at(k)+'the champions');assert.ok(T.includes(m.win),at(k)+'the cup winners');
       if(four)assert.ok(T.includes(champ[1])&&T.includes(m.ru),at(k)+'the four');else if(champ[0]===m.win)assert.equal(T[1],k==='sde'||k==='si'?m.ru:champ[1],at(k)+'after a double');
     }
-    if(last)assert.deepEqual(num(C.usc.cur),num(last.eu),at('usc')+'the winners of the two');else assert.deepEqual([C.cs.cur.map(name),C.usc.cur.map(name)],[['Manchester United','Wigan'],['Bayern München','Chelsea']]);
+    if(last&&last.eu.every(id=>ev(`!!club(${id})`)))assert.deepEqual(num(C.usc.cur),num(last.eu),at('usc')+'the winners of the two');else assert.deepEqual([C.cs.cur.map(name),C.usc.cur.map(name)],[['Manchester United','Wigan'],['Bayern München','Chelsea']]);
     // play it, slot by slot, noting who is on the pitch in each midweek
     for(let w=1;w<=46;w++){
       const on=[],was=JSON.stringify(Object.entries(C).map(([k,c])=>c.rounds.map(r=>r.length)));
@@ -91,6 +91,14 @@ for(let n=0;n<N;n++){
   for(const s of st().slots.filter(s=>s.t==='cup'))ev(`playCupSlot(${JSON.stringify(s)},()=>false,()=>null,()=>null)`);
   for(const k in C){assert.ok(C[k].win!=null&&C[k].rounds.length===C[k].R.length,k+' of an old save');assert.ok(C[k].rounds.flat().every(t=>!t.l1));assert.equal(C[k].rounds.at(-1).length,1)}
   ev('ST.prev=LGN.map((_,i)=>table(i).map(c=>c.id));promoRel();ST.season++;rollWorld();setupSeason()');assert.deepEqual(Object.keys(st().cups),both(2027),'the season after an old one');
+}
+// a club from another country can win in Europe and not be in the data of the next season: another takes its place in the super cup
+{
+  const E=engine(),{ev,st}=E;ev("newCareer({name:'A',pos:'ST',nat:'England',seed:'gone',startYear:2021});ST.me.cl=0;setupSeason()");
+  for(const s of st().slots.filter(s=>s.t==='eu'))ev(`playEuSlot(${JSON.stringify(s)},()=>false,()=>null,()=>null)`);
+  const gone=+Object.keys(REAL.euro.seasons[2021]).find(i=>!REAL.euro.seasons[2022][i]),won=st().eu.ucl.win=0;st().eu.uel.win=1000+gone;
+  ev('ST.prev=LGN.map((_,i)=>table(i).map(c=>c.id));promoRel();ST.season++;rollWorld();setupSeason()');const T=st().cups.usc.cur;
+  assert.ok(T.length===2&&T[0]===won&&T[1]!==won&&T.every(id=>ev(`!!club(${id})`)),'the super cup after a winner who is gone: '+T);
 }
 // managers rest players in the smaller cups: about half the first choices, so the others and the young ones play
 {
