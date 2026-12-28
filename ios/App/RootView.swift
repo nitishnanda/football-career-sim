@@ -5,33 +5,48 @@ enum AppTab: String { case season, team, league, career, search }
 struct RootView: View {
     @Environment(Engine.self) private var engine
     @Environment(\.dynamicTypeSize) private var textSize
-    @State private var tab = Launch.tab
     @AppStorage("look") private var look = Look.bold
+    @State private var tab = Launch.tab
+    // Demo deep links still open their requested tab. Landing tests use an isolated demo store.
+    @State private var landing = !Launch.demo || ProcessInfo.processInfo.arguments.contains("-landing")
+
+    private func resume() {
+        landing = false
+        // Cancelling replacement may have dismissed the sheet for a pending decision.
+        if engine.season?.promotion != nil { engine.sheet = .promotion }
+        else if engine.season?.pending != nil { engine.sheet = .decision }
+    }
 
     /// The block with the next match is on the screen.
     private var blocked: Bool { tab == .season && engine.nextShown }
 
     var body: some View {
-        @Bindable var engine = engine
         ZStack(alignment: .topLeading) {
             EngineHost(webView: engine.webView).frame(width: 1, height: 1).accessibilityHidden(true)
-            TabView(selection: $tab) {
-                Tab("Season", systemImage: "soccerball", value: .season) { SeasonView() }.badge(engine.season?.unread ?? 0)
-                Tab("Team", systemImage: "tshirt", value: .team) { TeamView() }
-                Tab("League", systemImage: "trophy", value: .league) { LeagueView() }
-                Tab("Career", systemImage: "chart.line.uptrend.xyaxis", value: .career) { CareerView() }
-                Tab(value: .search, role: .search) { SearchView() }
+            if landing && engine.status == .loading {
+                Color.black.ignoresSafeArea()
+                    .accessibilityLabel("Getting the game ready")
+            } else if landing && engine.status == .ready {
+                CareerLanding(resume: resume)
+            } else {
+                TabView(selection: $tab) {
+                    Tab("Season", systemImage: "soccerball", value: .season) { SeasonView() }.badge(engine.season?.unread ?? 0)
+                    Tab("Team", systemImage: "tshirt", value: .team) { TeamView() }
+                    Tab("League", systemImage: "trophy", value: .league) { LeagueView() }
+                    Tab("Career", systemImage: "chart.line.uptrend.xyaxis", value: .career) { CareerView() }
+                    Tab(value: .search, role: .search) { SearchView() }
+                }
+                .tabBarMinimizeBehavior(blocked ? .never : .onScrollDown)   // or it can stay small at the top of the page, when the bar goes in the middle of a scroll
+                .modifier(PlayBar(shown: engine.season?.phase != "retired" && !blocked, textSize: textSize))
             }
-            .tabBarMinimizeBehavior(blocked ? .never : .onScrollDown)   // or it can stay small at the top of the page, when the bar goes in the middle of a scroll
-            .modifier(PlayBar(shown: engine.season?.phase != "retired" && !blocked, textSize: textSize))
         }
         .tint(Theme.accent)
         .preferredColorScheme(.dark)
-        .fullScreenCover(isPresented: Binding { engine.sheet == .promotion } set: { _ in }) { if let promotion = engine.season?.promotion { FirstTeamView(promotion: promotion) } }
-        .sheet(item: Binding { engine.sheet == .promotion ? nil : engine.sheet } set: { engine.sheet = $0 }) { sheet in
-            Group { switch sheet { case .create: CreateSheet(); case .decision: DecisionSheet(); case .club: StatsSheet(title: "Club career", of: "club"); case .country: StatsSheet(title: "My country", of: "country"); case .about: AboutSheet(); case .promotion: EmptyView() } }.tint(Theme.accent).preferredColorScheme(.dark)
+        .fullScreenCover(isPresented: Binding { !landing && engine.sheet == .promotion } set: { _ in }) { if let promotion = engine.season?.promotion { FirstTeamView(promotion: promotion) } }
+        .sheet(item: Binding { engine.sheet == .promotion || (landing && engine.sheet != .create) ? nil : engine.sheet } set: { engine.sheet = $0 }) { sheet in
+            Group { switch sheet { case .create: CreateSheet { landing = false }; case .decision: DecisionSheet(); case .club: StatsSheet(title: "Club career", of: "club"); case .country: StatsSheet(title: "My country", of: "country"); case .about: AboutSheet(); case .promotion: EmptyView() } }.tint(Theme.accent).preferredColorScheme(.dark)
         }
-        .modifier(Messages(active: engine.sheet == nil))
+        .modifier(Messages(active: engine.sheet == nil || (landing && engine.sheet != .create)))
         .task(id: engine.season?.ahead) { await Badges.shared.load(ahead: engine.season?.ahead ?? []) }
         .sensoryFeedback(trigger: engine.finished) { $1.shone ? .success : .impact(weight: .light) }
         .environment(\.look, look)

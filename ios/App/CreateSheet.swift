@@ -2,6 +2,7 @@ import SwiftUI
 
 /// A new player. Every list comes from GAME.view('choices'), which works before there is a career.
 struct CreateSheet: View {
+    var onStarted: () -> Void = {}
     @Environment(Engine.self) private var engine
     @State private var choices: ChoicesData?
     @State private var player: ChoicesData.Player?
@@ -10,7 +11,7 @@ struct CreateSheet: View {
 
     var body: some View {
         SheetFrame(title: "Create your player", intro: engine.season.map { "This takes the place of \($0.player.name)'s career." }, leave: "Cancel", main: engine.season == nil ? "Start career" : "Replace and start") {
-            if let player { await engine.start(player.arguments) }
+            if let player { await engine.start(player.arguments, onStarted: onStarted) }
         } content: {
             if let choices, let player = Binding($player) { form(choices, player) }
         }

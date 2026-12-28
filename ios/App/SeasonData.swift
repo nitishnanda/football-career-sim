@@ -1,7 +1,7 @@
 import Foundation
 
 struct SeasonData: Decodable, Sendable {
-    struct Player: Decodable, Sendable { var name: String; var club: String; var pos: String; var age: Int; var ovr: Int; var role: String
+    struct Player: Decodable, Sendable { var name: String; var club: String; var clubId: Int?; var pos: String; var age: Int; var ovr: Int; var role: String
         /// How much his overall has changed since the season began. Nil outside a season.
         var gain: Int?
     }
@@ -61,6 +61,7 @@ struct SeasonData: Decodable, Sendable {
     var phase: String
     var pending: String?
     var when: String
+    var seasonLabel: String
     var league: String?
     var player: Player
     var check: CheckIn?

@@ -204,7 +204,7 @@ const GAME=(()=>{
   }
   function season(){
     const me=ST.me,c=mine(),H=ST.hist||[],y=in18(),T=!c?[]:y?u18Table(c.lg).map(x=>({id:x.id,name:club(x.id).name,t:x.t})):table(c.lg);
-    return{phase:ST.phase,pending:pend(),when:when(),league:c?y?u18Name(c.lg):LGN[c.lg].n:null,
+    return{phase:ST.phase,pending:pend(),when:when(),seasonLabel:label(ST.season),league:c?y?u18Name(c.lg):LGN[c.lg].n:null,
       player:{name:me.name,club:clubName(),clubId:logo(clubName()),pos:plab(me),age:me.age,ovr:me.ovr,gain:gain(),role:ROLEN[me.role]},check:checkCard(),promotion:promotion(),legacy:legacy(),
       last:ST.last?scoreOut(ST.last):null,
       fitness:me.inj>0?'Injured, '+plural(me.inj,'matchday')+' out':me.sus>0?'Suspended':cond()+'%',
