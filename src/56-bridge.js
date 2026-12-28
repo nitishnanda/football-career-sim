@@ -98,9 +98,9 @@ const GAME=(()=>{
     for(let i=ST.si;i<ST.slots.length&&out.length<n;i++){
       const s=ST.slots[i];
       if(s.t==='int'){if(me.nr)add('nat',me.nat+' · International break',s.w,null,true);continue}
-      if(s.t==='tour'){if(me.nr&&!(ST.tour&&!ST.tour.alive))add('nat',TNAME(ST.season+1),s.w,null,true);continue}
+      if(s.t==='tour'){if(me.nr&&!(ST.tour&&!ST.tour.alive))add('nat',tourOf(ST.season).name,s.w,null,true);continue}
       if(yth){const f=s.t==='yth'&&u18Match(s);if(f)add('yth','U18 League · Match '+f.n,s.w,f.o,f.h,f.o!=null?club(f.o).name+' U18':null);continue}
-      if(s.t==='lg'&&s.w<=LGN[lg].md){const f=fixtures(lg)[s.w-1].find(x=>x[0]===me.cl||x[1]===me.cl),h=f[0]===me.cl;add('lg',LGN[lg].n+' · Matchday '+s.w,s.w,h?f[1]:f[0],h)}
+      if(s.t==='lg'&&s.w<=LGN[lg].md&&s.w<=leagueStop(lg)){const f=fixtures(lg)[s.w-1].find(x=>x[0]===me.cl||x[1]===me.cl),h=f[0]===me.cl;add('lg',LGN[lg].n+' · Matchday '+s.w,s.w,h?f[1]:f[0],h)}
       if(s.t==='cup'||s.t==='eu'){const f=slotFixture(s,me.cl);if(f)add(s.t,f.c,s.w,f.o,f.h,null,f)}
     }
     return out;
@@ -309,10 +309,9 @@ const GAME=(()=>{
     if(!x)return{start:null,idle:ST.phase==='retired'?'You have retired':me.role==='youth'?'You play for the U18s':'No matches left this season'};
     const f=x.f,away=country(f);   // with his country the opponent is not known yet
     return{idle:null,start:{pct:Math.round(startChance(x.k,x.rest)*100),opp:away?f.comp.split(' · ').pop():f.opp,oppId:f.oppId,oppNo:away?null:clubNo(f.opp),place:away?me.nat:f.neutral?'Neutral ground':f.home?'Home':'Away',comp:away?null:f.comp.split(' · ')[0],
-      status:me.inj>0?'Injured, '+plural(me.inj,'matchday')+' out':me.sus>0?'Suspended':ROLEN[me.role]}};
+      reason:yth?null:aheadWhy(),status:me.inj>0?'Injured, '+plural(me.inj,'matchday')+' out':me.sus>0?'Suspended':ROLEN[me.role]}};
   }
-  const TRUST=[[90,'Full trust'],[75,'Key man'],[60,'Trusted'],[40,'Neutral'],[0,'Doubtful']];   // the words of the website
-  function trustOut(){const v=ST.me.trust||60;return{value:Math.round(v),word:TRUST.find(x=>v>=x[0])[1]}}
+  function trustOut(){const v=ST.me.trust||60;return{value:Math.round(v),word:trustWord(v)}}
   // where the club is against what the board wants: inside it with points to spare, or short of the last place that will do
   function targetOut(c){
     const g=boardGoal(c),T=table(c.lg),i=T.findIndex(x=>x.id===c.id),ok=i<g.max,line=ok?g.max:g.max-1,d=Math.abs(T[i].t.p-T[line].t.p);
@@ -478,8 +477,8 @@ const GAME=(()=>{
       table:[],tableNote:null,rounds:[],matches:[],matchNote:null,leaders:{goals:[],assists:[],rating:[]},cups:[],race:[],young:[],mine:null,you:null};
     if(on('leaders')&&ST.me.ss&&!yth){
       // the ones the chances are shared between, and me wherever I am
-      const runners=(rows,od)=>rows.map((r,i)=>[r,i]).filter(([r,i])=>i<od.length||r.me).map(([r,i])=>({rank:i+1,id:r.me?null:r.id??r.p.id,name:r.n,club:club(r.c).name,clubId:logo(club(r.c).name),goals:r.g,assists:r.a,pct:i<od.length?Math.round(od[i]*100):null,me:!!r.me}));
-      const all=race(),kids=youngRace();out.race=runners(all,bdoOdds(all,10));out.young=runners(kids,youngOdds(kids))}
+      const runners=(rows,od)=>rows.map((r,i)=>[r,i]).filter(([r,i])=>i<od.length||r.me).map(([r,i])=>({rank:i<od.length?i+1:0,id:r.me?null:r.id??r.p.id,name:r.n,club:club(r.c).name,clubId:logo(club(r.c).name),goals:r.g,assists:r.a,pct:i<od.length?Math.round(od[i]*100):null,me:!!r.me}));
+      const all=race(),kids=youngRace();out.race=runners(all,bdoOdds(all,bdoSize()));out.young=runners(kids,youngOdds(kids))}
     Object.assign(out,eu?europe(eu[1],on,o.round):yth?academy(lg,on,o.round):domestic(lg,on,o.round));if(ST.phase==='retired')out.you=null;out.mine=standing(out.table);return out;
   }
 
@@ -488,7 +487,7 @@ const GAME=(()=>{
   const focusKeys=()=>groups().flatMap(([k,l])=>l.length?l:[k]);
   // the biggest first, in the order of the website's cabinet: Europe and the national team, the top divisions, the cups, the lower divisions, then the super cups
   const HONOURS=[['ucl','Champions League'],['wc','World Cup'],['euro','European Championship'],...LGN.filter(l=>l.tier===1).map(l=>['league',l.n]),['uel','Europa League'],['uecl','Conference League'],...[0,2,3].flatMap(t=>Object.values(CUPS).filter(c=>(c.t||0)===t).map(c=>[t?'lcup':'cup',c.n])),...LGN.filter(l=>l.tier>1).sort((a,b)=>a.tier-b.tier).map(l=>['league',l.n]),...Object.values(CUPS).filter(c=>c.t===4).map(c=>['scup',c.n])];
-  const AWARDS=[['bdo',"Ballon d'Or"],['kopa','Kopa Trophy'],['gboy','Golden Boy'],['yashin','Yashin Trophy'],['gboot','Golden Boot'],['potsn','Player of the Season']];
+  const AWARDS=[['bdo',"Ballon d'Or"],['bdo',"FIFA Ballon d'Or"],['kopa','Kopa Trophy'],['gboy','Golden Boy'],['yashin','Yashin Trophy'],['gboot','Golden Boot'],['potsn','Player of the Season']];
   function trophies(){
     // an award of a league is stored as "PL Golden Boot": the leagues share one tile, and each says when he won it there
     const split=t=>{const m=/^(.+) (Golden Boot|Player of the Season)$/.exec(t);return m?[m[2],(LGN.find(x=>x.s===m[1])||{n:m[1]}).n]:[t,null]};
@@ -669,10 +668,10 @@ const GAME=(()=>{
       options:p.opts.map((id,index)=>{const c=club(id);return{index,title:c.name+' Academy',text:LGN[c.lg].n+' · Senior path: '+(c.base>=80?'competitive':'faster'),club:c.name,clubId:logo(c.name)}})};
     if(type==='training')return Object.assign({type,title:label(ST.season)+' season',text:clubName()+' · '+ROLEN[me.role]+'. Choose what to work on.'},training());
     const r=p.row,u18=!r.ap&&r.y,g=u18?r.y:r,n=p.rein,agent=ST.inbox.find(m=>m.t==='agent'&&m.s.startsWith(p.s));
-    return{type,title:p.s+' season review',text:p.rank&&p.rank<=30?"You finished "+ordE(p.rank)+" in the Ballon d'Or. Choose what happens next.":'The season is over. Choose what happens next.',
+    return{type,title:p.s+' season review',text:p.rank?"You finished "+ordE(p.rank)+" in the "+(p.bdoName||"Ballon d'Or")+'. Choose what happens next.':'The season is over. Choose what happens next.',
       stats:statList([['Apps',g.ap],['Goals',g.g],['Assists',g.a],['Rating',r.avg?r.avg.toFixed(2):'–']]),honours:p.hon.slice(),awards:p.aw.slice(),
       champions:LGN.slice(0,NTOP).map((l,i)=>({name:l.n,club:p.H.champs[i]})).concat([{name:'Champions League',club:p.H.ucl},{name:'Europa League',club:p.H.uel}]).concat(p.H.uecl?[{name:'Conference League',club:p.H.uecl}]:[]),
-      ballonDor:p.bdo.map(x=>({name:x.n,club:x.c,me:!!x.me})),decisionsLeft:ST.bud,canAdvise:ST.bud>=1,agent:agent?agent.body:null,
+      ballonDorName:p.bdoName||"Ballon d'Or",ballonDor:p.bdo.map(x=>({name:x.n,club:x.c,me:!!x.me})),decisionsLeft:ST.bud,canAdvise:ST.bud>=1,agent:agent?agent.body:null,
       reinvention:n?{title:n.title,text:n.body,options:n.opts.map((o,index)=>({index,title:o.arch+' ('+plab({pos:o.pos,sd:me.sd})+')',text:'Overall now '+o.ovr+', about '+o.p3+' in three years (about '+n.stay+' if you stay as you are). '+o.why}))}:null,
       options:p.opts.map((o,i)=>o.rej?null:offerOut(o,i)).filter(Boolean)};
   }

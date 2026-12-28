@@ -35,7 +35,7 @@ for(let n=0;n<N;n++){
       e.rounds.forEach((r,i)=>{
         assert.equal(uniq(r.flatMap(t=>[t.h,t.a])),2*r.length);
         for(const t of r){
-          assert.ok(t.w===t.h||t.w===t.a);if(i<4)assert.deepEqual([t.l1.length,t.l2.length],[2,2],at(k)+'two legs');else assert.equal(t.l1,undefined,at(k)+'a single final');
+          assert.ok(t.w===t.h||t.w===t.a);if(i<4&&!(ev('ST').season===2019&&i>=2))assert.deepEqual([t.l1.length,t.l2.length],[2,2],at(k)+'two legs');else assert.equal(t.l1,undefined,at(k)+'a single final');
           if(groups&&i<2)assert.notEqual(land(t.h),land(t.a),at(k)+'two clubs of a country meet in round '+i);
           if(groups&&i===first)assert.ok(group(t.h)<0||group(t.h)!==group(t.a),at(k)+'two clubs of a group meet');
         }

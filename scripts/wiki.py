@@ -4,15 +4,16 @@ API = 'https://en.wikipedia.org/w/api.php'
 CACHE = os.path.join(os.path.dirname(__file__), '..', 'data', 'cache')
 os.makedirs(CACHE, exist_ok=True)
 
-def call(params, tries=4):
+def call(params, tries=12):
     q = urllib.parse.urlencode(dict(params, format='json', formatversion=2))
     for i in range(tries):
         try:
             out = subprocess.run(['curl', '-s', '-m', '60', '-A', UA, API + '?' + q], capture_output=True, timeout=90)
             return json.loads(out.stdout)
-        except Exception as e:
-            time.sleep(2 + 3 * i)
-    return {}
+        except Exception:
+            time.sleep(min(20 + 5 * i, 60))   # a 429 asks for about 16 seconds
+    # an empty answer must not pass for a missing page
+    raise RuntimeError('Wikipedia API gave no answer: ' + q[:200])
 
 def fetch(titles, section0=False):
     """Return {requested title: wikitext or None}; follows redirects. 50 titles per request."""
@@ -32,7 +33,7 @@ def fetch(titles, section0=False):
             if pg and 'revisions' in pg:
                 txt = pg['revisions'][0]['slots']['main']['content']
             out[t] = txt
-        time.sleep(0.4)
+        time.sleep(2)
     return out
 
 def fetch_at(title, ts):

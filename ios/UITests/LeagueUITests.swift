@@ -75,7 +75,7 @@ final class LeagueUITests: XCTestCase {
         func show(_ part: String) { toTop(app); app.buttons[part].firstMatch.tap() }
 
         XCTAssertEqual(any(app, "competition").value as? String, "Premier League")
-        check("league-row", 20...20, "^Number \\d+, .+, \\d+ points?, won \\d+, drawn \\d+, lost \\d+, goal difference [+-]?\\d+, last results( (won|drawn|lost)){5}(\\. (Champions League|Europa League|Conference League|Relegation) place)?(\\. Your club)?$")
+        check("league-row", 20...20, "^(Number \\d+|Unranked), .+, \\d+ points?, won \\d+, drawn \\d+, lost \\d+, goal difference [+-]?\\d+, last results( (won|drawn|lost)){5}(\\. (Champions League|Europa League|Conference League|Relegation) place)?(\\. Your club)?$")
         XCTAssertEqual(labels(app, "league-row").filter { $0.hasSuffix("Your club") }.count, 1)
         check("standing", 1...1, "^Your club is \\d+(st|nd|rd|th) of 20, with \\d+ points?\\. (\\d+ points? (behind the top|clear at the top)|Level on points (with|at) the top)(\\. .+)?$")
         check("around", 1...1, "^From the top to the clubs below you: (.+ \\d+(, your club)?(, |$)){4,}$")
@@ -108,7 +108,7 @@ final class LeagueUITests: XCTestCase {
         show("Leaders")
         XCTAssertTrue(app.staticTexts["Ballon d'Or race"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Young Player race"].exists)
-        check("leader-row", 23...25, "^Number \\d+, .+, .+, (\\d+|\\d\\.\\d\\d|\\d+ goals?, \\d+ assists?, (\\d+%|outside the top (ten|eight)))(\\. You)?$")   // he has a line of his own in a race when he is not in the first five
+        check("leader-row", 23...25, "^(Number \\d+|Unranked), .+, .+, (\\d+|\\d\\.\\d\\d|\\d+ goals?, \\d+ assists?, (\\d+%|outside the shortlist))(\\. You)?$")   // he has a line of his own in a race when he is not in the first five
         try shoot(app, name + "-leaders")
         let leader = app.buttons["leader-row"].firstMatch
         XCTAssertTrue(app.page(behind: leader).hasPrefix(leader.label.components(separatedBy: ", ")[1] + ", "), leader.label)

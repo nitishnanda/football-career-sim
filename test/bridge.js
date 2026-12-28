@@ -25,7 +25,7 @@ const SHAPE={
   season:{shots:['?',SHOTS],compare:['?',{games:'n',minutes:'n',avg:'n?',rival:['?',{name:'s',full:'s',minutes:'n'}],rows:[{label:'s',total:'s',per:'s',his:'s?',best:'n?'}]}],mail:[{id:'n',title:'s',from:'s'}],phase:'s',pending:'s?',when:'s',seasonLabel:'s',league:'s?',fitness:'s',focuses:[{name:'s?',options:[{key:'s',label:'s'}]}],player:{name:'s',club:'s',clubId:'n?',pos:'s',age:'n',ovr:'n',gain:'n?',role:'s'},check:['?',{text:'s'}],promotion:['?',{club:'s',clubId:'n?',age:'n',role:'s',ahead:[{name:'s',ovr:'n'}],first:['?',FIX],u18:{apps:'n',goals:'n',assists:'n'}}],legacy:['?',{tier:'s',score:'n',stats:'K',facts:'K',trophies:[{key:'s',name:'s',kind:'s',count:'n',won:[{league:'s?',seasons:['s']}]}]}],
     last:['?',SCORE],stats:{apps:'n',goals:'n',assists:'n',avg:'n?'},focus:['?',{key:'s',label:'s'}],
     recent:[{opp:'s',oppId:'n?',comp:'s',home:'b',neutral:'b',gf:'n',ga:'n',result:'s',rating:'n?',goals:'n',assists:'n',note:'s',report:'s?'}],table:[{pos:'n',club:'s',clubId:'n?',p:'n',gd:'n',pts:'n',me:'b'}],next:['?',FIX],ahead:['n'],unread:'n',news:[{kind:'s',text:'s',when:'s'}]},
-  team:{youth:'b',inYouth:'b',club:'s',clubNo:'n?',clubId:'n?',summary:'s?',manager:'s?',board:'s?',ground:'s?',spot:['?',{verb:'s',men:[{id:'n?',name:'s',full:'s',me:'b'}],rows:[{label:'s',values:['s'],best:'n?'}]}],empty:'s?',idle:'s?',start:['?',{pct:'n',opp:'s',oppId:'n?',oppNo:'n?',place:'s',comp:'s?',status:'s'}],trust:['?',{value:'n',word:'s'}],target:['?',{goal:'s',ok:'b?',now:'s'}],
+  team:{youth:'b',inYouth:'b',club:'s',clubNo:'n?',clubId:'n?',summary:'s?',manager:'s?',board:'s?',ground:'s?',spot:['?',{verb:'s',men:[{id:'n?',name:'s',full:'s',me:'b'}],rows:[{label:'s',values:['s'],best:'n?'}]}],empty:'s?',idle:'s?',start:['?',{reason:'s?',pct:'n',opp:'s',oppId:'n?',oppNo:'n?',place:'s',comp:'s?',status:'s'}],trust:['?',{value:'n',word:'s'}],target:['?',{goal:'s',ok:'b?',now:'s'}],
     formation:'s?',xi:[{id:'n?',name:'s',short:'s',pos:'s',job:'s',side:'s?',line:'n',ovr:'n',me:'b'}],
     squad:[{id:'n?',name:'s',pos:'s',job:'s',age:'n',ovr:'n',apps:'n',goals:'n',assists:'n',avg:'n?',did:'s?',me:'b'}],stats:[{label:'s',value:'s'}],scorers:[{id:'n?',name:'s',value:'n',me:'b'}],assists:[{id:'n?',name:'s',value:'n',me:'b'}],
     fixtures:[Object.assign({gf:'n?',ga:'n?',result:'s?',rating:'n?',note:'s',oppNo:'n?'},FIX)]},
@@ -486,14 +486,14 @@ const tests={
         if(G.view('season').phase!=='play')break;
         G.act('next');if(n%7)continue;
         const R=G.view('league',{tab:'leaders'}).race,all=race(),mine=all.findIndex(x=>x.me)+1;if(!R.length)continue;
-        assert.deepEqual(R.slice(0,10).map(x=>x.rank),R.slice(0,10).map((_,i)=>i+1));assert.equal(R.length,Math.min(10,all.length)+(mine>10?1:0));
-        for(const x of R){const y=all[x.rank-1];assert.deepEqual([x.name,x.goals,x.assists,x.me],[y.n,y.g,y.a,!!y.me]);assert.equal(x.pct===null,x.rank>10)}
-        assert.deepEqual(R.filter(x=>x.me).map(x=>x.rank),mine?[mine]:[]);saw.add(!mine?'not in it':mine>10?'further down':'top ten');
+        assert.deepEqual(R.slice(0,30).map(x=>x.rank),R.slice(0,30).map((_,i)=>i+1));assert.equal(R.length,Math.min(30,all.length)+(mine>30?1:0));
+        for(const x of R){const y=x.rank?all[x.rank-1]:all[mine-1];assert.deepEqual([x.name,x.goals,x.assists,x.me],[y.n,y.g,y.a,!!y.me]);assert.equal(x.pct===null,x.rank===0)}
+        assert.deepEqual(R.filter(x=>x.me).map(x=>x.rank),mine?[mine>30?0:mine]:[]);saw.add(!mine?'not in it':mine>30?'further down':'top ten');
       }
     }
     for(const t of['not in it','further down','top ten'])assert.ok(saw.has(t),t+' never seen: '+[...saw].join(', '));
   },
-  'the Young Player race: 21 or under in the top divisions, the first eight share the chances, and my own place'(){
+  'the Young Player race: under 21 in the top divisions, the shortlist share the chances, and my own place'(){
     const saw=new Set();
     for(const[tier,seed]of[[3,'report'],[1,'bridge'],[0,'race'],[3,'race'],[3,'race2'],[3,'race3']]){
       if(saw.size===4)break;
@@ -502,14 +502,14 @@ const tests={
         const p=G.view('pending');if(p){answer(G,p,stay);continue}
         if(G.view('season').phase!=='play')break;
         G.act('next');if(n%7)continue;
-        const R=G.view('league',{lg:0,tab:'leaders'}).young,me=st().me,men=st().W.pl.filter(p=>p.cl>=0&&p.age<=21&&p.ap>=3&&club(p.cl).lg<top),mine=me.age<=21&&me.ss.lg.ap>=3&&club(me.cl).lg<top;
-        const others=R.filter(x=>!x.me);assert.equal(R.length,Math.min(8,men.length+mine)+(R.some(x=>x.me&&x.rank>8)?1:0));
-        assert.deepEqual(R.slice(0,8).map(x=>x.rank),R.slice(0,8).map((_,i)=>i+1));
+        const R=G.view('league',{lg:0,tab:'leaders'}).young,me=st().me,men=st().W.pl.filter(p=>p.cl>=0&&p.age<=20&&p.ap>=3&&club(p.cl).lg<top),mine=me.age<=20&&me.ss.lg.ap>=3&&club(me.cl).lg<top;
+        const others=R.filter(x=>!x.me);assert.equal(R.length,Math.min(25,men.length+mine)+(R.some(x=>x.me&&x.rank===0)?1:0));
+        assert.deepEqual(R.slice(0,25).map(x=>x.rank),R.slice(0,25).map((_,i)=>i+1));
         for(const x of others){const y=men.find(p=>p.id===x.id);assert.ok(y,x.name+' is too old, or not in a top division');assert.deepEqual([x.name,x.club,x.goals,x.assists],[y.n,club(y.cl).name,y.g,y.a])}
-        for(const x of R)assert.equal(x.pct===null,x.rank>8);
-        if(R.length){const c=R.filter(x=>x.pct!==null).map(x=>x.pct);assert.ok(Math.abs(c.reduce((a,b)=>a+b)-100)<=4,c.join());assert.deepEqual(c,c.slice().sort((a,b)=>b-a))}
+        for(const x of R)assert.equal(x.pct===null,x.rank===0);
+        if(R.length){const c=R.filter(x=>x.pct!==null).map(x=>x.pct);assert.ok(Math.abs(c.reduce((a,b)=>a+b)-100)<=Math.max(4,c.length/2),c.join());assert.deepEqual(c,c.slice().sort((a,b)=>b-a))}
         assert.equal(R.filter(x=>x.me).length,mine?1:0);const i=R.find(x=>x.me);if(i)assert.deepEqual([i.id,i.name,i.goals,i.assists],[null,'Racer',me.ss.lg.g,me.ss.lg.a]);
-        if(me.age>21&&R.length)saw.add('too old');else if(R.length)saw.add(!mine?'not in it':i.rank>8?'further down':'top eight');
+        if(me.age>20&&R.length)saw.add('too old');else if(R.length)saw.add(!mine?'not in it':i.rank===0?'further down':'top eight');
       }
     }
     for(const t of['not in it','further down','top eight','too old'])assert.ok(saw.has(t),t+' never seen: '+[...saw].join(', '));

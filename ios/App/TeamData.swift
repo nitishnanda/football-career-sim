@@ -8,7 +8,7 @@ struct TeamData: Decodable, Sendable {
     /// The player and the man in his place, whoever starts first.
     struct Spot: Decodable, Sendable { var verb: String; var men: [Contender]; var rows: [Measure] }
     /// The chance that he starts the next match, in percent. With his country the opponent is not known, and has no number.
-    struct Start: Decodable, Sendable { var pct: Int; var opp: String; var oppId: Int?; var oppNo: Int?; var place: String; var comp: String?; var status: String }
+    struct Start: Decodable, Sendable { var pct: Int; var opp: String; var oppId: Int?; var oppNo: Int?; var place: String; var comp: String?; var reason: String?; var status: String }
     struct Trust: Decodable, Sendable { var value: Int; var word: String }
     /// What the board wants, and where the club is against it. ok is nil before the first match.
     struct Target: Decodable, Sendable { var goal: String; var ok: Bool?; var now: String }

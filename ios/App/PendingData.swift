@@ -28,6 +28,6 @@ struct PendingData: Decodable, Sendable {
     var focus: String?       // what he trains
     var stats: [Stat]?       // the end of the season
     // the end of the season
-    var honours: [String]?; var awards: [String]?; var champions: [Champion]?; var ballonDor: [Voted]?
+    var honours: [String]?; var awards: [String]?; var champions: [Champion]?; var ballonDorName: String?; var ballonDor: [Voted]?
     var decisionsLeft: Int?; var canAdvise: Bool?; var agent: String?; var reinvention: Reinvention?
 }

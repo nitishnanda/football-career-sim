@@ -439,8 +439,8 @@ private struct LeadersPart: View {
         if league.id < 100 {
             list("Average rating", leaders.rating.prefix(3)) { $0.formatted(.number.precision(.fractionLength(2))) }
         }
-        race("Ballon d'Or race", league.race, of: "ten", note: "The chance of winning it as things stand, for players in the top divisions. The goals and assists are from the league. European trophies and Champions League knockout ties count for more than domestic form. A league title adds less than winning the Champions League.")
-        race("Young Player race", league.young, of: "eight", note: "The best players of 21 or under in the top divisions, on their league form this season. The percentages compare the first eight.")
+        race("Ballon d'Or race", league.race, of: "shortlist", note: "The chance of winning it as things stand, for players in the top divisions. The goals and assists are from the league. European trophies and Champions League knockout ties count for more than domestic form. A league title adds less than winning the Champions League.")
+        race("Young Player race", league.young, of: "shortlist", note: "The best players under 21 in the top divisions, on their league form this season. The percentages compare the shortlist.")
     }
 
     /// The first five, and the player himself wherever he is. Nothing when it is too early in the season to tell.
@@ -483,7 +483,7 @@ private struct LeaderRow: View {
     var body: some View {
         VStack(spacing: 0) {
             if rank > 1 { Line() }
-            PageLink(page: page, spoken: ["Number \(rank)", name, club, note?.replacing(" · ", with: ", "), value == "–" ? "outside the top \(outside)" : value].compactMap(\.self).joined(separator: ", ") + (me ? ". You" : ""), identifier: "leader-row") {
+            PageLink(page: page, spoken: [rank > 0 ? "Number \(rank)" : "Unranked", name, club, note?.replacing(" · ", with: ", "), value == "–" ? "outside the \(outside)" : value].compactMap(\.self).joined(separator: ", ") + (me ? ". You" : ""), identifier: "leader-row") {
                 if textSize.isAccessibilitySize {
                     VStack(alignment: .leading, spacing: 8) { HStack(spacing: 12) { place; Spacer(minLength: 0); number; arrow }; names }.padding(.vertical, 14)
                 } else {
@@ -498,7 +498,7 @@ private struct LeaderRow: View {
 
     @ViewBuilder private var arrow: some View { if page != nil { Arrow() } }
 
-    private var place: some View { Text("\(rank)").font(.footnote.bold()).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, 2).frame(width: circle, height: circle).background(Theme.fill, in: .circle) }
+    private var place: some View { Text(rank > 0 ? "\(rank)" : "–").font(.footnote.bold()).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, 2).frame(width: circle, height: circle).background(Theme.fill, in: .circle) }
 
     private var number: some View { Text(value).fontWeight(me ? .bold : .semibold).monospacedDigit().fixedSize() }
 

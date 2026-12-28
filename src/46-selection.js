@@ -45,6 +45,9 @@ const calcRole=(cl=ST.me.cl,fresh)=>{
 
 // the players in front of him for a place, best first
 const aheadOfMe=()=>{const s=selData();return s.rows.filter(r=>r.sel>s.mySel).slice(0,3).map(r=>r.p)};
+// who keeps him out of the team, in words, or null when nobody does
+const aheadWhy=()=>{const me=ST.me;if(me.role==='youth'||me.cl<0||me.inj>0||me.sus>0)return null;const s=selData(),p=aheadOfMe()[0];if(s.rank<=s.k||!p)return null;
+  const a=Math.round(p.ovr),b=Math.round(me.ovr);return`${p.n} is ahead of you: ${a>b?a+' to your '+b:'the manager picks him for now'}`};
 // what he did for the U18s, in every season so far
 const u18Sum=k=>ST.me.rows.reduce((n,r)=>n+(r.y?r.y[k]:0),0)+(ST.phase==='play'&&ST.me.ss.yth[k]||0);
 // Every change of role in a career goes through here. me.first is the season of his first place in the first team, and ST.promo marks it for the app until he has seen it

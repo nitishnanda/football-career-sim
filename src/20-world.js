@@ -254,7 +254,7 @@ function applyHistoricSeason(g){
     for(const id of c.sq){ST.W.pl[id].cl=-1;ST.W.free.push(id)}
     c.sq=[];c._bp=null;c._av=null;
     const hd=histDataFor(+cid,{ground:c.gd,manager:c.mgr});
-    if(c.id===ST.me.cl&&mgr(c)!==hd.manager)addMsg('club','New manager: '+hd.manager,hd.manager+' takes over from '+mgr(c)+' for the new season.');
+    if((c.id===ST.me.cl||c.id===ST.me.parent)&&mgr(c)!==hd.manager){newEyes();addMsg('club','New manager: '+hd.manager,hd.manager+' takes over from '+mgr(c)+' for the new season. Everyone starts again in his eyes.')}
     c.gd=hd.ground;c.mgr=hd.manager;
     c.base=realBase(H[cid].p);addReal(g,c,hd.players);
     fillSquad(g,c);c.base=c.b0=xLevel(c);
