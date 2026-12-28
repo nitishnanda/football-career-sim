@@ -81,7 +81,7 @@ for(let n=0;n<N;n++){
     }
     for(const c of G.view('league',{lg:G.view('league').id%1000,tab:'cups'}).cups)for(const r of c.rows){said.add(r.title.replace(/^\S+ clubs/,'clubs')+(r.text?' / '+r.text.replace(/\d+/g,'n').replace(/Group [A-L]/,'Group x'):''))}
   }
-  assert.ok([...said].some(t=>/Group x, n of n played/.test(t)),[...said].join('\n'));assert.ok(said.has('clubs in the top two')||said.has('clubs still in'));
+  assert.ok([...said].some(t=>/n points? after n games?/.test(t))&&[...said].some(t=>/of n in Group x/.test(t)),[...said].join('\n'));assert.ok(said.has('clubs in the top two')||said.has('clubs still in'));
   assert.ok(down,'his club never came down from the Champions League');console.log([...notes].join('\n'));
 }
 console.log(games+' group and league games checked, the slowest summer took '+slow+' ms\nFORMATS OK');
