@@ -9,6 +9,7 @@ import wiki
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 LAST = 2025
+# the Spanish super cup played in January 2026 is the '2026' article
 season = lambda name, first=None: lambda y: f'{y}–{str(y + 1)[2:] if y != 1999 else "2000"} {name(y) if callable(name) else name}'
 single = lambda name: lambda y: f'{y} {name(y) if callable(name) else name}'
 # competition as the game names it: (article title by season start year, first season it existed)
@@ -37,7 +38,7 @@ COMPS = {
 }
 
 def plain(v):
-    v = re.sub(r'<ref[^>]*/>|<ref.*?</ref>|<!--.*?-->', '', v, flags=re.S)
+    v = re.sub(r'<ref[^>]*/>|<ref.*?</ref>|<!--.*?-->|<small>.*?</small>', '', v, flags=re.S)
     v = re.sub(r'\{\{(?:flagicon|flag icon|fbaicon)[^}]*\}\}', '', v, flags=re.I)
     v = re.sub(r'\{\{(?:nowrap|nobreak|small)\s*\|([^{}]*)\}\}', r'\1', v, flags=re.I)
     v = re.sub(r'\{\{(?:fb|fbc)\s*\|[^{}]*\}\}', '', v, flags=re.I)
@@ -45,7 +46,7 @@ def plain(v):
     v = re.sub(r'\{\{sortname\|([^|}]*)\|([^|}]*)[^}]*\}\}', r'\1 \2', v)
     m = re.search(r'\[\[(?:[^\]|]*\|)?([^\]]*)\]\]', v)
     v = m.group(1) if m else re.sub(r"'''?|\[|\]", '', v)
-    return re.sub(r'\s*\(.*?\)\s*$', '', v.replace("'''", '').replace("''", '')).strip(" *†")
+    return re.sub(r'\s*\(.*?\)\s*$| F\.C\.$', '', v.replace("'''", '').replace("''", '')).strip(" *†")
 
 def field(box, *names):
     for n in names:
@@ -54,30 +55,92 @@ def field(box, *names):
             return m.group(1)
     return None
 
+def matchwinner(box):
+    """the winner of a one-match or two-leg final, which its infobox gives only as a score"""
+    team = [field(box, f'team{i}') for i in (1, 2)]
+    if not all(team):
+        return None
+    note = plain_text(field(box, 'details') or '')
+    for t in team:
+        if re.search(re.escape(plain(t)) + r' won [^.]*penalt', note, re.I):
+            return t
+    for a, b in (('team1score', 'team2score'), ('aggregate1', 'aggregate2'), ('team1_total', 'team2_total')):
+        n = [re.match(r'\s*(\d+)', field(box, x) or '') for x in (a, b)]
+        if all(n) and n[0].group(1) != n[1].group(1):
+            return team[0] if int(n[0].group(1)) > int(n[1].group(1)) else team[1]
+    return None
+
+plain_text = lambda v: re.sub(r'\[\[(?:[^\]|]*\|)?([^\]]*)\]\]', r'\1', v)
+
+def pages_for(titles):
+    f = os.path.join(wiki.CACHE, 'winners pages.json')
+    have = json.load(open(f, encoding='utf8')) if os.path.exists(f) else {}
+    have.update(wiki.fetch([t for t in titles if not have.get(t)], section0=True))
+    json.dump(have, open(f, 'w', encoding='utf8'))
+    return have
+
 def main():
     out, missing = {}, []
     want = {title(y): (comp, y) for comp, (title, first) in COMPS.items() for y in range(first, LAST + 1)
             if not (comp == 'Coupe de la Ligue' and y > 2019)}
-    pages = wiki.fetch(list(want), section0=True)
+    want['2026 Supercopa de España'] = ('Supercopa de España', 2026)
+    pages = pages_for(list(want))
     for t, (comp, y) in want.items():
         box = pages.get(t) or ''
-        w = field(box, 'winners', 'winner', 'champions', 'champion', 'champion1', 'winner1')
+        w = field(box, 'winners', 'winner', 'champions', 'champion', 'champion1', 'winner1', 'champions_other') or matchwinner(box)
+        if not w:   # "[[Swansea City]] (champions)" in the list of those promoted
+            m = re.search(r'(\[\[[^\]]+\]\])[^\[\]]{0,20}\((?:[Cc]hampions?)\)', box)
+            w = m and m.group(1)
         if w:
             out.setdefault(comp, {})[y] = [plain(w)]
         else:
             missing.append(t)
         league = comp in ('Premier League', 'Championship', 'League One', 'League Two', 'La Liga', 'La Liga 2', 'Bundesliga', '2. Bundesliga', 'Serie A', 'Serie B', 'Ligue 1', 'Ligue 2', 'Champions League', 'Europa League')
-        top = league and field(box, 'top goalscorer', 'top scorer', 'topscorer')
+        top = league and field(box, 'top[ _]goalscorer', 'top[ _]scorer', 'topscorer')
         if top:
             goals = re.search(r'(\d+)\s*(?:goals?|\))', re.sub(r'<ref[^>]*/>|<ref.*?</ref>', '', top, flags=re.S))
             if not goals:
-                after = re.search(r'\n\s*\|\s*(?:top goalscorer|top scorer|topscorer)\s*=(.*?)\n\s*\|\s*\w[\w ]*=', box, re.S | re.I)
+                after = re.search(r'\n\s*\|\s*(?:top[ _]goalscorer|top[ _]scorer|topscorer)\s*=(.*?)\n\s*\|\s*\w[\w ]*=', box, re.S | re.I)
                 goals = after and re.search(r'(\d+)\s*goals?', after.group(1))
             if plain(top) and goals:
                 out.setdefault(comp + ' top scorer', {})[y] = [plain(top), int(goals.group(1))]
-    json.dump(out, open(ROOT + '/data/winners_wiki.json', 'w', encoding='utf8'), ensure_ascii=False, indent=0, sort_keys=True)
+    # from 2020 the Supercopa is played in January, and Wikipedia names it after that year: it belongs to the season before
+    S = out['Supercopa de España']
+    out['Supercopa de España'] = {(y - 1 if y >= 2020 else y): v for y, v in S.items()}
+    json.dump(out, open(ROOT + '/data/winners.json', 'w', encoding='utf8'), ensure_ascii=False, indent=0, sort_keys=True)
     print('missing', len(missing), missing)
     for k, v in sorted(out.items()):
         print(k, len(v), '|', ' ; '.join(f'{y}:{x[0]}' for y, x in sorted(v.items()))[:700])
 
+
+# the individual prizes, from the table of winners on each prize's own page
+AWARDS = {"Ballon d'Or": "Ballon d'Or", 'Golden Boy': 'Golden Boy (award)', 'Kopa Trophy': 'Kopa Trophy', 'Yashin Trophy': 'Yashin Trophy'}
+
+def awards():
+    pages, out = wiki.fetch(list(AWARDS.values())), {}
+    for name, title in AWARDS.items():
+        text = re.sub(r'<ref[^>]*/>|<ref.*?</ref>|\{\{(?:flagicon|fbaicon)[^}]*\}\}', '', pages[title], flags=re.S)
+        text = re.split(r"\n==\s*Women|\n=== Wins by", text)[0]
+        won = {}
+        if name == 'Golden Boy':
+            for y, who in re.findall(r'\|\s*align="center"\s*\|\s*(20\d\d)\s*\n!\s*scope=row\s*\|([^\n]*)', text):
+                won[y] = [plain(who.strip())]
+        else:
+            for m in re.finditer(r"'''1st'''", text):
+                year = re.findall(r'\|(\d{4})\]\]', text[:m.start()])
+                who = re.search(r"\[\[(?:[^\]|]*\|)?([^\]]*)\]\]", text[m.end():])
+                if year and who and who.group(1) and int(year[-1]) >= 2000:
+                    won.setdefault(year[-1], [who.group(1)])
+        out[name] = won
+    return out
+
+def add_awards():
+    f = ROOT + '/data/winners.json'
+    D = json.load(open(f, encoding='utf8'))
+    D.update(awards())
+    json.dump(D, open(f, 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'), sort_keys=True)
+    for k in AWARDS:
+        print(k, ' ; '.join(f'{y}:{v[0]}' for y, v in sorted(D[k].items())))
+
 main()
+add_awards()

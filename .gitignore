@@ -8,3 +8,4 @@ data/fd/
 __pycache__/
 ios/App/engine.html
 ios/*.xcodeproj/
+data/cache/

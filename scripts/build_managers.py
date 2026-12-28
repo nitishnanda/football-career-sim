@@ -22,16 +22,20 @@ short = lambda s: norm(re.sub(JUNK, ' ', re.sub(r'\s*\(.*?\)', '', s.lower())))
 
 def clean(cell):
     cell = re.sub(r'<ref[^>]*/>|<ref.*?</ref>|<!--.*?-->|<sup.*?</sup>', '', cell, flags=re.S)
-    cell = re.sub(r'\{\{(?:flagicon|flag icon|fbaicon)[^}]*\}\}', '', cell, flags=re.I)
-    cell = re.sub(r'\{\{sort(?:name)?\|([^|}]*)\|([^|}]*)[^}]*\}\}', r'\1 \2', cell, flags=re.I)
-    cell = re.sub(r'\{\{(?:nobreak|nowrap|small)\s*\|([^{}]*)\}\}', r'\1', cell, flags=re.I)
-    cell = re.sub(r'\{\{[^{}]*\}\}', '', cell)
+    cell = re.sub(r'\{\{(?:flagicon|flag icon|fbaicon|flag)\b[^{}]*\}\}', '', cell, flags=re.I)
+    for _ in range(4):   # templates sit inside one another
+        cell = re.sub(r'\{\{sortname\|([^|{}]*)\|([^|{}]*)[^{}]*\}\}', r'\1 \2', cell, flags=re.I)
+        cell = re.sub(r'\{\{sort\|[^|{}]*\|([^{}]*)\}\}', r'\1', cell, flags=re.I)
+        cell = re.sub(r'\{\{(?:nobreak|nowrap|small|nwr)\s*\|([^{}]*)\}\}', r'\1', cell, flags=re.I)
+        cell = re.sub(r'\{\{(?!sort|nobreak|nowrap|small|nwr)[^{}]*\}\}', '', cell, flags=re.I)
+    cell = re.sub(r'^[\s|{]*(?:[\w-]+\s*=\s*"[^"]*"\s*)+\|', '', cell).strip(' |')
     links = re.findall(r'\[\[([^\]|]+)(?:\|([^\]]*))?\]\]', cell)
     text = re.sub(r'\[\[(?:[^\]|]*\|)?([^\]]*)\]\]', r'\1', cell)
-    text = re.sub(r"'''?|<[^>]+>|\[http\S+ ?|\]", ' ', text)
+    text = re.sub(r"\'\'\'?|<[^>]+>|\[http\S+ ?|\]", ' ', text)
     return re.sub(r'\s+', ' ', text).strip(), [l[0] for l in links if not l[0].startswith(('File:', 'Image:'))]
 
 def cells(row):
+    """[(content, how many columns it covers)]"""
     out = []
     for line in row.split('\n'):
         line = line.strip()
@@ -39,38 +43,52 @@ def cells(row):
             continue
         if line[0] in '|!':
             for c in re.split(r'\|\||!!', line[1:]):
+                span = re.match(r'[^\[\{|]*colspan\s*=\s*"?(\d+)', c)
                 # drop a style="..." prefix, but not the pipe inside a link or template
                 m = re.match(r'^[^\[\{|]*=[^\[\{|]*\|(?!\|)', c)
-                out.append(c[m.end():] if m else c)
+                out.append((c[m.end():] if m else c, int(span.group(1)) if span else 1))
         elif out:
-            out[-1] += ' ' + line
+            out[-1] = (out[-1][0] + ' ' + line, out[-1][1])
     return out
 
 def personnel(text):
-    """{team cell: (link targets, text, manager)} from every table with a team and a manager column"""
+    """[(link targets, team, manager)] from every table with a team and a manager column"""
     found = []
     for table in re.findall(r'\{\|.*?\n\|\}', text, flags=re.S):
         rows = re.split(r'\n\|-[^\n]*', table)
-        head, at = None, 0
-        for i, row in enumerate(rows):
-            h = [clean(c)[0].lower() for c in cells(row)]
-            team = next((j for j, x in enumerate(h) if re.match(r'(team|club)\b', x)), None)
-            man = next((j for j, x in enumerate(h) if re.search(r'manager|head coach|^coach|trainer', x)), None)
-            if team is not None and man is not None:
-                head, at = (team, man), i
+        head = None
+        for at, row in enumerate(rows):
+            h, col = [], 0
+            for c, span in cells(row):
+                h.append((clean(c)[0].lower(), col, span))
+                col += span
+            team = next((x for x in h if re.match(r'(team|club)\b', x[0])), None)
+            man = next((x for x in h if re.search(r'manager|head coach|^coach|trainer', x[0])), None)
+            if team and man:
+                head = (team[1], man[1], man[2])
                 break
-        if not head or any(re.search(r'outgoing|incoming|replaced', clean(c)[0].lower()) for c in cells(rows[at])):
+        if not head or any(re.search(r'outgoing|incoming|replaced', x[0]) for x in h):
             continue
         for row in rows[at + 1:]:
-            c = cells(row)
-            if len(c) <= max(head):
+            c = [x for x, span in cells(row) for _ in range(span)]
+            if len(c) <= max(head[:2]):
                 continue
             t, links = clean(c[head[0]])
-            m = clean(c[head[1]])[0]
-            m = re.split(r' \(| and | / |;|,| & ', m)[0].strip(' *†‡')
-            if t and m and not re.search(r'vacant|tbd|^tba|^-|^–', m, re.I) and 2 < len(m) < 40:
+            # with a flag in one column and the name in the next, the name is the first that is not empty
+            m = next((v for v in (clean(x)[0] for x in c[head[1]:head[1] + head[2]]) if v), '')
+            m = re.split(r' \(| and | ?/ ?|;|,| & ', m)[0].strip(' *†‡')
+            if t and m and not re.search(r'vacant|tbd|^tba|^-|^–|[{}|=\[\]]', m, re.I) and 2 < len(m) < 40:
                 found.append((links, t, m))
     return found
+
+def revision(title, stamp):
+    f = os.path.join(wiki.CACHE, 'mgr ' + title + ' ' + stamp[:10] + '.txt')
+    if os.path.exists(f):
+        return open(f, encoding='utf8').read()
+    text = wiki.fetch_at(title, stamp) or ''
+    open(f, 'w', encoding='utf8').write(text)
+    time.sleep(2)
+    return text
 
 def match(links, text, clubs):
     for i, c in clubs:
@@ -97,8 +115,7 @@ def main():
             clubs = [(i, c) for i, c in enumerate(W['clubs']) if next(d for d in W['divisions'] if d['short'] == c['div'])['country'] == country]
             text = None
             for stamp in (f'{y}-08-25T00:00:00Z', f'{y}-10-01T00:00:00Z'):
-                text = wiki.fetch_at(title, stamp)
-                time.sleep(2)
+                text = revision(title, stamp)
                 if text and personnel(text):
                     break
             rows = personnel(text) if text else []
