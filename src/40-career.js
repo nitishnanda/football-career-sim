@@ -131,7 +131,7 @@ function setupSeason(){
   if(T&&!T.winter)for(let r=0;r<tourRounds(T);r++)ST.slots.push({t:'tour',r,w:47+r});
   ST.si=0;ST.last=null;ST.mineLog=[];ST.tour=null;ST.bud=2;
   delete ST.yopp;ST.u18=ST.me.cl>=0?{sq:u18Squad(ST.me.cl),res:{}}:null;
-  const me=ST.me;me.ss={lg:z0(),cup:z0(),eu:z0(),yth:z0(),nat:z0(),by:newBy()};me.a0=Object.assign({},me.attr);me.s0=Object.assign({},me.sub||{});
+  const me=ST.me;me.ss={lg:z0(),cup:z0(),eu:z0(),yth:z0(),nat:z0(),by:newBy()};me.a0=Object.assign({},me.attr);me.s0=Object.assign({},me.sub||{});me.trk=[{w:0,v:trainVals(me)}];
   const nr=natRole();if(nr&&!me.nr)addMsg('national','Senior call-up: '+me.nat,'The '+me.nat+' manager has included you in the squad for the coming internationals.');
   me.nr=nr;
 }
@@ -212,6 +212,9 @@ function mkReport(res,kind,lab,hc,ac,pl){
   ST.hist=ST.hist||[];ST.hist.unshift(r);if(ST.hist.length>40)ST.hist.pop();
   return r;
 }
+// the attributes as shown, week by week, so the app can say what changed over the last month. The last few weeks are enough
+const trainVals=me=>Object.assign({},me.pos!=='GK'&&me.sub?me.sub:me.attr);
+function trainSnap(w){const me=ST.me,t=me.trk=me.trk||[];t.push({w,v:trainVals(me)});if(t.length>6)t.shift()}
 function runSlot(){
   const s=ST.slots[ST.si++],me=ST.me,W=ST.W;let rep=null;
   if(ST.nyDone!==ST.season&&matchYear(s.w)>ST.season)newYear();
@@ -232,6 +235,7 @@ function runSlot(){
     if(me.inj>0){me.inj--;if(me.inj===0)addMsg('medical','Physio clearance','Fitness test passed. You are available for selection.')}
     if(me.sus>0)me.sus--;ST.bud=2;
     if(BLK.includes(s.w)){inSeasonDev(BLK.indexOf(s.w)+1);if(BLK.indexOf(s.w)>=1)managerReview(true);ST.pend={t:'block',n:BLK.indexOf(s.w)+1}}
+    trainSnap(s.w);
   }else if(s.t==='cup'){
     rep=playCupSlot(s,inSen,decidePlay,mkReport);
   }else if(s.t==='eu'){
@@ -396,7 +400,8 @@ function finishSeason(){
   const avg=rn?rsum/rn:Y.rn?Y.rs/Y.rn:0;
   const row={s:lab,age:me.age,club:club(me.cl).name,loan:me.parent>=0,ap:tot,g:L.g+C.g+E.g,a:L.a+C.a+E.a,avg,ovr:me.ovr,hon:hon.length,rank,y:Y.ap?{ap:Y.ap,g:Y.g,a:Y.a}:null,by:ss.by};
   me.rows.push(row);
-  const H={s:lab,champs:tabs.map(t=>t[0].name),ucl:club(ucl).name,uel:club(uel).name,uecl:uecl==null?null:club(uecl).name,bdo:B.bdo?{n:B.bdo[0].n,c:club(B.bdo[0].c).name,me:!!B.bdo[0].me}:null,boots,top:tabs.map(t=>t.slice(0,3).map(c=>c.name))};
+  const H={s:lab,champs:tabs.map(t=>t[0].name),ucl:club(ucl).name,uel:club(uel).name,uecl:uecl==null?null:club(uecl).name,bdo:B.bdo?{n:B.bdo[0].n,c:club(B.bdo[0].c).name,me:!!B.bdo[0].me}:null,boots,top:tabs.map(t=>t.slice(0,3).map(c=>c.name)),
+    cups:Object.fromEntries(Object.keys(ST.cups).filter(k=>ST.cups[k].win!=null).map(k=>[CUPS[k].n,club(ST.cups[k].win).name]))};
   ST.hof.push(H);
   ST.prev=tabs.map(t=>t.map(c=>c.id));ST.prevPpg={};
   for(const c of W.clubs)ST.prevPpg[c.id]=c.t.p/Math.max(1,c.t.w+c.t.d+c.t.l);
@@ -408,6 +413,35 @@ function finishSeason(){
   keepSecondHalf();delete ST.champ;
   ST.pend={t:'season',s:lab,H,bdo,bdoName:B.name,rank,aw:mid.aw.concat(aw),hon,row,rev:0,avg:avg||RAVG,rein:reinventCheck(),opts:makeOffers(avg||RAVG)};
 }
+
+// every winner of a competition or a prize, newest first: the seasons of this career, then the real ones from before it
+const AWARD_NAMES=["Ballon d'Or",'Golden Boy','Kopa Trophy','Yashin Trophy'];
+function pastWinners(name){
+  const start=ST.yr0+8,rows=[],past=(REAL.winners&&REAL.winners[name])||{},row=(y,when,winner,club,me)=>rows.push({y,season:when,winner,club:club||null,me:!!me});
+  if(AWARD_NAMES.includes(name)){
+    const k={"Ballon d'Or":'bdo','Golden Boy':'gboy','Kopa Trophy':'kopa','Yashin Trophy':'yashin'}[name];
+    for(let s=start;s<=ST.season;s++)for(const newYearVote of[true,false]){
+      const A=awardsAt(s,newYearVote).find(a=>a.k===k);if(!A)continue;
+      const w=(ST.won||[]).find(x=>x.k===k&&x.y===A.y),h=ST.hof.find(x=>x.s===label(s)),b=k==='bdo'&&h&&h.bdo;
+      if(w)row(A.y,String(A.y),w.n,w.c,w.me);else if(b)row(A.y,String(A.y),b.n,b.c,b.me);else if(h)row(A.y,String(A.y),'Not recorded');
+    }
+    // the prize judged on a season has been given by the time a career starts in the autumn after it
+    for(const y in past)if(+y<start||+y===start&&+y>=2022&&k!=='gboy')row(+y,y,past[y][0]);
+  }else{
+    const lg=LGN.findIndex(l=>l.n===name),top=/ top scorer$/.test(name)?LGN.findIndex(l=>l.n+' top scorer'===name):-1,eu={'Champions League':'ucl','Europa League':'uel','Conference League':'uecl'}[name];
+    for(const h of ST.hof){
+      const y=parseInt(h.s,10);
+      if(lg>=0)row(y,h.s,h.champs[lg],null,myHonour(name,h.s));
+      else if(eu){if(h[eu])row(y,h.s,h[eu],null,myHonour(name,h.s))}
+      else if(top>=0){const b=h.boots&&h.boots[top];if(b)row(y,h.s,b.n,null,b.n===ST.me.name)}
+      else if(!h.cups)row(y,h.s,'Not recorded');   // a season saved before cup winners were kept
+      else if(h.cups[name])row(y,h.s,h.cups[name],null,myHonour(name,h.s));
+    }
+    for(const y in past)if(+y<start)row(+y,label(+y),past[y][0]);
+  }
+  return rows.sort((a,b)=>b.y-a.y).map(({y,...r})=>r);
+}
+const myHonour=(t,s)=>ST.me.hon.some(h=>h.t===t&&h.s===s);
 
 /* ---------- offers, moves, retirement ---------- */
 function applyOffer(i){

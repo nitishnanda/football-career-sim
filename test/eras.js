@@ -2,7 +2,7 @@
 // Usage: node test/eras.js            the checks
 //        node test/eras.js 20 8       and then 20 careers of 8 seasons from 2013, 2018 and 2026: the strongest clubs and who won what
 const fs=require('fs'),path=require('path'),assert=require('assert/strict'),root=path.join(__dirname,'..'),rd=f=>fs.readFileSync(path.join(root,f),'utf8');
-const REAL=JSON.parse(rd('data/world.json'));for(const[k,f]of[['rating','rating'],['wages','wages'],['hist','historical'],['euro','euro']])REAL[k]=JSON.parse(rd('data/'+f+'.json'));
+const REAL=JSON.parse(rd('data/world.json'));for(const[k,f]of[['rating','rating'],['wages','wages'],['hist','historical'],['euro','euro'],['winners','winners'],['managers','managers']])REAL[k]=JSON.parse(rd('data/'+f+'.json'));
 const code=fs.readdirSync(path.join(root,'src')).filter(f=>/^[0-4]\d-.*\.js$/.test(f)).sort().map(f=>rd('src/'+f)).join('\n');
 const ev=new Function('REAL',code+'\nreturn s=>eval(s)')(REAL),st=()=>ev('ST');
 const start=(startYear,seed,pos='CM')=>{ev('newCareer')({seed,name:'Test',nat:'England',pos,arch:'random',tier:2,startYear});return st()};

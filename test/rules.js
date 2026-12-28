@@ -1,7 +1,7 @@
 // The rules that change with the year, on both sides of each change.
 // Usage: node test/rules.js
 const fs=require('fs'),path=require('path'),assert=require('assert/strict'),root=path.join(__dirname,'..'),rd=f=>fs.readFileSync(path.join(root,f),'utf8');
-const REAL=JSON.parse(rd('data/world.json'));for(const[k,f]of[['rating','rating'],['wages','wages'],['hist','historical'],['euro','euro']])REAL[k]=JSON.parse(rd('data/'+f+'.json'));
+const REAL=JSON.parse(rd('data/world.json'));for(const[k,f]of[['rating','rating'],['wages','wages'],['hist','historical'],['euro','euro'],['winners','winners'],['managers','managers']])REAL[k]=JSON.parse(rd('data/'+f+'.json'));
 const code=fs.readdirSync(path.join(root,'src')).filter(f=>/^[0-4]\d-.*\.js$/.test(f)).sort().map(f=>rd('src/'+f)).join('\n');
 const ev=new Function('REAL',code+'\nreturn s=>eval(s)')(REAL);
 const names=(s,ny)=>ev('awardsAt')(s,ny).map(a=>a.name+' '+a.size).join(', ');

@@ -1,0 +1,44 @@
+# Rules that change by year
+
+A season is named by its first year: 2019 is 2019/20. After 2026/27 the last known rules carry on. The code is in `src/12-rules.js` unless another file is named; the cup rules are in `src/47-cups.js` and set out in `docs/plan/PLAN.md`.
+
+| Rule | Season(s) | What the game does | Source |
+|---|---|---|---|
+| Ballon d'Or name and vote | to 2015 / from 2016 | "FIFA Ballon d'Or", 23 names, captains, coaches and journalists / "Ballon d'Or", 30 names, journalists | Wikipedia: FIFA Ballon d'Or, 2016 Ballon d'Or |
+| Ballon d'Or period | from 2021/22 | judged August to July, given in the autumn; before that the calendar year, given in January | Wikipedia: Ballon d'Or |
+| Ballon d'Or cancelled | 2020 | not given | Wikipedia: Ballon d'Or |
+| Golden Boy | from 2003 | under 21, top divisions, one win per player | Wikipedia: Golden Boy (award) |
+| Golden Boy final list | to 2022 / from 2023 | 20 / 25 names | club announcements for 2020 to 2022 (20); PSG and FC Barcelona announcements for 2023 (20 ranked plus 5 wild cards) |
+| Kopa Trophy | from 2018, not 2020 | under 21, 10 names, can be won again | UEFA.com; voted by former Ballon d'Or winners |
+| Yashin Trophy | from 2019, not 2020 | goalkeepers, 10 names | Wikipedia: Yashin Trophy (journalists' jury) |
+| Summer tournaments | 2020 / 2021 | no tournament / Euro 2020 played | UEFA |
+| World Cup in winter | 2022/23 | November and December, with a break in the league | FIFA |
+| World Cup size | from 2026 | 48 teams, adds a round of 32 | FIFA |
+| Nations League | from 2018 | before that, friendlies | UEFA |
+| Covid stop | 2019/20 | stops in March, restarts in June behind closed doors | league announcements |
+| Leagues ended early | 2019/20 | Ligue 1 and 2 (28 games), Ligue 3 (25), League One (35), League Two (37), settled on points a game | Wikipedia season pages; Sky Sports for League One and Two |
+| No crowds | restart 2019/20 and all of 2020/21 | no home advantage | league announcements |
+| Substitutes | to restart of 2019/20 | 3 | IFAB |
+| Substitutes | restart 2019/20 | 5 everywhere | IFAB temporary amendment |
+| Substitutes, Premier League | 2020/21, 2021/22 / from 2022/23 | 3 / 5 | Premier League shareholder votes |
+| Substitutes, EFL | 2020/21 before and after 20 November 2020 / 2021/22 / from 2022/23 | 3, then 5 / 3 / 5 | Sky Sports and EFL statements |
+| Substitutes, other leagues | from 2020/21 | 5 | league announcements |
+| Europe in one leg | 2019/20 | Champions League and Europa League finish from the quarter-finals as single matches | UEFA |
+| Away goals in Europe (`47-euro.js`) | to 2020/21 | counted | UEFA |
+| European format (`47-euro.js`) | from 2024/25 | league phase of 36; before that groups | UEFA |
+| Europa League size (`47-euro.js`) | to 2020/21 | 48 clubs, then 32 | UEFA |
+| Conference League (`47-euro.js`) | from 2021/22 | exists | UEFA |
+| European places (`data/euro.json`) | every season | each country's real number of places | Wikipedia season pages |
+| Cups and super cups (`47-cups.js`) | 2013 to 2026 | entry, legs, replays, extra time | see `docs/plan/PLAN.md` |
+
+## Not by year (the game differs from real life)
+
+- **League sizes** are today's in every season. Real examples: Ligue 1 had 20 clubs to 2022/23, Ligue 2 had 20 to 2023/24, Serie B had 22 to 2018/19. The data holds only today's number of clubs for each country.
+- **Play-offs** are not played, for promotion or relegation. The places go straight up and down.
+- **Old names** are not used: Championnat National (now Ligue 3), Segunda División B (before 2021/22), UEFA Europa Conference League (2021/22 to 2023/24).
+
+## Less certain
+
+- The Golden Boy counts before 2020 (20 names) come from undated announcements, not from a source for each year.
+- The points-a-game method for League One and Two comes from news headlines, not the league's own statement.
+- The Summer tournament, World Cup, Nations League, Europe and IFAB rows name the governing body; those pages were not re-read for this table.

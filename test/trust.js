@@ -1,7 +1,7 @@
 // Manager trust changes minutes, every new manager starts again with him, and the words fit his role.
 // Usage: node test/trust.js
 const fs=require('fs'),path=require('path'),assert=require('assert/strict'),root=path.join(__dirname,'..'),rd=f=>fs.readFileSync(path.join(root,f),'utf8');
-const REAL=JSON.parse(rd('data/world.json'));for(const[k,f]of[['rating','rating'],['wages','wages'],['hist','historical'],['euro','euro']])REAL[k]=JSON.parse(rd('data/'+f+'.json'));
+const REAL=JSON.parse(rd('data/world.json'));for(const[k,f]of[['rating','rating'],['wages','wages'],['hist','historical'],['euro','euro'],['winners','winners'],['managers','managers']])REAL[k]=JSON.parse(rd('data/'+f+'.json'));
 const code=fs.readdirSync(path.join(root,'src')).filter(f=>/^[0-4]\d-.*\.js$/.test(f)).sort().map(f=>rd('src/'+f)).join('\n');
 const ev=new Function('REAL',code+'\nreturn s=>eval(s)')(REAL),club=REAL.clubs.findIndex(c=>c.name==='Barcelona');
 ev('newCareer')({seed:'trust',name:'Test',nat:'England',pos:'W',side:'Left',arch:'random',tier:2,startYear:2013});

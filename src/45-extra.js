@@ -77,7 +77,7 @@ function tourSlot(s){
   if(!T.alive)return null;
   const names=Object.keys(NSTR).filter(n=>n!==me.nat),ko=s.r>=3,final=tourRounds(t)-1;
   const on=ko?g.pick(names.sort((a,b)=>NSTR[b]-NSTR[a]).slice(0,12)):g.pick(names);
-  const lab=nm+' · '+(ko?['Round of 32','Round of 16','Quarter-final','Semi-final','Final'].slice(7-final-1)[s.r-3]:'Group match '+(s.r+1));
+  const lab=nm+' · '+(ko?['Round of 32','Round of 16','Quarter-final','Semi-final','Final'].slice(final===7?0:1)[s.r-3]:'Group match '+(s.r+1));
   const{res,rep}=natMatch(ST.season+'|tour'+s.r,me.nat,on,lab,true,ko);
   if(!ko){
     T.pts+=res.hg>res.ag?3:res.hg===res.ag?1:0;T.gd+=res.hg-res.ag;
@@ -200,7 +200,7 @@ function valueFor(ovr,age,pa,c){
   if(v>180)v=180+20*Math.tanh((v-180)/20);   // soft ceiling: the very best bunch up just under the real record of 200m
   return Math.max(.05,Math.round(v*10)/10);
 }
-function addNews(k,t){ST.news=ST.news||[];ST.news.unshift({k,t,s:label(ST.season)+' · wk '+((ST.slots[ST.si-1]||{}).w||0)});if(ST.news.length>40)ST.news.pop()}
+function addNews(k,t){ST.news=ST.news||[];ST.news.unshift({k,t,s:label(ST.season)+' · wk '+(((ST.slots||[])[ST.si-1]||{}).w||0)});if(ST.news.length>40)ST.news.pop()}
 // headline moments from top-five-league matches: hat-tricks and thrashings
 function newsFrom(res,hc,ac){
   if(hc.lg>=NTOP||!res.evs)return;

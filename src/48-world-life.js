@@ -159,7 +159,7 @@ function sack(c,g,why){
   if(c.id===me.cl||(me.parent>=0&&c.id===me.parent)){addMsg('club','New manager: '+c.mgr,`${old} has been sacked ${why}. ${c.mgr} takes over (${how}). Everyone starts again in his eyes.`);newEyes()}
 }
 // run at the end of a season (mid=false) and at the in-season reviews (mid=true). At the end it leaves out clubs where next season's real manager is known: he takes over whatever happened
-const realNext=c=>{const H=REAL.hist&&REAL.hist[String(ST.season+1)];return!!(H&&H[c.id]&&H[c.id].mgr)};
+const realNext=c=>{const H=REAL.hist&&REAL.hist[String(ST.season+1)];return!!(H&&H[c.id]&&H[c.id].mgr||mgrThen(ST.season+1,c.id))};
 function managerReview(mid){
   const W=ST.W,g=R(ST.seed+'|L|mgr|'+ST.season+(mid?'|'+ST.si:''));
   for(const c of W.clubs){

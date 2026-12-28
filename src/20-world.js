@@ -227,8 +227,17 @@ function addReal(g,c,list){
 // when no real data exists for that club that season (lower divisions, or a club outside the top flight that year).
 function histDataFor(cid,fallback){
   const H=REAL.hist&&REAL.hist[String(ST.season)]&&REAL.hist[String(ST.season)][String(cid)];
-  if(!H)return fallback;
-  return{players:H.p.map(([n,pos,by,nat,v,mn])=>[n,'',pos,by,nat,0,0,v,mn,0,null,null,null,0]),ground:H.gd||fallback.ground,manager:H.mgr||fallback.manager};
+  const manager=(H&&H.mgr)||mgrThen(ST.season,cid)||fallback.manager;
+  if(!H)return Object.assign({},fallback,{manager});
+  return{players:H.p.map(([n,pos,by,nat,v,mn])=>[n,'',pos,by,nat,0,0,v,mn,0,null,null,null,0]),ground:H.gd||fallback.ground,manager};
+}
+// who really managed the club that August, for the clubs whose squad data does not say
+const mgrThen=(s,cid)=>(REAL.managers&&REAL.managers[s]&&REAL.managers[s][cid])||null;
+// a manager who arrives in the summer of a past season
+function arrives(c,name){
+  if(!name||mgr(c)===name){if(name)c.mgr=name;return}
+  if(c.id===ST.me.cl||c.id===ST.me.parent){newEyes();addMsg('club','New manager: '+name,name+' takes over from '+mgr(c)+' for the new season. Everyone starts again in his eyes.')}
+  c.mgr=name;
 }
 // Summer transfer window for the historic era: swap a top-flight club's whole squad for the real one, where we have
 // it, instead of the usual procedural ageing/retirement/AI-transfer machinery. Runs after rollWorld's own summer
@@ -243,6 +252,7 @@ function realSquads(){
 }
 function applyHistoricSeason(g){
   const H=REAL.hist&&REAL.hist[String(ST.season)];if(!H)return;
+  for(const c of ST.W.clubs)if(!H[c.id])arrives(c,mgrThen(ST.season,c.id));
   const names=realSquads().names;
   for(const c of ST.W.clubs)if(!H[c.id]){   // nobody is at two clubs
     const out=c.sq.filter(id=>names.has(ST.W.pl[id].n));if(!out.length)continue;
@@ -254,8 +264,7 @@ function applyHistoricSeason(g){
     for(const id of c.sq){ST.W.pl[id].cl=-1;ST.W.free.push(id)}
     c.sq=[];c._bp=null;c._av=null;
     const hd=histDataFor(+cid,{ground:c.gd,manager:c.mgr});
-    if((c.id===ST.me.cl||c.id===ST.me.parent)&&mgr(c)!==hd.manager){newEyes();addMsg('club','New manager: '+hd.manager,hd.manager+' takes over from '+mgr(c)+' for the new season. Everyone starts again in his eyes.')}
-    c.gd=hd.ground;c.mgr=hd.manager;
+    arrives(c,hd.manager);c.gd=hd.ground;
     c.base=realBase(H[cid].p);addReal(g,c,hd.players);
     fillSquad(g,c);c.base=c.b0=xLevel(c);
   }
@@ -294,9 +303,10 @@ function genWorld(){
   RC.forEach((rc,i)=>{
     const lg=hs?hs.lg[i]:DIVI[rc.div],l=LGN[lg],z=hs?hs.z[i]:clamp((sc[i]-ms[lg][0])/ms[lg][1],-2.2,1.7);
     const base=H&&H[i]?realBase(H[i].p):(H?divMid(lg):TM[l.tier]+(l.tier===1?CADJ[l.country]:0))+TS[l.tier]*z;
-    const hd=histDataFor(i,{players:rc.players,ground:rc.ground,manager:rc.manager});
+    // a past season never borrows today's manager: the real one of that August, or else a made-up one
+    const hd=histDataFor(i,{players:rc.players,ground:rc.ground,manager:ST.season<=LAST_HIST?null:rc.manager});
     const c={id:i,lg,name:rc.name,gd:hd.ground,mgr:hd.manager,base,b0:base,sq:[],t:{p:0,w:0,d:0,l:0,gf:0,ga:0}};
-    ST.W.clubs.push(c);addReal(g,c,hd.players);
+    if(!c.mgr)c.mgr=genMgr(c);ST.W.clubs.push(c);addReal(g,c,hd.players);
     const bp=byPos(c),used={};let tot=0;
     for(const pos of SLOTS){const k=used[pos]=used[pos]||0;used[pos]++;tot+=((bp[pos]||[])[k]||{ovr:c.base}).ovr}
     c.base=c.b0=tot/11;
@@ -369,6 +379,8 @@ function ageClub(g,c){
     p.ovr=p.gm!=null&&p.age<=25&&nom>o0?Math.round(o0+p.gm*(nom-o0)):nom;p.o0=p.ovr;p.ovf=null;p.pk=Math.max(p.pk||p.ovr,p.ovr);
     if(p.age>=43||(p.age>=34&&g.chance((p.age-33)*.17))){p.cl=-1;W.free.push(id);c.sq=c.sq.filter(x=>x!==id)}
   }
+  // what a club is pulled back to moves over the years, loosely tied to where it began (bs): no club stays the best for good
+  if(c.lg<NTOP){c.bs=c.bs==null?c.b0:c.bs;c.b0+=g.norm(0,1.8)+.05*(c.bs-c.b0)}
   c.base=clamp(c.b0+.8*(c.base-c.b0)+g.norm(0,1.2),c.b0-7,c.b0+7);
 }
 /* Careers that began in the past before the clubs without a real squad got a level of their own (no ST.lv): they had today's strength, and the best of them were above
