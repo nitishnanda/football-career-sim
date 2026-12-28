@@ -71,10 +71,10 @@ for(let n=0;n<N;n++){
   while(G.view('season').phase==='youth')step();
   for(;st().season<2023&&n<3500;n++){
     step();if(n%3||st().phase!=='play'||G.view('pending'))continue;const y=st().season;
-    const menu=G.view('league').leagues.filter(l=>l.country==='Europe').map(l=>l.name);assert.deepEqual(menu,['Champions League','Europa League'].concat(y<2021?[]:['Conference League']),y+': the menu');assert.equal(G.view('browse').europe.length,menu.length);
+    const menu=G.view('league').leagues.filter(l=>l.country==='Europe').map(l=>l.name);assert.deepEqual(menu,['Champions League','Europa League'].concat(y<2021?[]:['Europa Conference League']),y+': the menu');assert.equal(G.view('browse').europe.length,menu.length);
     for(const[id,k]of[[100,'ucl'],[101,'uel'],[102,'uecl']].slice(0,menu.length)){
       const v=G.view('league',{lg:id}),e=st().eu[k],by={};for(const r of v.table)(by[r.group]=by[r.group]||[]).push(r);
-      assert.deepEqual(Object.keys(by),e.grp.map((_,i)=>'Group '+String.fromCharCode(65+i)));for(const g in by){assert.deepEqual(by[g].map(r=>r.pos),[1,2,3,4]);assert.deepEqual(by[g].map(r=>r.zone),k==='ucl'?['Round of 16 place','Round of 16 place','Europa League place',null]:y<2021?['Round of 32 place','Round of 32 place',null,null]:['Round of 16 place','Play-off place',k==='uel'?'Conference League place':null,null])}
+      assert.deepEqual(Object.keys(by),e.grp.map((_,i)=>'Group '+String.fromCharCode(65+i)));for(const g in by){assert.deepEqual(by[g].map(r=>r.pos),[1,2,3,4]);assert.deepEqual(by[g].map(r=>r.zone),k==='ucl'?['Round of 16 place','Round of 16 place','Europa League place',null]:y<2021?['Round of 32 place','Round of 32 place',null,null]:['Round of 16 place','Play-off place',k==='uel'?'Europa Conference League place':null,null])}
       notes.add(v.tableNote);for(const r of v.rounds)assert.ok(G.view('league',{lg:id,tab:'matches',round:r.round}).matches.length,r.name);assert.ok(v.matches.length&&v.matches.every(m=>v.rounds[m.round-1].name===m.name));
       assert.equal(v.leaders.goals.every((x,i,a)=>!i||a[i-1].value>=x.value),true);
       if((e.drop||[]).includes(st().me.cl)){down++;const c=G.view('league',{lg:0,tab:'cups'}).cups;if(ev('LGN[club(ST.me.cl).lg].country')==='England')assert.equal(c[0].name,'Europa League','the cup he is still in comes first')}
