@@ -47,6 +47,55 @@ final class LandingUITests: XCTestCase {
         XCTAssertFalse(ball.exists)
     }
 
+    func testContinueFromMidBounceByCardAndDoubleTap() {
+        let app = launch()
+        let card = app.buttons["active-save"]
+        XCTAssertTrue(card.waitForExistence(timeout: 15))
+        app.buttons["match-ball"].tap()   // in the air
+        card.doubleTap()   // the second tap skips, and starts nothing
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.tabBars.buttons["Season"].isSelected)
+        XCTAssertFalse(app.buttons["match-ball"].exists)
+        XCTAssertFalse(app.textFields["name"].exists)
+    }
+
+    func testWaitingDecisionShowsAfterContinue() {
+        let app = launch(["-until", "training"])
+        let resume = app.buttons["resume"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 60))
+        XCTAssertFalse(app.buttons["Cancel"].exists)
+        XCTAssertFalse(app.sheets.firstMatch.exists)
+        resume.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'train'")).firstMatch.waitForExistence(timeout: 8))
+    }
+
+    func testFirstTeamPromotionShowsAfterContinue() {
+        let app = launch(["-until", "promotion"])
+        let resume = app.buttons["resume"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 60))
+        resume.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'first team'")).firstMatch.waitForExistence(timeout: 8))
+    }
+
+    func testReplaceThenCancelBringsTheBallBack() {
+        let app = launch()
+        let new = app.buttons["new"]
+        XCTAssertTrue(new.waitForExistence(timeout: 15))
+        let ball = app.buttons["match-ball"]
+        new.tap()
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 4))
+        alert.buttons["Cancel"].tap()
+        XCTAssertTrue(ball.isHittable)   // nothing moved
+        new.tap()
+        alert.buttons["Replace this career"].tap()
+        XCTAssertTrue(app.textFields["name"].waitForExistence(timeout: 8))
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(app.textFields["name"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(ball.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertTrue(app.buttons["active-save"].exists)
+    }
+
     func testLargestTextAndReplacement() {
         let app = launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         let card = app.buttons["active-save"]

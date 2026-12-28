@@ -10,8 +10,22 @@ struct RootView: View {
     // Demo deep links still open their requested tab. Landing tests use an isolated demo store.
     @State private var landing = !Launch.demo || ProcessInfo.processInfo.arguments.contains("-landing")
 
-    private func resume() {
+    /// Continue Career is on its way: the Season tab may be underneath, but nothing is shown over it yet.
+    @State private var leaving: Leaving?
+
+    private var covered: Bool { landing || leaving != nil }
+    private var onLanding: Bool { landing && engine.status == .ready }
+
+    private func resume(_ ball: BallPose?) {
+        guard leaving == nil else { return }
+        tab = .season
+        leaving = Leaving(ball: ball)
+    }
+
+    private func arrive() {
+        guard leaving != nil else { return }
         landing = false
+        leaving = nil
         // Cancelling replacement may have dismissed the sheet for a pending decision.
         if engine.season?.promotion != nil { engine.sheet = .promotion }
         else if engine.season?.pending != nil { engine.sheet = .decision }
@@ -26,9 +40,8 @@ struct RootView: View {
             if landing && engine.status == .loading {
                 Color.black.ignoresSafeArea()
                     .accessibilityLabel("Getting the game ready")
-            } else if landing && engine.status == .ready {
-                CareerLanding(resume: resume)
             } else {
+                // Built behind the landing page, so that leaving it does not stall on a first build.
                 TabView(selection: $tab) {
                     Tab("Season", systemImage: "soccerball", value: .season) { SeasonView() }.badge(engine.season?.unread ?? 0)
                     Tab("Team", systemImage: "tshirt", value: .team) { TeamView() }
@@ -38,15 +51,20 @@ struct RootView: View {
                 }
                 .tabBarMinimizeBehavior(blocked ? .never : .onScrollDown)   // or it can stay small at the top of the page, when the bar goes in the middle of a scroll
                 .modifier(PlayBar(shown: engine.season?.phase != "retired" && !blocked, textSize: textSize))
+                .opacity(onLanding ? 0 : 1)
+                .allowsHitTesting(!onLanding)
+                .accessibilityHidden(onLanding)
+                if onLanding { CareerLanding(resume: resume) }
             }
+            if let leaving { LeaveLanding(ball: leaving.ball, reveal: { landing = false }, done: arrive) }
         }
         .tint(Theme.accent)
         .preferredColorScheme(.dark)
-        .fullScreenCover(isPresented: Binding { !landing && engine.sheet == .promotion } set: { _ in }) { if let promotion = engine.season?.promotion { FirstTeamView(promotion: promotion) } }
-        .sheet(item: Binding { engine.sheet == .promotion || (landing && engine.sheet != .create) ? nil : engine.sheet } set: { engine.sheet = $0 }) { sheet in
-            Group { switch sheet { case .create: CreateSheet { landing = false }; case .decision: DecisionSheet(); case .club: StatsSheet(title: "Club career", of: "club"); case .country: StatsSheet(title: "My country", of: "country"); case .about: AboutSheet(); case .promotion: EmptyView() } }.tint(Theme.accent).preferredColorScheme(.dark)
+        .fullScreenCover(isPresented: Binding { !covered && engine.sheet == .promotion } set: { _ in }) { if let promotion = engine.season?.promotion { FirstTeamView(promotion: promotion) } }
+        .sheet(item: Binding { engine.sheet == .promotion || (covered && engine.sheet != .create) ? nil : engine.sheet } set: { engine.sheet = $0 }) { sheet in
+            Group { switch sheet { case .create: CreateSheet { landing = false }.modifier(FadeIn(on: landing)); case .decision: DecisionSheet(); case .club: StatsSheet(title: "Club career", of: "club"); case .country: StatsSheet(title: "My country", of: "country"); case .about: AboutSheet(); case .promotion: EmptyView() } }.tint(Theme.accent).preferredColorScheme(.dark)
         }
-        .modifier(Messages(active: engine.sheet == nil || (landing && engine.sheet != .create)))
+        .modifier(Messages(active: engine.sheet == nil || (covered && engine.sheet != .create)))
         .task(id: engine.season?.ahead) { await Badges.shared.load(ahead: engine.season?.ahead ?? []) }
         .sensoryFeedback(trigger: engine.finished) { $1.shone ? .success : .impact(weight: .light) }
         .environment(\.look, look)

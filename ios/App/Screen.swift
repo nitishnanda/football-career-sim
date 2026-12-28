@@ -155,6 +155,8 @@ struct KeepingTheCareer: ViewModifier {
     @Environment(Engine.self) private var engine
     @Binding var asking: Bool
     @Binding var exporting: Bool
+    /// How to get to Create your player, for a screen with a way of its own.
+    var create: (() -> Void)?
     @State private var file: CareerFile?
     @State private var saving = false
     @State private var thenCreate = false   // after the export, go on to the new career
@@ -163,7 +165,7 @@ struct KeepingTheCareer: ViewModifier {
         content
             .alert("Start a new career?", isPresented: $asking) {
                 Button("Export this career first") { thenCreate = true; exporting = true }
-                Button("Replace this career", role: .destructive) { engine.sheet = .create }
+                Button("Replace this career", role: .destructive) { toCreate() }
                 Button("Cancel", role: .cancel) {}
             } message: { Text("The new career takes the place of \(engine.season?.player.name ?? "this player")'s, and you cannot get it back unless you export it first. Nothing changes until you have created the new player.") }
             .task(id: exporting) { if exporting { if let text = await engine.exportCareer() { file = CareerFile(text: text); saving = true } else { exporting = false } } }
@@ -171,10 +173,14 @@ struct KeepingTheCareer: ViewModifier {
             .fileExporter(isPresented: $saving, document: file, contentTypes: [.plainText], defaultFilename: "football-career") { result in
                 switch result {
                 case .failure(let error): engine.message = error.localizedDescription
-                case .success: if thenCreate { engine.sheet = .create }
+                case .success: if thenCreate { toCreate() }
                 }
                 thenCreate = false
             } onCancellation: { thenCreate = false }
+    }
+
+    private func toCreate() {
+        if let create { create() } else { engine.sheet = .create }
     }
 }
 
