@@ -3,6 +3,7 @@
 const fs=require('fs'),path=require('path');const dir=path.join(__dirname,'../src');
 const code=fs.readdirSync(dir).filter(f=>/^[0-4]\d-.*\.js$/.test(f)).sort().map(f=>fs.readFileSync(path.join(dir,f),'utf8')).join('\n');
 const REAL=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/world.json'),'utf8'));REAL.rating=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/rating.json'),'utf8'));
+REAL.euro=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/euro.json'),'utf8'));
 if(fs.existsSync(path.join(__dirname,'../data/wages.json')))REAL.wages=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/wages.json'),'utf8'));
 const E=new Function('REAL',code+'\nreturn{newCareer,youthYear,pickAcademy,step,closePend,applyOffer,getST:()=>ST,club,LGN}')(REAL);
 const N=+process.argv[2]||2;E.newCareer({seed:'val',name:'T',nat:'England',pos:'ST',arch:'Poacher',tier:1});

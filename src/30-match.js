@@ -20,12 +20,13 @@ function flankPair(L){
   const o=alt&&alt.ovr>own.ovr+SWAPM?alt:own;
   return top===l?[l,o]:[o,r];
 }
-function pickXI(c,g){
+// rest: a smaller cup, where about half the first choices are left out
+function pickXI(c,g,rest){
   const bp=byPos(c),used={},xi=[],FL={FB:flankPair(bp.FB),W:flankPair(bp.W)};
   for(const pos of SLOTS){
     const s=used[pos]=used[pos]||0,k=NSL[pos],L=bp[pos];used[pos]++;
     let p=FL[pos]?FL[pos][s]:L[s];
-    if(g.r()<.1){   // rotation: the next man in line, on the same flank where the position has one
+    if(g.r()<(rest?.5:.1)){   // rotation: the next man in line, on the same flank where the position has one
       const q=FL[pos]?L.find(x=>x!==FL[pos][0]&&x!==FL[pos][1]&&x.sd===p.sd)||L.find(x=>x!==FL[pos][0]&&x!==FL[pos][1]):L[k+s];
       if(q&&!xi.some(x=>x.p===q))p=q;
     }
@@ -128,11 +129,11 @@ function teamStats(lh,la,sh,sa,hg,ag,g,p0){
   const one=(l,gl)=>{const s=Math.max(gl+1,Math.round(l*8.6+g.norm(0,2.6))),sot=clamp(Math.round(s*.34+g.norm(0,1.2)),gl,s);return{sh:s,sot,xg:Math.round(clamp(l*(.85+g.r()*.3),.1,5)*100)/100,cor:clamp(Math.round(s*.42+g.norm(0,1.5)),0,16),fls:clamp(Math.round(g.norm(11.5,2.6)),4,20),yc:g.pois(1.7)}};
   return{poss:[ph,100-ph],h:one(lh,hg),a:one(la,ag)};
 }
-// Plays one match. o: {detail, scorers, upd, eu, neutral, me, play, side}
+// Plays one match. o: {detail, scorers, upd, eu, neutral, rest, me, play, side}
 function playMatch(hc,ac,rk,o){
   o=o||{};
   const g=R(ST.seed+'|L|'+rk),gm=o.me?R(ST.seed+'|P|m|'+rk):null;
-  const hx=hc.xi?hc.xi.slice():pickXI(hc,g),ax=ac.xi?ac.xi.slice():pickXI(ac,g);
+  const hx=hc.xi?hc.xi.slice():pickXI(hc,g,o.rest),ax=ac.xi?ac.xi.slice():pickXI(ac,g,o.rest);
   const pl=o.play;
   let duel=null;
   if(o.me&&pl&&(pl.mode==='start'||pl.mode==='sub')&&o.side>=0){
@@ -148,7 +149,7 @@ function playMatch(hc,ac,rk,o){
   // extra time when a knockout tie is level after 90 minutes (single match, or on aggregate in a second leg)
   let hg2=0,ag2=0;
   if(o.etNeed&&o.etNeed(hg,ag)){L.et=1;L.e1=g.pois(.8);L.e2=1+g.pois(1.2);hg2=Math.min(g.pois(lh*.3),3);ag2=Math.min(g.pois(la*.3),3)}
-  const res={h:hc.id,a:ac.id,hg:hg+hg2,ag:ag+ag2,sh,sa,side:o.side,duel,len:L,et:L.et};
+  const res={h:hc.id,a:ac.id,hg:hg+hg2,ag:ag+ag2,sh,sa,nt:o.neutral?1:0,side:o.side,duel,len:L,et:L.et};
   if(o.detail||o.scorers){
     addSubs(hx,hc,g);addSubs(ax,ac,g);
     const L0={...L,et:0,e1:0,e2:0};setIv(hx,L0);setIv(ax,L0);
@@ -164,7 +165,7 @@ function playMatch(hc,ac,rk,o){
     }else{setIv(hx,L);setIv(ax,L)}
     for(const e of eh)e.s=0;for(const e of ea)e.s=1;
     res.evs=eh.concat(ea).sort((x,y)=>x.t-y.t);
-    if(o.eu)for(const e of res.evs)if(!e.sc.me)e.sc.p.eg=(e.sc.p.eg||0)+1;
+    if(o.eu)for(const e of res.evs)if(!e.sc.me){const p=e.sc.p;p.eg=(p.eg||0)+1;if(o.drop&&o.drop.includes(p.cl))p.ed=(p.ed||0)+1}   // ed: the ones after coming down from the competition above
     if(o.detail){
       const ph=possOf(sh,sa,g,o.neutral),rt=[],lu=[[],[]],keep=!!o.me,fg=res.hg,fa=res.ag;   // lineups and team stats are only kept for the user's matches
       for(let sd=0;sd<2;sd++){
@@ -189,8 +190,9 @@ function playMatch(hc,ac,rk,o){
   }
   return res;
 }
+// a match with a winner. o.et=0: straight to penalties
 function koPlay(hc,ac,rk,o){
-  const res=playMatch(hc,ac,rk,Object.assign({},o,{etNeed:(h,a)=>h===a}));
+  const res=playMatch(hc,ac,rk,Object.assign({},o,{etNeed:o.et===0?null:(h,a)=>h===a}));
   if(res.hg===res.ag){const gp=R(ST.seed+'|L|pen|'+rk);res.pen=true;res.w=gp.r()<clamp(.5+.012*(res.sh.o-res.sa.o),.3,.7)?hc.id:ac.id}
   else res.w=res.hg>res.ag?hc.id:ac.id;
   return res;

@@ -40,6 +40,21 @@ jobs:
       - name: Engine bridge test (three seasons through GAME, no browser code)
         run: node test/bridge.js
 
+      - name: Careers that start in 2013
+        run: node test/history.js
+
+      - name: Check the U18 league
+        run: node test/u18.js
+
+      - name: Check the clubs from other countries
+        run: node test/euro.js
+
+      - name: Check the European competitions, season by season
+        run: node test/formats.js
+
+      - name: Every domestic cup and super cup in every season
+        run: node test/cups.js
+
       - name: Build
         run: |
           python3 scripts/build.py

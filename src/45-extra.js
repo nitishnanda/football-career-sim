@@ -8,9 +8,11 @@ function addMsg(t,title,body){
   ST.inbox.unshift({id:ST.mid++,t,title,body,s:label(ST.season)+(w?' · wk '+w:'')});
   if(ST.inbox.length>80)ST.inbox.pop();
 }
+const plural=(n,w)=>n+' '+w+(n===1?'':'s');
 const logArch=t=>{ST.archive.unshift({s:label(ST.season),t});if(ST.archive.length>200)ST.archive.pop()};
 function mgr(c){if(c.mgr)return c.mgr;const g=R('mgr|'+c.id),p=POOLS[poolOf(LGN[c.lg].country)]||POOLS[MGRP[0]];return g.pick(p[0]).slice(0,1)+'. '+g.pick(p[1])}
-function playProbs(kind){
+// rest: a smaller cup, where the regulars get a night off and the others their chance
+function playProbs(kind,rest){
   const me=ST.me,fm=me.form.length?me.form.reduce((a,b)=>a+b,0)/me.form.length:RAVG;
   let ps,pb;
   if(kind==='yth'){ps=.93;pb=.3}
@@ -19,7 +21,7 @@ function playProbs(kind){
     else{const teenCap=me.age<19&&!me.natProven;ps=teenCap?.06:.25;pb=teenCap?.55:.5}
   }else{
     const sd=selData(),t={starter:[0,.55],rotation:[0,.55],bench:[0,.4]}[me.role]||[0,.2];
-    ps=sd.ps;pb=t[1];if(kind!=='lg')ps+=me.role==='starter'?.02:.3;
+    ps=sd.ps;pb=t[1];if(rest)ps=me.role==='starter'?ps*.6:ps+.45;else if(kind!=='lg')ps+=me.role==='starter'?.02:.3;
     ps=clamp(ps+(fm-RAVG)*.04,.02,.98);
     // below starter-ready age (see effBrk), clubs are still managing minutes carefully: involvement is capped
     // and skews toward cup football, with Europe trusted to young players last of all
@@ -27,15 +29,17 @@ function playProbs(kind){
       const b=effBrk(me);
       if(me.age<b.s){
         const early=me.age<b.r;
-        ps=clamp(ps*(early?.35:.65),.02,early?.45:.75);
+        ps=rest?clamp(ps*(early?.7:.9),.02,early?.65:.8):clamp(ps*(early?.35:.65),.02,early?.45:.75);
         pb=clamp(pb*1.15,.02,.85);
-        if(kind==='cup')ps=clamp(ps*1.25,.02,.85);
+        if(kind==='cup'&&!rest)ps=clamp(ps*1.25,.02,.85);
         if(kind==='eu')ps=clamp(ps*.5,.01,.5);
       }
     }
   }
   return{ps,pb};
 }
+// the chance that he starts his next match, which is of this kind
+const startChance=(kind,rest)=>ST.me.inj>0||ST.me.sus>0?0:playProbs(kind,rest).ps;
 function cond(){const me=ST.me;if(me.inj>0)return 55;const l=(ST.mineLog||[]).slice(-3);return clamp(Math.round(99-l.reduce((a,x)=>a+(x.mn||0),0)/270*13),70,99)}
 
 /* ---------- national team ---------- */
@@ -98,16 +102,17 @@ function counterOffer(i){
 }
 function consult(){
   if(ST.bud<1)return;ST.bud--;
-  const me=ST.me,hc=club(me.parent>=0?me.parent:me.cl),r=roleAt(hc,me.ovr);
+  const me=ST.me,hc=club(me.parent>=0?me.parent:me.cl),r=calcRole(hc.id,true);
   me.trust=Math.min(99,(me.trust||60)+3);
-  addMsg('club','Manager meeting: '+mgr(hc),`${mgr(hc)} sees you as ${ROLEN[r].toLowerCase()} next season at ${hc.name}. ${r==='starter'?'He wants to build the side around you.':r==='rotation'?'He expects you to push for a place.':'He suggests going out on loan for minutes.'}`);
+  addMsg('club','Manager meeting: '+mgr(hc),`${mgr(hc)} sees you as a ${r==='starter'?'starter':r==='rotation'?'rotation player':r==='bench'?'squad player':'youth team player'} next season at ${hc.name}. ${r==='starter'?'He wants to build the side around you.':r==='rotation'?'He expects you to push for a place.':r==='bench'?'He suggests going out on loan for minutes.':'He wants you to keep learning in the U18s.'}`);
   logArch('Met '+mgr(hc));
 }
 function matchDay(w){let d=new Date(Date.UTC(ST.season,7,15));while(d.getUTCDay()!==6)d=new Date(d.getTime()+864e5);return new Date(d.getTime()+(w-1)*7*864e5)}
 const matchYear=w=>matchDay(w).getUTCFullYear();
-function matchDate(w,key){
-  const d=matchDay(w);
-  return['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getUTCDay()]+' '+d.getUTCDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()]+' · '+['12:30','15:00','17:30','20:00'][hashStr(w+'|'+key)%4];
+// mid: a cup or a European match, on the Wednesday before the league match of week w
+function matchDate(w,key,mid){
+  const d=matchDay(w);if(mid)d.setUTCDate(d.getUTCDate()-3);
+  return['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getUTCDay()]+' '+d.getUTCDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()]+' · '+(mid?['19:45','20:00']:['12:30','15:00','17:30','20:00'])[hashStr(w+'|'+key)%(mid?2:4)];
 }
 
 const TMEAN={1:75,2:66,3:59,4:54};

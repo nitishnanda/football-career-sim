@@ -323,6 +323,8 @@ Tick items off as they land. Each PR branches from the one before: `app-bugs`, `
 - Another session is redesigning the Career tab, so only change `CareerView.swift` where an item below needs it.
 - Find the cause of each bug before fixing it. Add a test for every game change.
 - Run only affected tests while working, all on the Mac. Run all game checks and the full iPhone suite twice: after PR 4 and after PR 8.
+- Only one simulator open at a time, shut down when it is not in use. If memory gets low again, stop and say so straight away instead of waiting on slow tests.
+- The full iPhone suite after PR 4 must cover the redesigned Career tab (#25) too.
 - After PR 4, send a report and screenshots of every new screen at normal and largest text size. Then carry on without waiting, and do the same after PR 8.
 
 ## PR 1, app bugs
@@ -333,64 +335,156 @@ Tick items off as they land. Each PR branches from the one before: `app-bugs`, `
 
 ## PR 2, game bugs
 
-- [ ] 4. With a 2013 start, about 100 of the top 300 players lose 3 or more overall by mid-season in years 2 and 3. Check whether `applyHistoricSeason` adds real squads above the limit that `holdEliteTail` then enforces. Fewer than 5 should drop that much, as in a 2026 start.
-- [ ] 5. With a 2013 start, the inbox says a player has left, then the next real squad brings him back. Only announce moves that are still true once the new squads are in.
-- [ ] 6. A contract offer says "Rotation", but accepting it puts me in the youth team. The offer must show the role I'll really get.
-- [ ] 7. The website's "Chance to start" uses `selData().ps`, which leaves out the limits `playProbs()` puts on young players. Show the chance the game really uses for my next match.
+- [x] 4. With a 2013 start, about 100 of the top 300 players lose 3 or more overall by mid-season in years 2 and 3. Check whether `applyHistoricSeason` adds real squads above the limit that `holdEliteTail` then enforces. Fewer than 5 should drop that much, as in a 2026 start.
+- [x] 5. With a 2013 start, the inbox says a player has left, then the next real squad brings him back. Only announce moves that are still true once the new squads are in.
+- [x] 6. A contract offer says "Rotation", but accepting it puts me in the youth team. The offer must show the role I'll really get.
+- [x] 7. The website's "Chance to start" uses `selData().ps`, which leaves out the limits `playProbs()` puts on young players. Show the chance the game really uses for my next match.
 
 ## PR 3, Season tab and promotion (app)
 
-- [ ] 8. A player card at the top of the Season tab: overall in a ring like the one on the current Career tab, name, age, position, club, squad role, and how much my overall has changed this season. Make the ring its own shared view, because the Career redesign removes it there.
-- [ ] 9. On the last match card, list my goals and assists with the minute.
-- [ ] 10. Replace the full-screen "Block complete" sheet with a small "Training check-in" card on the Season tab, with a Change button. If I ignore it, keep my current focus and let me play on.
-- [ ] 11. The first time I move from the U18s to the first team, open a full screen: club badge, "You're in the first team", my age, new role, who is ahead of me, my first match, my U18 totals, a "Let's go" button and a success haptic. Send an inbox message too. If I'm later sent back to the U18s, use a normal card.
+- [x] 8. A player card at the top of the Season tab: overall in a ring like the one on the current Career tab, name, age, position, club, squad role, and how much my overall has changed this season. Make the ring its own shared view, because the Career redesign removes it there.
+- [x] 9. On the last match card, list my goals and assists with the minute.
+- [x] 10. Replace the full-screen "Block complete" sheet with a small "Training check-in" card on the Season tab, with a Change button. If I ignore it, keep my current focus and let me play on.
+- [x] 11. The first time I move from the U18s to the first team, open a full screen: club badge, "You're in the first team", my age, new role, who is ahead of me, my first match, my U18 totals, a "Let's go" button and a success haptic. Send an inbox message too. If I'm later sent back to the U18s, use a normal card.
 
 ## PR 4, a real U18 team (game and app)
 
-- [ ] 12. Use the clubs and fixtures from `u18Table` for my own U18 matches, so I play top-flight academies home and away and the table uses my real results. Before: every U18 match is at home against random clubs. Fit the season to the size of each country's league.
-- [ ] 13. If I'm not picked for a U18 match, show the result with "You were not in the squad". Before: it's skipped.
-- [ ] 14. Give my club a lasting U18 squad: about 20 players with fixed names, positions, ages and ratings, who build up apps, goals, assists and ratings. Give the other U18 teams lasting names for their scorers.
-- [ ] 15. While I'm in the U18s, the Team tab shows the U18s: my spot, likely line-up, squad, stats and fixtures. Add a switch at the top to see the first team.
-- [ ] 16. Add the U18 league to the league menu, with its table, matches and leaders. Open it by default while I'm in the U18s.
+- [x] 12. Use the clubs and fixtures from `u18Table` for my own U18 matches, so I play top-flight academies home and away and the table uses my real results. Before: every U18 match is at home against random clubs. Fit the season to the size of each country's league.
+- [x] 13. If I'm not picked for a U18 match, show the result with "You were not in the squad". Before: it's skipped.
+- [x] 14. Give my club a lasting U18 squad: about 20 players with fixed names, positions, ages and ratings, who build up apps, goals, assists and ratings. Give the other U18 teams lasting names for their scorers.
+- [x] 15. While I'm in the U18s, the Team tab shows the U18s: my spot, likely line-up, squad, stats and fixtures. Add a switch at the top to see the first team.
+- [x] 16. Add the U18 league to the league menu, with its table, matches and leaders. Open it by default while I'm in the U18s.
 
 ## PR 5, clubs from other countries
 
-- [ ] 17. Add the strongest clubs from the other leagues in that folder, with their real squads and managers for each season from 2013/14, rated on the same scale as everyone else. Add enough to fill all three European competitions, up to 108 places. They only play in Europe: no league of their own, and they can't make me offers for now. After the last real season, keep them going like other clubs.
-- [ ] 18. Give each country the number of places it really had in each season. Places that belonged to countries we don't have go to the best remaining clubs from the added leagues.
-- [ ] 19. Use badges where we have them, initials where we don't. Tell Nitish how much bigger the app and save files get.
+- [x] 17. Add the strongest clubs from the other leagues in that folder, with their real squads and managers for each season from 2013/14, rated on the same scale as everyone else. Add enough to fill all three European competitions, up to 108 places. They only play in Europe: no league of their own, and they can't make me offers for now. After the last real season, keep them going like other clubs.
+- [x] 18. Give each country the number of places it really had in each season. Places that belonged to countries we don't have go to the best remaining clubs from the added leagues.
+- [x] 19. Use badges where we have them, initials where we don't. Tell Nitish how much bigger the app and save files get.
 
 ## PR 6, real Champions League and Europa League formats
 
-- [ ] 20. Champions League, up to 2023/24: 32 teams, 8 groups of 4, 6 games. The top two reach the last 16, where winners play runners-up. Third place drops into the Europa League.
-- [ ] 21. Europa League, up to 2020/21: 48 teams, 12 groups of 4, 6 games. The top two join the 8 third-placed Champions League teams in a two-legged round of 32. The 12 group winners and 4 best third-placed teams are seeded, face the other 16, and play the second leg at home.
-- [ ] 22. Europa League, 2021/22 to 2023/24: 32 teams, 8 groups of 4. Group winners go to the last 16. Runners-up play the third-placed Champions League teams for the other 8 places.
-- [ ] 23. From 2024/25, both have 36 teams in one league phase with 8 games each, 4 home and 4 away. The top 8 reach the last 16, 9th to 24th have a play-off, and the rest are out.
-- [ ] 24. Clubs from the same country can't meet in the groups, the league phase, the round of 32 or the last 16. From 2024/25, they can meet in the knockouts. Clubs from the same group can't meet in the first knockout round.
-- [ ] 25. Show groups as small tables in the app and on the website, with who goes through marked.
+- [x] 20. Champions League, up to 2023/24: 32 teams, 8 groups of 4, 6 games. The top two reach the last 16, where winners play runners-up. Third place drops into the Europa League.
+- [x] 21. Europa League, up to 2020/21: 48 teams, 12 groups of 4, 6 games. The top two join the 8 third-placed Champions League teams in a two-legged round of 32. The 12 group winners and 4 best third-placed teams are seeded, face the other 16, and play the second leg at home.
+- [x] 22. Europa League, 2021/22 to 2023/24: 32 teams, 8 groups of 4. Group winners go to the last 16. Runners-up play the third-placed Champions League teams for the other 8 places.
+- [x] 23. From 2024/25, both have 36 teams in one league phase with 8 games each, 4 home and 4 away. The top 8 reach the last 16, 9th to 24th have a play-off, and the rest are out.
+- [x] 24. Clubs from the same country can't meet in the groups, the league phase, the round of 32 or the last 16. From 2024/25, they can meet in the knockouts. Clubs from the same group can't meet in the first knockout round.
+- [x] 25. Show groups as small tables in the app and on the website, with who goes through marked.
 
 ## PR 7, Conference League
 
-- [ ] 26. It starts in 2021/22 and must not exist before then.
-- [ ] 27. 2021/22 to 2023/24: 32 teams, 8 groups of 4, 6 games. Group winners go to the last 16. Runners-up play the third-placed Europa League teams for the other 8 places.
-- [ ] 28. From 2024/25: 36 teams in one league phase with 6 games each. The top 8 reach the last 16, 9th to 24th have a play-off, and nobody drops down from another competition.
-- [ ] 29. The winner gets a Europa League place the next season. The country rules in item 24 apply here too.
+- [x] 26. It starts in 2021/22 and must not exist before then.
+- [x] 27. 2021/22 to 2023/24: 32 teams, 8 groups of 4, 6 games. Group winners go to the last 16. Runners-up play the third-placed Europa League teams for the other 8 places.
+- [x] 28. From 2024/25: 36 teams in one league phase with 6 games each. The top 8 reach the last 16, 9th to 24th have a play-off, and nobody drops down from another competition.
+- [x] 29. The winner gets a Europa League place the next season. The country rules in item 24 apply here too.
 
 ## PR 8, all the domestic cups
 
-- [ ] 30. Before writing code, look up the real rules for every season from 2013/14 and put them in a table here with sources: who enters and in which round, one or two legs, replays, extra time, the year it started or ended, and which European place the winner gets. Don't go from memory. After the last known season, keep the latest rules.
-- [ ] 31. Add the League Cup, Community Shield, EFL Trophy, Supercopa de España, DFL-Supercup, Supercoppa Italiana, Trophée des Champions, Coupe de la Ligue (until 2019/20) and UEFA Super Cup.
-- [ ] 32. Bring the five cups we already have in line with that table, including two-legged rounds and FA Cup replays in the seasons that had them.
-- [ ] 33. For the EFL Trophy, include the under-21 teams of the clubs that really send them.
+- [x] 30. Before writing code, look up the real rules for every season from 2013/14 and put them in a table here with sources: who enters and in which round, one or two legs, replays, extra time, the year it started or ended, and which European place the winner gets. Don't go from memory. After the last known season, keep the latest rules.
+- [x] 31. Add the League Cup, Community Shield, EFL Trophy, Supercopa de España, DFL-Supercup, Supercoppa Italiana, Trophée des Champions, Coupe de la Ligue (until 2019/20) and UEFA Super Cup.
+- [x] 32. Bring the five cups we already have in line with that table, including two-legged rounds and FA Cup replays in the seasons that had them.
+- [x] 33. For the EFL Trophy, include the under-21 teams of the clubs that really send them.
+
+### The rules (item 30)
+
+Read on 27 December 2026 from the English Wikipedia page of every season of every cup, 2013/14 to 2026/27, and the page of each cup ("2016–17 EFL Cup", "FA Cup" and so on). Extra time and penalties were also counted match by match in those pages, which is how the years they changed were checked. Seasons are named by the year they start in. After 2026 the last rules stay.
+
+| Cup | Who enters, and when | Legs and replays | Level after 90 minutes | The winner gets |
+|---|---|---|---|---|
+| FA Cup | Round 1: League One and Two (with 32 non-league clubs, which the game does not have). Round 3: Premier League and Championship. 64 clubs in round 3. | One match. Replay at the other ground: up to the quarter-finals to 2015; up to round 5 in 2016 and 2017; up to round 4 in 2018 and 2019; none in 2020; rounds 1 and 2 in 2021; up to round 4 in 2022 and 2023; none from 2024. Semi-finals and final on neutral ground. | Replay where there is one, then extra time and penalties | Europa League |
+| League Cup | Round 1: Football League. Round 2: Premier League clubs not in Europe, and as many of the best Championship clubs as it takes to get 32 into round 3. Round 3: clubs in Europe. With nine clubs in Europe, four League Two clubs play a preliminary round. | One match; semi-finals over two legs, but one match in 2020. | To 2017 extra time and penalties, and in the semi-finals away goals after extra time. From 2018 straight to penalties, except in the final | Europa League to the 2019 season, then the Conference League |
+| EFL Trophy | League One and Two. To 2015: a knockout in a northern and a southern half, 16 clubs with a bye in round 1. From 2016: 16 regional groups of four, each with one under-21 team, which plays all its group games away; the top two go through. Rounds 2 and 3 regional, group winners drawn against runners-up in round 2. | One match; to 2015 the two area finals were over two legs. Final at Wembley. | Penalties; extra time only in the final. A drawn group game: a point each, and one more for winning the penalties | Nothing |
+| Community Shield | League champions v FA Cup winners; if they are the same, the league runners-up. | One match, neutral, before the season | Penalties | |
+| Copa del Rey | Reserve teams may not enter. To 2018: third tier in round 1, second division in round 2, La Liga in the round of 32, the clubs in Europe drawn against the lowest. From 2019: all in round 1 except the four Supercopa clubs, who enter in the round of 32. | To 2018 two legs from the round of 32 to the semi-finals. From 2019 one match, semi-finals over two legs. The lower division is at home (first leg over two). Neutral final. | Away goals over two legs to 2020; extra time and penalties | Europa League |
+| Supercopa de España | To 2018: league champions v cup winners (the cup runners-up after a double). From the 2019 season: first and second of the league and both cup finalists, filled up from the league. | To 2017 two legs, first at the cup winners'. 2018 one neutral match. From 2019 semi-finals and final in January, neutral. | Extra time and penalties | |
+| DFB-Pokal | 64 clubs in round 1: both Bundesligas, four from the 3. Liga and the regional cup winners. No reserve teams. Round 1: the 3. Liga, the regional clubs and the bottom four of the second division are drawn at home against the rest. | One match. 3. Liga clubs are at home to higher ones. Neutral final. | Extra time and penalties | Europa League |
+| DFL-Supercup | Champions v cup winners; after a double, the league runners-up are at home. | One match before the season | Penalties | |
+| Coppa Italia | To 2020: Serie B in round 2, Serie A's 9th to 20th in round 3, the top eight in the round of 16. From 2021: Serie B and Serie A's 9th to 20th in round 1 (32 clubs), the top eight in the round of 16. | One match, semi-finals over two legs. Final in Rome. | Extra time and penalties. From 2024 extra time only in the semi-finals and the final. Away goals to 2020 | Europa League |
+| Supercoppa Italiana | Champions v cup winners (the cup runners-up after a double). 2023 to 2025: first and second of the league and both cup finalists. | One match; 2023 to 2025 semi-finals and final. August in 2013, 2015 and 2017, otherwise December or January. | Extra time and penalties; penalties only in 2023 to 2025 | |
+| Coupe de France | Ligue 2 in round 7, Ligue 1 in the round of 64. | One match. The first club drawn is at home, unless the other plays two levels lower. Neutral final. | To 2019 extra time and penalties. From 2020 straight to penalties, except in the final | Europa League |
+| Coupe de la Ligue | Last played in 2019. Ligue 2 and a few third-tier clubs in rounds 1 and 2; Ligue 1 clubs not in Europe in round 3; clubs in Europe in the round of 16. | One match. Neutral final. | To 2015 extra time and penalties. From 2016 straight to penalties, except in the final | Europa League |
+| Trophée des Champions | Champions v cup winners; after a double, the league runners-up. | One neutral match before the season; in January from 2023 to 2025. | Penalties | |
+| UEFA Super Cup | Champions League winners v Europa League winners. | One neutral match in August | To 2022 extra time and penalties, from 2023 straight to penalties | |
+
+A European place that a cup winner has already earned in the league goes to the next club in the league.
+
+Under-21 teams in the EFL Trophy, 16 a season (the clubs that said no are left out):
+
+- 2016: Blackburn, Brighton, Chelsea, Derby, Everton, Leicester, Middlesbrough, Norwich, Reading, Southampton, Stoke, Sunderland, Swansea, West Brom, West Ham, Wolves.
+- 2017: Brighton, Chelsea, Everton, Fulham, Leicester, Man City, Middlesbrough, Newcastle, Reading, Southampton, Stoke, Sunderland, Swansea, Tottenham, West Brom, West Ham.
+- 2018: as 2017, with Arsenal and Wolves for Reading and Sunderland.
+- 2019: Arsenal, Aston Villa, Brighton, Chelsea, Everton, Fulham, Leicester, Liverpool, Man City, Man Utd, Newcastle, Norwich, Southampton, Tottenham, West Ham, Wolves.
+- 2020: as 2019, with Leeds and West Brom for Everton and Tottenham.
+- 2021 and 2022: Arsenal, Aston Villa, Brighton, Chelsea, Crystal Palace, Everton, Leeds, Leicester, Liverpool, Man City, Man Utd, Newcastle, Southampton, Tottenham, West Ham, Wolves.
+- 2023 and 2024: as 2022, with Fulham and Nottingham Forest for Leeds and Southampton.
+- 2025: as 2024, with Leeds for Leicester.
+- 2026: Arsenal, Aston Villa, Brentford, Brighton, Chelsea, Crystal Palace, Everton, Fulham, Ipswich, Leeds, Liverpool, Man City, Newcastle, Nottingham Forest, Sunderland, Tottenham.
+
+A club that has dropped to League One or Two plays with its first team instead, and the best club above that is not on the list takes its under-21 place.
+
+Where the game has to differ: it has no non-league, regional or amateur clubs, so clubs that would have met one get a bye; its divisions have the clubs of today, so Ligue 1 and the Championship always have today's size; and every cup match before the end of the league is in midweek, because the league plays every weekend.
 
 ## For PRs 7 and 8
 
-- [ ] 34. No club plays twice in the same midweek or weekend. Managers rest players in the smaller cups, so young and squad players get more minutes there.
-- [ ] 35. Add each competition everywhere the current cups appear: fixtures, League tab, match reports, career stats, records, inbox, news, awards and the trophy grid. Super cups count as trophies, but rank below the main cups.
+- [x] 34. No club plays twice in the same midweek or weekend. Managers rest players in the smaller cups, so young and squad players get more minutes there.
+- [x] 35. Add each competition everywhere the current cups appear: fixtures, League tab, match reports, career stats, records, inbox, news, awards and the trophy grid. Super cups count as trophies, but rank below the main cups.
 
 ## Final check
 
-- [ ] Test every competition in every era: team numbers, games per club, home and away split, legs, no banned ties, one winner, and that it only exists in the right years.
-- [ ] Simulate 20 careers from 2013 and show who won each competition, how many clubs each country had in Europe, how many games a top club plays in a season, and how many minutes a 17 to 19 year old gets.
+- [x] Test every competition in every era: team numbers, games per club, home and away split, legs, no banned ties, one winner, and that it only exists in the right years.
+- [x] Simulate 20 careers from 2013 and show who won each competition, how many clubs each country had in Europe, how many games a top club plays in a season, and how many minutes a 17 to 19 year old gets.
+
+### What the 20 careers showed (28 December 2026)
+
+20 careers from 2013, 16 seasons each, so 320 seasons. The most frequent winners, and how many clubs won it at all:
+
+| Competition | Winners |
+|---|---|
+| Champions League | Bayern 61, Real Madrid 48, Barcelona 46, Arsenal 44, PSG 26 (26 clubs) |
+| Europa League | Como 19, Chelsea 14, Atlético 13, Leverkusen 13, Roma 13 (81 clubs) |
+| Conference League | Nottingham Forest 8, Brentford 6, Roma 5, Chelsea 5 (83 clubs) |
+| FA Cup / League Cup | Arsenal 58, Man City 51, Liverpool 37 (37) / Arsenal 77, Man City 60, Liverpool 29 (32) |
+| EFL Trophy | Wycombe 16, Preston 13, Oxford 13, Leyton Orient 13 (69) |
+| Copa del Rey / DFB-Pokal | Barcelona 120, Real Madrid 92 (35) / Bayern 144, Dortmund 42 (37) |
+| Coppa Italia / Coupe de France | Inter 72, Como 62, Roma 40 (33) / PSG 99, Marseille 22 (43) |
+| Coupe de la Ligue, to 2019 | PSG 42, Paris FC 15, Marseille 11 (25) |
+
+Clubs a season in the Champions League / Europa League / Conference League:
+
+| Seasons | England | Spain | Germany | Italy | France |
+|---|---|---|---|---|---|
+| 2013 to 2020 | 4.1 / 2.4 | 4.1 / 2.8 | 3.9 / 2.5 | 3.0 / 2.9 | 2.5 / 2.6 |
+| 2021 to 2023 | 4.0 / 2.4 / 1.0 | 4.7 / 2.0 / 0.3 | 4.3 / 2.0 / 1.0 | 4.0 / 2.0 / 1.0 | 2.0 / 3.1 / 1.0 |
+| from 2024 | 5.0 / 2.2 / 0.9 | 4.8 / 2.0 / 1.0 | 4.2 / 2.1 / 1.0 | 4.2 / 2.0 / 1.0 | 3.2 / 2.8 / 0.8 |
+
+- A top-division club in Europe plays 51 games a season on average and 68 at most; one that is not plays 39, and 53 at most.
+- Players of 17, 18 and 19 at top-division clubs get 405, 475 and 592 minutes on average. About half never play, and 12, 15 and 20% get 900 or more.
+- It found one crash, now fixed: an outside club that won the Europa League and was not in the next season's data had no place to go in the UEFA Super Cup.
+
+---
+
+# Part 6: overnight plan (27 December 2026)
+
+Nitish's words, in order, without waiting for him. Nothing is merged and the app on his iPhone is not touched.
+
+- [x] **Step 1, finish PR 7.** Let the full iPhone run finish. If something fails, fix it and re-run just those tests, or the full suite if the fix affects other screens. The game checks have passed on #31 at 2d3f3dd on another computer: don't repeat them unless `src/` or `data/` changes. Note the final commit in the PR.
+- [x] **Step 2, PR 8, all the domestic cups.** On top of PR 7. Items 30 to 35 and the final check above.
+
+**Step 3, match stats, retirement and offers.** A new PR on top of PR 8. Only show numbers the game really uses. Leave out anything the website makes up or adds randomness to, such as the match duel, progressive carries and final-third accuracy.
+
+- [x] Match report: a "Your match" card near the top with the stats that matter for his position. Attackers and midfielders: shots, shots on target, xG, xA, key passes, passes completed, dribbles. Defenders and defensive midfielders: tackles, interceptions, passes completed, dribbles. Goalkeepers: saves, goals conceded, passes completed. Leave it out if he didn't play.
+- [x] Retirement: a full page with his legacy tier and score, seasons, games, goals, assists, caps, peak overall and trophies, plus a "New career" button that asks to confirm. It must still be there after closing and reopening the app.
+- [x] Offers: under "More about this offer", add the change from the current wage, where he'd rank among the club's earners, the bids so far and roughly how much the club can spend.
+- [x] An "About the data" page with the same credits as the website, including the Wikipedia licence.
+
+**Step 4, Team and League redesign.** A new PR on top of step 3, in the same style as the new Career tab: big number first, most things straight on the black, few cards.
+
+- [x] Team, Squad part: his chance to start the next match as a very large number, from `startChance()`, with the opponent beside it. Below, him against the player in his place: overall, average rating, goals and assists a game. For goalkeepers, clean sheets instead of goals and assists. Then the manager's trust, the likely line-up on a pitch, the board's target with how far off it they are, and one row that opens the full squad.
+- [x] League, Table part: his club's position as a very large number, with the gap to the top and to the next important place. Below, a line that places the clubs around it by points, then the table with each club's last five results, then the top scorers with his own total under them.
+- [x] Keep the U18 switch, the U18 league, the other parts of both tabs and the league menu. Handle being injured, suspended, first choice, without a club, retired, and the first day of a season. Never show or hint at hidden potential.
+
+**Rules.** Lime only on things that are active or can be tapped. The existing save must still load. Everything works with VoiceOver and at the largest text size. One simulator at a time, shut down when not in use; if memory gets low, wait for it to clear. Run only affected tests while working. Open a draft PR against main after each step. Run all the game checks and the full iPhone suite once at the end, on the final version. If a step gets stuck, write down why and don't build the next ones on broken code.
+
+**In the morning:** what's finished, which version passed every test, what failed, and screenshots of every new screen at normal and largest text size.
 
 ---
 

@@ -59,6 +59,9 @@ import UIKit
                 let line = row.label + ", " + row.shown
                 #expect(read.filter { $0 == line }.count == 1, "\(line) is not one item")
             }
+            let mine = try #require(match.mine), numbers = largestText ? mine.top.map { "\($0.label), \($0.value)" } : [mine.top.map { "\($0.label) \($0.value)" }.joined(separator: ", ")]
+            #expect(mine.top.map(\.label) == ["Shots", "On target", "xG", "xA"])
+            #expect(Array(read.drop { $0 != "Your match" }.dropFirst().prefix(numbers.count + mine.rest.count)) == numbers + mine.rest.map { "\($0.label), \($0.value)" })
             // his own rating opens the card, and the best player has a card of his own under the breakdown
             let best = try #require(match.best)
             let order = ["Your rating", "Your rating, \(breakdown.rating.rating)", breakdown.rows[0].label + ", " + breakdown.rows[0].shown, "How it adds up", "Best on the pitch", "Best on the pitch: \(best.name), \(best.rating.rating)"]
@@ -86,10 +89,13 @@ import UIKit
         let engine = Engine(store: SaveStore(folder: .temporaryDirectory.appending(path: UUID().uuidString)))
         await engine.boot()
         await engine.start(["name": "Test Kid", "nat": "England", "pos": "AM", "side": "R", "arch": "random", "foot": "Right", "ht": 182, "frame": "Athletic", "tier": 3, "seed": "goals23"])
-        for _ in 0..<60 {
+        for _ in 0..<400 {   // the matches change with the game, so it plays on until they come up
             let season = try #require(engine.season)
-            if Set(season.recent.prefix(4).map { [$0.goals > 0, $0.assists > 0] }).count == 4 { return (engine, season) }
-            if let waiting = season.pending { await engine.act(waiting == "academy" ? "sign" : "cont") } else { await engine.act(season.phase == "youth" ? "yr" : "next") }
+            let last = season.recent.prefix(4)
+            if last.allSatisfy({ $0.rating != nil }), Set(last.map { [$0.goals > 0, $0.assists > 0] }).count == 4 { return (engine, season) }   // he played in all four
+            if season.promotion != nil { await engine.act("promo") }
+            else if let waiting = season.pending { if waiting == "offers" { await engine.act("acc", 0) } else { await engine.act(waiting == "academy" ? "sign" : "cont") } }
+            else { await engine.act(season.phase == "youth" ? "yr" : "next") }
         }
         throw CancellationError()
     }
@@ -111,7 +117,11 @@ import UIKit
             #expect(row.contains("assist") == (match.assists > 0), "\(row)")
         }
         let rating = try #require(last.rating).rating
-        #expect(screen.contains("\(last.you). \(words(last.goals, last.assists)). Your rating \(rating)"))
+        func at(_ minutes: String?, _ count: Int, _ word: String) -> String {
+            minutes.map { ". \(count) \(word)\(count == 1 ? ", minute" : "s, minutes") " + $0.replacing("'", with: "") } ?? ""
+        }
+        #expect(last.goalsAt?.split(separator: ", ").count ?? 0 == last.goals && last.assistsAt?.split(separator: ", ").count ?? 0 == last.assists)
+        #expect(screen.contains(last.you + at(last.goalsAt, last.goals, "goal") + at(last.assistsAt, last.assists, "assist") + ". Your rating " + rating))
 
         for row in recent {
             let key = try #require(row.report), rating = try #require(row.rating).rating, did = words(row.goals, row.assists)

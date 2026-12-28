@@ -15,7 +15,7 @@ function careerAdd(l,boss,best){
   const k=logKind(l),comp=logComp(l),x=[1,l.m==='start'?1:0,l.g,l.a,me.pos==='GK'&&!l.ga&&l.mn>=60?1:0,l.mn,l.rt,l.gf>l.ga?1:0,l.gf===l.ga?1:0,l.gf<l.ga?1:0];
   sumLine(by[k],k==='n'?comp+'|'+matchYear(l.wk):comp,x);if(k!=='c')return;
   const S=me.cst,r=S.rec,old=me.rows.filter(y=>!y.youth&&!y.by),m={s:label(ST.season),c:comp,t:club(me.cl).name,o:l.o,h:l.h,gf:l.gf,ga:l.ga};
-  sumLine(S.opp,l.o,x);sumLine(S.mgr,boss,x);sumLine(S.ha,/ · Final$/.test(l.c)?'Neutral ground':l.h?'Home':'Away',x);
+  sumLine(S.opp,l.o,x);sumLine(S.mgr,boss,x);sumLine(S.ha,(l.nt??/ · Final$/.test(l.c))?'Neutral ground':l.h?'Home':'Away',x);
   if(!r.deb&&!old.some(y=>y.ap))r.deb=m;   // a first time is only known when nothing before it is missing
   if(l.g&&!r.goal&&!old.some(y=>y.g))r.goal=m;
   if(l.g>=3)r.hat++;

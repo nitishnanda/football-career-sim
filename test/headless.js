@@ -4,6 +4,7 @@ const dir=path.join(__dirname,'../src');
 const code=fs.readdirSync(dir).filter(f=>/^[0-4]\d-.*\.js$/.test(f)).sort().map(f=>fs.readFileSync(path.join(dir,f),'utf8')).join('\n');
 const REAL=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/world.json'),'utf8'));
 if(fs.existsSync(path.join(__dirname,'../data/rating.json')))REAL.rating=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/rating.json'),'utf8'));
+REAL.euro=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/euro.json'),'utf8'));
 if(fs.existsSync(path.join(__dirname,'../data/wages.json')))REAL.wages=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/wages.json'),'utf8'));
 const E=new Function('REAL',code+'\nreturn{R,newCareer,youthYear,pickAcademy,step,closePend,applyOffer,table,getST:()=>ST,LGN,ARCH,club,NTOP}')(REAL);
 const N=+process.argv[2]||10,TIER=process.argv[3]==null?'random':+process.argv[3];
@@ -18,7 +19,7 @@ function pick(opts){
   const ln=opts.filter(o=>o.k==='loan');if(ln.length&&me.age<24)return opts.indexOf(ln[0]);
   const st=opts.findIndex(o=>o.k==='keep'||o.k==='stay'||o.k==='return');
   if(me.age>=36){const r=opts.findIndex(o=>o.k==='retire');if(r>=0)return r}
-  return st>=0?st:opts.findIndex(o=>o.k==='retire');
+  return st>=0?st:Math.max(0,opts.findIndex(o=>o.k==='retire'));   // out of contract with only a place on the bench on offer: take the first
 }
 function collect(ST){
   agg.n+=ST.stat.n;agg.g+=ST.stat.g;agg.hw+=ST.stat.hw;agg.dr+=ST.stat.dr;ST.stat={n:0,g:0,hw:0,dr:0};

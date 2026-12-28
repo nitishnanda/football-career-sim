@@ -106,12 +106,10 @@ struct ActionButton: View {
 struct CareerMenu: View {
     @Environment(Engine.self) private var engine
     let textSize: DynamicTypeSize   // from outside the toolbar, which limits it
-    @State private var file: CareerFile?
     @State private var exporting = false
     @State private var importing = false
     @State private var confirming = false
     @State private var replacing = false
-    @State private var thenCreate = false   // after the export, go on to the new career
 
     var body: some View {
         Menu {
@@ -121,8 +119,9 @@ struct CareerMenu: View {
             }
             Button("New career", systemImage: "plus") { if engine.season == nil { engine.sheet = .create } else { replacing = true } }
             Button("Import a career", systemImage: "square.and.arrow.down") { if engine.season == nil { importing = true } else { confirming = true } }
-            Button("Export this career", systemImage: "square.and.arrow.up") { export() }
+            Button("Export this career", systemImage: "square.and.arrow.up") { exporting = true }
             .disabled(engine.season == nil)
+            Button("About the data", systemImage: "info.circle") { engine.sheet = .about }
         } label: {
             if let name = engine.season?.player.name {
                 Text(String(name.split(separator: " ").prefix(2).compactMap(\.first)).uppercased()).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
@@ -137,17 +136,7 @@ struct CareerMenu: View {
             Button("Choose a file", role: .destructive) { importing = true }
             Button("Cancel", role: .cancel) {}
         } message: { Text("The career you import takes the place of this one. Export this one first if you want to keep it.") }
-        .alert("Start a new career?", isPresented: $replacing) {
-            Button("Export this career first") { export(thenCreate: true) }
-            Button("Replace this career", role: .destructive) { engine.sheet = .create }
-            Button("Cancel", role: .cancel) {}
-        } message: { Text("The new career takes the place of \(engine.season?.player.name ?? "this player")'s, and you cannot get it back unless you export it first. Nothing changes until you have created the new player.") }
-        .fileExporter(isPresented: $exporting, document: file, contentType: .plainText, defaultFilename: "football-career") { result in
-            switch result {
-            case .failure(let error): engine.message = error.localizedDescription
-            case .success: if thenCreate { engine.sheet = .create }
-            }
-        }
+        .modifier(KeepingTheCareer(asking: $replacing, exporting: $exporting))
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json, .plainText]) { result in
             do {
                 let url = try result.get(), open = url.startAccessingSecurityScopedResource()
@@ -157,10 +146,33 @@ struct CareerMenu: View {
             } catch { engine.message = "That file could not be read." }
         }
     }
+}
 
-    private func export(thenCreate: Bool = false) {
-        self.thenCreate = thenCreate
-        Task { if let text = await engine.exportCareer() { file = CareerFile(text: text); exporting = true } }
+/// Asks before a new career takes the place of this one, and saves this one to a file, on its own or first.
+struct KeepingTheCareer: ViewModifier {
+    @Environment(Engine.self) private var engine
+    @Binding var asking: Bool
+    @Binding var exporting: Bool
+    @State private var file: CareerFile?
+    @State private var saving = false
+    @State private var thenCreate = false   // after the export, go on to the new career
+
+    func body(content: Content) -> some View {
+        content
+            .alert("Start a new career?", isPresented: $asking) {
+                Button("Export this career first") { thenCreate = true; exporting = true }
+                Button("Replace this career", role: .destructive) { engine.sheet = .create }
+                Button("Cancel", role: .cancel) {}
+            } message: { Text("The new career takes the place of \(engine.season?.player.name ?? "this player")'s, and you cannot get it back unless you export it first. Nothing changes until you have created the new player.") }
+            .task(id: exporting) { if exporting { if let text = await engine.exportCareer() { file = CareerFile(text: text); saving = true } else { exporting = false } } }
+            .onChange(of: saving) { if !saving { exporting = false } }
+            .fileExporter(isPresented: $saving, document: file, contentTypes: [.plainText], defaultFilename: "football-career") { result in
+                switch result {
+                case .failure(let error): engine.message = error.localizedDescription
+                case .success: if thenCreate { engine.sheet = .create }
+                }
+                thenCreate = false
+            } onCancellation: { thenCreate = false }
     }
 }
 

@@ -18,7 +18,7 @@ const ab=n=>{const w=String(n).replace(/[^A-Za-zÀ-ÿ ]/g,'').split(' ').filter(
 // Club badge: initials, with the club's logo on top when the build includes logo ids. If the image cannot load (offline, blocked, no id) the
 // initials underneath show, so nothing ever looks broken. Youth sides and national teams have no id and keep initials.
 const LOGOS=REAL.logos||{},logoUrl=n=>LOGOS[n]?'https://media.api-sports.io/football/teams/'+LOGOS[n]+'.png':'';
-const logoS=n=>LOGOS[n]?`<img class="lgs" src="${logoUrl(n)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">`:'';   // small logo in front of a club name in tables and lists
+const logoS=n=>(n=n.replace(/ U21$/,''),LOGOS[n])?`<img class="lgs" src="${logoUrl(n)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">`:'';   // small logo in front of a club name in tables and lists
 const crestN=(n,sz)=>`<span class="crest${sz?' '+sz:''}${LOGOS[n]?' has':''}">${ab(n)}${LOGOS[n]?`<img src="${logoUrl(n)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onload="this.parentNode.classList.add('ok')" onerror="this.remove()">`:''}</span>`;
 const dots=f=>`<span class="dots">${(f||'').split('').map(x=>`<i class="d ${x}"></i>`).join('')}</span>`;
 const pct=(v,t)=>t?Math.round(v/t*100):0;
@@ -71,27 +71,29 @@ function vBanner(){
   return`<div class="banner glass pad"><div class="row sp wr"><div><b>Season ${p.s} is over.</b> <span class="m">Decisions are waiting in your inbox before the next season starts.</span></div><button class="btn sm" data-a="goinbox">Review options →</button></div></div>`;
 }
 function teamBlk(c,right){
-  return`<div class="team ${right?'r':''}">${crestN(c.name,'lg')}<div style="min-width:0"><div class="tn">${esc(c.name)}</div>${kk(`${ord(posOf(c))} · ${c.t.p} pts · GD ${c.t.gf-c.t.ga>0?'+':''}${c.t.gf-c.t.ga}`)}<br>${dots(c.f)}</div></div>`;
+  return`<div class="team ${right?'r':''}">${crestN(c.name,'lg')}<div style="min-width:0"><div class="tn">${esc(c.name)}</div>${kk(isX(c.id)?c.lg:isU21(c.id)?'Under-21 team':`${ord(posOf(c))} · ${c.t.p} pts · GD ${c.t.gf-c.t.ga>0?'+':''}${c.t.gf-c.t.ga}`)}<br>${dots(c.f)}</div></div>`;
 }
 function nextFixObj(){
   const me=ST.me;
-  if(me.role==='youth'){const s=ST.slots.slice(ST.si).find(x=>x.t==='yth');return s?{c:'U18 League · Match '+s.w/2,o:(ST.yopp&&ST.yopp[s.w]!=null)?ST.yopp[s.w]:null,h:true,w:s.w,y:1}:null}
+  if(me.role==='youth'){const s=ST.slots.slice(ST.si).find(x=>x.t==='yth'),f=s&&u18Match(s);return f?{c:'U18 League · Match '+f.n,o:f.o,h:f.h,w:s.w,y:1,k:'yth'}:null}
   const lg=club(me.cl).lg;
   for(let i=ST.si;i<ST.slots.length;i++){
     const s=ST.slots[i];
-    if(s.t==='lg'){if(s.w>LGN[lg].md)continue;const f=fixtures(lg)[s.w-1].find(x=>x[0]===me.cl||x[1]===me.cl),h=f[0]===me.cl;return{c:LGN[lg].n+' · Matchday '+s.w,o:h?f[1]:f[0],h,w:s.w,lg:1}}
-    if(s.t==='cup'||s.t==='eu'){const f=slotFixture(s,me.cl);if(f&&!f.bye)return{c:f.c,o:f.o,h:f.h,w:s.w,neutral:f.neutral};continue}
-    if(s.t==='int'&&me.nr)return{c:me.nat+' · international break',o:null,h:true,w:s.w};
+    if(s.t==='lg'){if(s.w>LGN[lg].md)continue;const f=fixtures(lg)[s.w-1].find(x=>x[0]===me.cl||x[1]===me.cl),h=f[0]===me.cl;return{c:LGN[lg].n+' · Matchday '+s.w,o:h?f[1]:f[0],h,w:s.w,lg:1,k:'lg'}}
+    if(s.t==='cup'||s.t==='eu'){const f=slotFixture(s,me.cl);if(f)return{c:f.c,o:f.o,h:f.h,w:s.w,neutral:f.neutral,rest:f.rest,k:s.t};continue}
+    if(s.t==='int'&&me.nr)return{c:me.nat+' · international break',o:null,h:true,w:s.w,k:'nat'};
   }
   return null;
 }
+// a match he did not play in: the U18s have no bench to stay on
+const unused=l=>/^U18 /.test(l.c)?'Not in squad':'Unused sub';
 // the next n scheduled fixtures, across every competition, for the calendar strip
 function nextFixList(n){
   const me=ST.me,out=[];
   if(me.role==='youth'){
     for(let i=ST.si;i<ST.slots.length&&out.length<n;i++){
       const s=ST.slots[i];
-      if(s.t==='yth')out.push({c:'U18 League · Match '+(s.w/2),o:(ST.yopp&&ST.yopp[s.w]!=null)?ST.yopp[s.w]:null,h:true,w:s.w,y:1});
+      if(s.t==='yth'){const f=u18Match(s);if(f)out.push({c:'U18 League · Match '+f.n,o:f.o,h:f.h,w:s.w,y:1})}
       else if(s.t==='int'&&me.nr)out.push({c:me.nat+' · international break',o:null,h:true,w:s.w,nat:1});
     }
     return out;
@@ -105,7 +107,7 @@ function nextFixList(n){
       if(f){const h=f[0]===me.cl;out.push({c:LGN[lg].n+' · Matchday '+s.w,o:h?f[1]:f[0],h,w:s.w,lg:1})}
     }else if(s.t==='cup'||s.t==='eu'){
       const f=slotFixture(s,me.cl);
-      if(f&&!f.bye)out.push({c:f.c,o:f.o,h:f.h,w:s.w,neutral:f.neutral});
+      if(f)out.push({c:f.c,o:f.o,h:f.h,w:s.w,neutral:f.neutral});
     }else if(s.t==='int'&&me.nr){
       out.push({c:me.nat+' · international break',o:null,h:true,w:s.w,nat:1});
     }else if(s.t==='tour'&&me.nr){
@@ -189,7 +191,7 @@ function vDiag(r){
   return rows.join('')+`<div class="diag"><div><b>Aggregated match impact</b><br>${kk('Percentile against '+LGN[club(ST.me.cl).lg].s+' '+pos+'s')}</div><b style="font-size:26px">${pctl}<small class="m" style="font-size:13px">%ile</small></b></div>`;
 }
 function vMyGame(r){
-  let h=0,a=0;const me=ST.me,s=r.st,hc=ST.W.clubs.find(c=>c.name===r.h)||club(me.cl),mc=club(me.parent>=0&&me.role==='youth'?me.parent:me.cl);
+  let h=0,a=0;const me=ST.me,s=r.st,hc=ST.W.clubs.concat(xClubs()).find(c=>c.name===r.h)||club(me.cl),mc=club(me.parent>=0&&me.role==='youth'?me.parent:me.cl);
   const chips=r.evs.map(e=>{e.s?a++:h++;return`<span class="chip ${e.me||e.am?'me':''}">${e.m}' ⚽ ${esc(e.n)}${e.a?' ← '+esc(e.a):''} (${h}–${a})</span>`});
   if(r.mp==='sub')chips.unshift(`<span class="chip me">${91-r.min}' ↑ you come on</span>`);else if(s&&r.min<90)chips.push(`<span class="chip me">${r.min}' ↓ you are subbed off</span>`);
   if(r.inj)chips.push(`<span class="chip">injury: ${esc(r.inj.t)}</span>`);if(r.red)chips.push('<span class="chip">sent off</span>');
@@ -220,29 +222,31 @@ const ME_POSLABEL=()=>({GK:'Goalkeeper',CB:'Defender',FB:pname(ST.me),DM:'Midfie
 function zc(lg,i,n){
   if(i<0)return'';
   const l=LGN[lg],sib=LGN.filter(x=>x.country===l.country),top=Math.max(...sib.map(x=>x.tier));
-  if(l.tier===1)return i<4?'z1':i<6?'z2':i>=n-3?'z3':'';
+  if(l.tier===1){const c=table(lg)[i],k=c&&euClaims(lg).get(c.id);return k?{ucl:'z1',uel:'z2',uecl:'z4'}[k]:i>=n-3?'z3':''}
   const nx=sib.filter(x=>x.tier===l.tier+1).length,dn=l.tier===top?0:(nx>1?nx*2:3),up=sib.filter(x=>x.tier===l.tier).length>1?2:3;
   return i<up?'z1':dn&&i>=n-dn?'z3':'';
 }
 function vTableL(lg,hl){
   const t=table(lg),n=t.length;
   return`<table class="tb"><tr><th>#</th><th>Club</th><th class="r">P</th>${COMPACT?'':'<th class="r">W</th><th class="r">D</th><th class="r">L</th>'}<th class="r">GD</th><th class="r">Pts</th>${COMPACT?'':'<th>Last 5</th>'}</tr>${t.map((c,i)=>`<tr class="${c.id===hl?'me':''} ${zc(lg,i,n)&&zc(lg,i,n)!==zc(lg,i-1,n)||(zc(lg,i,n)===''&&zc(lg,i-1,n)&&i>0)?'cut':''}"><td><span class="zone ${zc(lg,i,n)}"></span>${i+1}</td><td>${clink(c)}</td><td class="r">${c.t.w+c.t.d+c.t.l}</td>${COMPACT?'':`<td class="r">${c.t.w}</td><td class="r">${c.t.d}</td><td class="r">${c.t.l}</td>`}<td class="r">${c.t.gf-c.t.ga>0?'+':''}${c.t.gf-c.t.ga}</td><td class="r b">${c.t.p}</td>${COMPACT?'':`<td>${dots(c.f)}</td>`}</tr>`).join('')}</table>
-  <div class="row wr mt mono sm m">${LGN[lg].tier===1?'<span><span class="zone z1"></span>Champions League</span><span><span class="zone z2"></span>Europa League</span><span><span class="zone z3"></span>Relegation</span>':'<span><span class="zone z1"></span>Promotion</span><span><span class="zone z3"></span>Relegation</span>'}</div>`;
+  <div class="row wr mt mono sm m">${LGN[lg].tier===1?'<span><span class="zone z1"></span>Champions League</span><span><span class="zone z2"></span>Europa League</span>'+(euNext(lg).some(x=>x[0]==='uecl'&&x[1])?'<span><span class="zone z4"></span>Conference League</span>':'')+'<span><span class="zone z3"></span>Relegation</span>':'<span><span class="zone z1"></span>Promotion</span><span><span class="zone z3"></span>Relegation</span>'}</div>`;
 }
 function euOdds(a,b){return 1/(1+Math.exp(-.12*(strength(pickXI(club(a),R('o|'+a))).o-strength(pickXI(club(b),R('o|'+b))).o)))}
 function tieRow(t,hl){
   const done=t.w!=null,legs=t.l1?` <span class="m sm">(${t.l1[0]}–${t.l1[1]}${t.l2?', '+t.l2[0]+'–'+t.l2[1]:''})</span>`:'';
   const sc=done?`${t.hg}–${t.ag}${t.pen?' p':''}`:t.l1?`${t.l1[0]}–${t.l1[1]}`:'v';
-  return`<div class="lrow ${t.h===hl||t.a===hl?'me':''}"><span class="g1 ${done&&t.w===t.h?'b':done?'m':''}">${clink(club(t.h))}</span><span style="text-align:center"><b class="mono">${sc}</b>${done&&t.l1?legs:''}${!done&&t.l1?'<div class="m sm">1st leg</div>':''}</span><span class="g1 ${done&&t.w===t.a?'b':done?'m':''}" style="text-align:right">${clink(club(t.a))}</span></div>`;
+  return`<div class="lrow ${t.h===hl||t.a===hl?'me':''}"><span class="g1 ${done&&t.w===t.h?'b':done?'m':''}">${clink(club(t.h))}</span><span style="text-align:center"><b class="mono">${sc}</b>${done&&t.l1?legs:''}${t.aw?'<div class="m sm">away goals</div>':t.rp?`<div class="m sm">${done?'replay':'to be replayed'}</div>`:!done&&t.l1?'<div class="m sm">1st leg</div>':''}</span><span class="g1 ${done&&t.w===t.a?'b':done?'m':''}" style="text-align:right">${clink(club(t.a))}</span></div>`;
 }
 let EUV='lp';
 function vEuro(k,title){
-  const me=ST.me,e=ST.eu[k],rk=e.rank||euRank(k),T=e.lp.tab,ko=e.rounds.length>0;
-  const bar=seg([['lp','League phase'],['ko','Knockouts']],EUV,'euv');
+  const me=ST.me,e=ST.eu[k],T=e.lp.tab,ko=e.rounds.length>0,Z={'Round of 16 place':'z1','Round of 32 place':'z1','Play-off place':'z2'},zone=i=>euZone(k,i)?Z[euZone(k,i)]||'z2':'z3';
+  const bar=seg([['lp',euPhase(k)],['ko','Knockouts']],EUV,'euv');
+  const tb=L=>`<table class="tb"><tr><th>#</th><th>Club</th><th class="r">P</th><th class="r">W</th><th class="r">D</th><th class="r">L</th><th class="r">GD</th><th class="r">Pts</th></tr>${L.map((id,i)=>{const t=T[id];return`<tr class="${id===me.cl?'me':''} ${i&&euZone(k,i)!==euZone(k,i-1)?'cut':''}"><td><span class="zone ${zone(i)}"></span>${i+1}</td><td>${clink(club(id))}</td><td class="r">${t.pl}</td><td class="r">${t.w}</td><td class="r">${t.d}</td><td class="r">${t.l}</td><td class="r">${t.gf-t.ga>0?'+':''}${t.gf-t.ga}</td><td class="r b">${t.p}</td></tr>`}).join('')}</table>`;
+  const keys=[];for(let i=0;i<(e.grp?4:e.teams.length);i++){const z=euZone(k,i);if(!keys.some(x=>x[0]===z))keys.push([z,zone(i)])}
   let body;
-  if(EUV==='lp')body=`<table class="tb"><tr><th>#</th><th>Club</th><th class="r">P</th><th class="r">W</th><th class="r">D</th><th class="r">L</th><th class="r">GD</th><th class="r">Pts</th></tr>${rk.map((id,i)=>{const t=T[id],z=ko?(i<8?'z1':i<24?'z2':'z3'):(i<8?'z1':i<24?'z2':'z3');return`<tr class="${id===me.cl?'me':''} ${i===8||i===24?'cut':''}"><td><span class="zone ${z}"></span>${i+1}</td><td>${clink(club(id))}</td><td class="r">${t.pl}</td><td class="r">${t.w}</td><td class="r">${t.d}</td><td class="r">${t.l}</td><td class="r">${t.gf-t.ga>0?'+':''}${t.gf-t.ga}</td><td class="r b">${t.p}</td></tr>`}).join('')}</table>
-  <div class="row wr mt mono sm m"><span><span class="zone z1"></span>Last 16</span><span><span class="zone z2"></span>Knockout play-off</span><span><span class="zone z3"></span>Out</span></div>`;
-  else body=ko?e.rounds.map((rs,i)=>`<h3 class="mt">${EUR[i]}${i<4?' · two legs':' · one match'}</h3>${rs.map(t=>tieRow(t,me.cl)).join('')}`).join(''):'<div class="m sm">The knockouts start after the eighth league-phase game.</div>';
+  if(EUV==='lp')body=(e.grp?`<div class="g12">${euGroups(k).map((x,i)=>`<div class="s6"><h3>Group ${String.fromCharCode(65+i)}</h3>${tb(x)}</div>`).join('')}</div>`:tb(e.rank||euRank(k)))
+    +`<div class="row wr mt mono sm m">${keys.map(([z,c])=>`<span><span class="zone ${c}"></span>${z?z.replace(/ place$/,''):'Out'}</span>`).join('')}</div>`;
+  else body=ko?e.rounds.map((rs,i)=>rs.length?`<h3 class="mt">${euRound(k,i)}${i<4?' · two legs':' · one match'}</h3>${rs.map(t=>tieRow(t,me.cl)).join('')}`:'').join(''):`<div class="m sm">The knockouts start after the ${e.grp?'groups':'league phase'}.</div>`;
   return G('pad s12',`<h2>${title} ${kk(e.win!=null?'winners: '+esc(club(e.win).name):euStage(k))}</h2><div style="margin-bottom:14px">${bar}</div>${body}`);
 }
 /* ---------- inbox ---------- */
@@ -260,12 +264,12 @@ function vOffer(it){
   const o=it.o,me=ST.me;
   if(o.k==='retire')return G('pad',`<h1>Retire from football</h1><p class="m">${me.age} years old. Peak OVR ${me.peak}. Your legacy will be scored on trophies, awards, goals and peak rating.</p><button class="btn" data-a="acc" data-v="${it.i}">Confirm retirement</button>`);
   const c=club(o.c),I=offerInfo(o),chg=I.cur?Math.round((o.w/I.cur-1)*100):0,x=pct(o.w-I.min,Math.max(1,I.top.w-I.min)),cx=pct(I.cur-I.min,Math.max(1,I.top.w-I.min)),tier=c.base>=82?1:c.base>=76?2:3;
-  const memo=I.old?`Replaces ageing ${I.old.n} (${I.old.age}). ${o.role==='starter'?'A guaranteed starting slot':'A place in the rotation'} with performance bonuses. ${esc(c.name)} will build the ${pname(me).toLowerCase()} position around your profile.`:'A good fit for your profile.';
+  const memo=I.old?`Replaces ageing ${I.old.n} (${I.old.age}). ${{starter:'A starting place',rotation:'A place in the rotation',bench:'A place in the squad',youth:'A place in the youth team'}[o.role]} with performance bonuses. ${esc(c.name)} will build the ${pname(me).toLowerCase()} position around your profile.`:'A good fit for your profile.';
   return G('pad',`<div class="row sp wr"><div class="row">${crestN(c.name,'lg')}<div><span class="pill hot">${it.tag}</span> <span class="pill">${LGN[c.lg].n.toUpperCase()}</span><h1 style="margin:6px 0 0">${esc(c.name)}</h1>${kk('Tier '+tier+' · '+LGN[c.lg].nat+' · '+esc(c.gd||c.name+' Stadium'))}</div></div></div>
   ${o.k==='transfer'?(()=>{const cu=club(me.parent>=0?me.parent:me.cl),st=o.sell||'ok';return`<div class="note" style="margin:14px 0 0;border-color:${st==='ok'?'rgba(95,213,143,.5)':st==='ask'?'rgba(255,209,102,.5)':'rgba(255,107,96,.5)'}"><b>${st==='ok'?'✓ '+esc(cu.name)+' have agreed to sell you':st==='ask'?esc(cu.name)+' are reluctant to sell':esc(cu.name)+' say you are not for sale'}</b><br><span class="m">${esc(sellWhy(o))}.${o.asked&&st!=='ok'?' Your transfer request was refused.':''}</span></div>`})():''}
   ${o.free?`<div class="note" style="margin:14px 0 0;border-color:rgba(95,213,143,.5)"><b>Free transfer</b><br><span class="m">Your contract has run out, so there is no fee and your club cannot stop you leaving.</span></div>`:''}${o.k==='keep'?`<div class="note" style="margin:14px 0 0"><b>Your current contract</b><br><span class="m">${o.y} season${o.y>1?'s':''} left at €${o.w}k a week. ${o.y===1?'Next summer you can leave for free, and clubs will bid less for you this year.':''}</span></div>`:''}  <div class="mt2">${kk(o.k==='loan'?'Loan agreement':'Transfer bid')}<div class="big" style="font-size:36px">${o.k==='loan'?'Loan':o.fee?euro(o.fee):'Free'}</div>${o.bids&&o.bids.length>1?`<div class="m sm mt">Bid history: ${o.bids.slice(0,o.bi+1).map(euro).join(' → ')}${o.maxed||o.bi>=o.bids.length-1?' (their limit)':''}. Spending power: about ${euro(clubMeans(c))}.</div>`:o.k==='transfer'?`<div class="m sm mt">Spending power: about ${euro(clubMeans(c))}.</div>`:''}</div>
   <div class="g12 mt" style="margin-bottom:0"><div class="tile s4" style="text-align:center"><h3>Tactical fit score</h3><div class="ovr-ring" style="--p:${I.fit};margin:0 auto"><b>${I.fit}</b></div><div class="mono sm m mt">MATCH FIT</div></div>
-  <div class="s8 grid" style="grid-template-columns:1fr 1fr"><div class="tile">${kk('Proposed squad role')}<b class="n" style="font-size:19px">${ROLEN[o.role]}</b><span class="m sm">${o.role==='starter'?'Guaranteed in domestic & European fixtures':'Competes for a place'}</span></div>
+  <div class="s8 grid" style="grid-template-columns:1fr 1fr"><div class="tile">${kk('Proposed squad role')}<b class="n" style="font-size:19px">${ROLEN[o.role]}</b><span class="m sm">${{starter:'First choice in domestic & European fixtures',rotation:'Competes for a place',bench:'Trains with the first team, few starts',youth:'Plays for the U18s'}[o.role]}</span></div>
   <div class="tile">${kk('Weekly wage')}<b class="n">€${o.w}k <small>/ wk</small></b><span class="m sm">${chg>=0?'+':''}${chg}% · current €${I.cur}k</span></div>
   <div class="tile">${kk('Contract length')}<b class="n">${o.y} <small>years</small></b><span class="m sm">Through June ${ST.season+1+o.y}</span></div>
   <div class="tile">${kk('Bonus incentives')}<b class="n" style="font-size:19px">€${I.sf}k cap</b><span class="m sm">€${I.ast}k per assist · €${I.sf}k UCL semi-final</span></div></div></div>
@@ -332,7 +336,7 @@ function vCareer(){
   ${vTrain()}${vRadar()}${vLog()}
   ${vCabinet()}
   ${vAwardCabinet()}
-  ${G('pad s12',`<h2>Past seasons across Europe</h2>${ST.hof.length?`<table class="tb"><tr><th></th><th>Champions League</th><th>Europa League</th><th>Ballon d'Or</th></tr>${ST.hof.slice().reverse().map(h=>`<tr><td>${h.s}</td><td>${esc(h.ucl)}</td><td>${esc(h.uel)}</td><td class="${h.bdo.me?'b':''}">${esc(h.bdo.n)} <span class="m">${esc(h.bdo.c)}</span></td></tr>`).join('')}</table>`:'<div class="m sm">History builds season by season.</div>'}`)}</div>`;
+  ${G('pad s12',`<h2>Past seasons across Europe</h2>${ST.hof.length?`<table class="tb"><tr><th></th><th>Champions League</th><th>Europa League</th><th>Conference League</th><th>Ballon d'Or</th></tr>${ST.hof.slice().reverse().map(h=>`<tr><td>${h.s}</td><td>${esc(h.ucl)}</td><td>${esc(h.uel)}</td><td>${esc(h.uecl||'–')}</td><td class="${h.bdo.me?'b':''}">${esc(h.bdo.n)} <span class="m">${esc(h.bdo.c)}</span></td></tr>`).join('')}</table>`:'<div class="m sm">History builds season by season.</div>'}`)}</div>`;
 }
 
 /* ---------- youth / retired ---------- */
@@ -366,7 +370,7 @@ function vModal(){
     <h3 class="mt2">Competing intake bids · ${p.opts.length} active offers</h3>${p.opts.map((id,i)=>{const c=club(id),f=clamp(Math.round((c.base-58)/6),1,5);return`<button class="opt ${sel===i?'on':''}" data-a="acad" data-v="${i}"><div class="row sp"><div class="row">${crestN(c.name)}<div><b>${esc(c.name)} Academy</b><br>${kk(LGN[c.lg].n+' · facilities level '+f)}</div></div>${sel===i?'<span class="pill hot">SELECTED</span>':''}</div><div class="row sp mono sm m mt"><span>Senior path: ${c.base>=80?'competitive':'faster'}</span><span>Stipend €${300+f*70} / wk · 24 months guaranteed</span></div></button>`}).join('')}
     <button class="btn full" style="text-align:center" data-a="sign">Sign academy contract & begin journey →</button>`;
   }else if(UIM==='plan')h=`${kk('Development plan')}<h1>Training focus</h1>${focusBtns()}<button class="btn" data-a="closem">Done</button>`;
-  else if(UIM==='gear')h=`${kk('Settings')}<h1>Saves & data</h1><p class="m sm">Your career saves automatically after every action and reopens where you left off.</p><p class="m sm">${OFFL?'Ready to play offline: open this same page in this browser with no internet. Club logos show as initials.':'Not saved for offline play yet. Open the game online once and give it a few seconds.'}</p>${vSaves()}<h3 class="mt2">About the data</h3><p class="m sm">Squads are the 2026–27 rosters as at the close of the summer 2026 window (API-Football), managers are head coaches as of 3 Nov 2026 (Wikipedia, CC BY-SA), and player ratings are derived from Transfermarkt market values up to June 2026, then club strength, caps and age. Ratings are not copied from any game.</p><div class="row wr mt"><button class="btn" data-a="closem">Close</button></div>`;
+  else if(UIM==='gear')h=`${kk('Settings')}<h1>Saves & data</h1><p class="m sm">Your career saves automatically after every action and reopens where you left off.</p><p class="m sm">${OFFL?'Ready to play offline: open this same page in this browser with no internet. Club logos show as initials.':'Not saved for offline play yet. Open the game online once and give it a few seconds.'}</p>${vSaves()}<h3 class="mt2">About the data</h3><p class="m sm">${CREDITS}</p><div class="row wr mt"><button class="btn" data-a="closem">Close</button></div>`;
   else if(p&&p.t==='train')h=`${kk(esc(club(me.cl).name)+' · '+ROLEN[me.role])}<h1>${label(ST.season)} season</h1>${me.nr?`<div class="note" style="margin:0 0 12px">${esc(me.nat)} call-up status: <b>${me.nr==='starter'?'first choice':'in the squad'}</b>. International breaks are simulated.</div>`:''}<h2>Training focus</h2>${focusBtns()}<button class="btn" data-a="cont">Start season →</button>`;
   else if(p&&p.t==='block'){const all=sumSS(me.ss,'ap'),g=sumSS(me.ss,'g'),a=sumSS(me.ss,'a');
     h=`${kk('Review')}<h1>Block ${p.n} complete</h1><div class="grid" style="margin-bottom:16px"><div class="tile">${kk('Apps')}<b class="n">${all}</b></div><div class="tile">${kk('Goals')}<b class="n">${g}</b></div><div class="tile">${kk('Assists')}<b class="n">${a}</b></div><div class="tile">${kk('Form')}<b class="n">${me.form.length?(me.form.reduce((x,y)=>x+y,0)/me.form.length).toFixed(1):'-'}</b></div><div class="tile">${kk('OVR this season')}<b class="n">${me.o0||me.ovr} → ${me.ovr}</b></div></div><h2>Training focus</h2>${focusBtns()}<button class="btn" data-a="cont">Continue →</button>`}
@@ -374,7 +378,7 @@ function vModal(){
     const r=p.row;
     h=`${kk('Season review')}<h1>${p.s}</h1><div class="grid"><div class="tile">${kk('Apps')}<b class="n">${r.ap}${r.y?' +'+r.y.ap:''}</b></div><div class="tile">${kk('Goals')}<b class="n">${r.g}</b></div><div class="tile">${kk('Assists')}<b class="n">${r.a}</b></div><div class="tile">${kk('Avg rating')}<b class="n">${r.avg?r.avg.toFixed(2):'-'}</b></div></div>
     ${p.hon.length?`<div class="mt">🏆 ${p.hon.map(esc).join(' · ')}</div>`:''}${p.aw.length?`<div class="b" style="margin-top:6px">${p.aw.map(esc).join(' · ')}</div>`:''}
-    <h2 class="mt2">Champions</h2><div class="sm">${LGN.slice(0,NTOP).map((l,i)=>`${l.s}: <b>${esc(p.H.champs[i])}</b>`).join(' · ')}<br>Champions League: <b>${esc(p.H.ucl)}</b> · Europa League: <b>${esc(p.H.uel)}</b></div>
+    <h2 class="mt2">Champions</h2><div class="sm">${LGN.slice(0,NTOP).map((l,i)=>`${l.s}: <b>${esc(p.H.champs[i])}</b>`).join(' · ')}<br>Champions League: <b>${esc(p.H.ucl)}</b> · Europa League: <b>${esc(p.H.uel)}</b>${p.H.uecl?` · Conference League: <b>${esc(p.H.uecl)}</b>`:''}</div>
     <h2 class="mt2">Ballon d'Or ${p.rank?kk('you finished '+ord(p.rank)):''}</h2>${p.bdo.slice(0,5).map((x,i)=>`<div class="lrow ${x.me?'me':''}"><span class="no">${i+1}</span><div class="g1"><b>${esc(x.n)}</b><br>${kk(esc(x.c))}</div><b class="mono">${x.sc}</b></div>`).join('')}
     <button class="btn full" style="text-align:center" data-a="rev">Review your options →</button>`}
   return`<div class="modal"><section class="glass">${h}</section></div>`;

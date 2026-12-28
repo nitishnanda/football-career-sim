@@ -48,6 +48,7 @@ final class MatchUITests: XCTestCase {
         XCTAssertTrue(score.label.contains("\(numbers.3) \(numbers.2)"), "\(row) opened \(score.label)")
         continueAfterFailure = true   // the pictures help to see what is wrong
 
+        XCTAssertTrue(app.staticTexts["Your match"].exists)
         check("event", 0...20, "[\\d+]+ minutes?, (goal for .+, .+\\. \\d+ to \\d+|You .+)")
         check("side", 5...5, "(Impact|Shooting|Passing|Dribbling|Defending), [+−]\\d\\.\\d\\d")
         check("my-rating", 1...1, "Your rating, [\\d.]+")

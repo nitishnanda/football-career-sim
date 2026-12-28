@@ -6,7 +6,7 @@ struct LeagueView: View {
     @Environment(\.dynamicTypeSize) private var textSize
     @State private var width: CGFloat = 0
     @State private var part = Part.table
-    @State private var competition: Int?   // nil is the league his club plays in
+    @State private var competition: Int?   // nil is the league he plays in, which is the U18 one while he is there
     @State private var round: Int?         // nil is the next round and the last one
     @State private var header: Header?
 
@@ -26,6 +26,7 @@ struct LeagueView: View {
                 let big = textSize.isAccessibilitySize   // then the title is too big for the bar
                 // iOS hides an item that is too wide behind a "…", so in the bar the title gets just the room next to the player's button
                 let title = TitleMenu(league: league, width: big ? nil : max(0, width - 112)) { competition = $0; round = nil }
+                let parts = Part.allCases.filter { $0 != .cups || !league.youth }
                 VStack(alignment: .leading, spacing: 16) {
                     if big {
                         VStack(alignment: .leading, spacing: 4) {
@@ -33,7 +34,7 @@ struct LeagueView: View {
                             Text(league.when.stacked(textSize)).accessibilityLabel(league.when).font(.subheadline).foregroundStyle(Theme.secondary)
                         }
                     }
-                    Picker("Show", selection: $part) { ForEach(Part.allCases, id: \.self) { Text($0.rawValue) } }
+                    Picker("Show", selection: $part) { ForEach(parts, id: \.self) { Text($0.rawValue) } }
                         .pickerStyle(.segmented)
                         .controlSize(.large)
                     VStack(alignment: .leading, spacing: 28) {
@@ -45,7 +46,7 @@ struct LeagueView: View {
                         }
                     }
                 }
-                .onChange(of: Header(name: league.name, when: league.when), initial: true) { header = $1 }
+                .onChange(of: Header(name: league.name, when: league.when), initial: true) { header = $1; if !parts.contains(part) { part = .table } }
                 .toolbar(removing: .title)   // the menu takes its place: in the system's own title spots it is centred, or shown twice after a scroll
                 .toolbar {
                     if !big {
@@ -107,30 +108,48 @@ private struct TablePart: View {
     let league: LeagueData
 
     var body: some View {
+        if let mine = league.mine { Standing(mine: mine) } else if league.table.contains(where: \.me), league.table.allSatisfy({ $0.w + $0.d + $0.l == 0 }) {
+            Text("No matches played yet").font(.title2.bold()).accessibilityIdentifier("standing")
+        }
         VStack(alignment: .leading, spacing: 10) {
+            ForEach(Array(league.tables.enumerated()), id: \.offset) { index, table in
+                if let name = table.name { Heading(name).padding(.top, index > 0 ? 12 : 0) }
+                card(table.places)
+            }
+            if let note = league.tableNote { Note(note) }
+        }
+        let best = league.leaders.goals.prefix(5)
+        if !best.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                Heading("Top scorers")
+                ForEach(Array(best.enumerated()), id: \.offset) { LeaderRow(rank: $0 + 1, id: $1.id, name: $1.name, club: $1.club, clubId: $1.clubId, value: "\(Int($1.value))", me: $1.me) }
+                if let you = league.you, !best.contains(where: \.me) { Row(label: "You", value: "\(you.goals) goal\(you.goals == 1 ? "" : "s")", strong: true).accessibilityIdentifier("my-goals") }
+            }
+        }
+    }
+
+    private func card(_ places: [LeagueData.Place]) -> some View {
             VStack(spacing: 0) {
                 if !textSize.isAccessibilitySize {
-                    columns(Text("#"), Text("Club"), ["W", "D", "L"], "GD", "Pts", quiet: Theme.secondary, strong: .semibold)
+                    columns(Text("#"), Text("Club"), Group { if places.contains(where: { $0.form != nil }) { Text("Last 5").frame(width: game * 3, alignment: .trailing) } else { games(["W", "D", "L"], Theme.secondary) } }, "GD", "Pts", quiet: Theme.secondary, strong: .semibold)
                         .font(.footnote.weight(.semibold)).foregroundStyle(Theme.secondary)
                         .padding(.top, 12).padding(.bottom, 8)
                         .accessibilityHidden(true)   // each row says what its numbers are
                 }
-                ForEach(Array(league.table.enumerated()), id: \.element.pos) { index, place in
-                    row(place, next: league.table.indices.contains(index + 1) ? league.table[index + 1] : nil)
+                ForEach(Array(places.enumerated()), id: \.element.pos) { index, place in
+                    row(place, next: places.indices.contains(index + 1) ? places[index + 1] : nil)
                 }
             }
             .card()
             .clipShape(.rect(cornerRadius: Theme.radius))
-            if let note = league.tableNote { Note(note) }
-        }
     }
 
     /// quiet is for the numbers that matter less: everything but the points.
-    private func columns(_ position: Text, _ club: some View, _ games: [String], _ difference: String, _ points: String, quiet: Color, strong: Font.Weight) -> some View {
+    private func columns(_ position: Text, _ club: some View, _ results: some View, _ difference: String, _ points: String, quiet: Color, strong: Font.Weight) -> some View {
         HStack(spacing: 0) {
             position.foregroundStyle(quiet).frame(width: place, alignment: .leading)
             club.frame(maxWidth: .infinity, alignment: .leading)
-            ForEach(Array(games.enumerated()), id: \.offset) { Text($1).foregroundStyle(quiet).frame(width: game, alignment: .trailing) }
+            results
             Text(difference).foregroundStyle(quiet).frame(width: number, alignment: .trailing)
             Text(points).fontWeight(strong).frame(width: number, alignment: .trailing)
         }
@@ -138,24 +157,40 @@ private struct TablePart: View {
         .padding(.horizontal, Theme.padding)
     }
 
+    private func games(_ numbers: [String], _ quiet: Color) -> some View {
+        HStack(spacing: 0) { ForEach(Array(numbers.enumerated()), id: \.offset) { Text($1).foregroundStyle(quiet).frame(width: game, alignment: .trailing) } }
+    }
+
+    /// The last results as letters, the newest at the end. A win stands out.
+    private func form(_ results: String, _ quiet: Color) -> some View {
+        HStack(spacing: 0) {
+            ForEach(Array(results.enumerated()), id: \.offset) { Text(String($1)).fontWeight($1 == "W" ? .bold : .regular).foregroundStyle($1 == "W" ? .white : quiet).frame(width: game * 0.56) }
+        }
+        .font(.footnote)
+        .frame(width: game * 3, alignment: .trailing)
+    }
+
     private func row(_ place: LeagueData.Place, next: LeagueData.Place?) -> some View {
         let difference = place.gd.formatted(.number.sign(strategy: .always(includingZero: false)))
         let spoken = "Number \(place.pos), \(place.club), \(place.pts) point\(place.pts == 1 ? "" : "s"), won \(place.w), drawn \(place.d), lost \(place.l), goal difference \(difference)"
+            + (place.form.flatMap { $0.isEmpty ? nil : ", last results " + $0.map { ["W": "won", "D": "drawn", "L": "lost"][$0] ?? "" }.joined(separator: " ") } ?? "")
             + (place.zone.map { ". \($0)" } ?? "") + (place.me ? ". Your club" : "")
         return PageLink(page: .club(id: place.clubNo, name: place.club), spoken: spoken, identifier: "league-row") {
             VStack(spacing: 0) {
                 if textSize.isAccessibilitySize {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("\(place.pos)  \(place.club)")
+                        if let form = place.form, !form.isEmpty { Text("Last 5: " + form.map(String.init).joined(separator: "\u{a0}")) }
                         Text("\(place.pts)\u{a0}\(place.pts == 1 ? "pt" : "pts"), GD\u{a0}\(difference), \(place.w)W\u{a0}\(place.d)D\u{a0}\(place.l)L").foregroundStyle(place.me ? .white : Theme.secondary)
                     }
                     .monospacedDigit()
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, Theme.padding).padding(.vertical, 12)
                 } else {
+                    let quiet = place.me ? .white : Theme.secondary, results = Group { if let last = place.form { form(last, quiet) } else { games([place.w, place.d, place.l].map(String.init), quiet) } }
                     let name = HStack(spacing: 8) { ClubLogo(clubId: place.clubId); Text(place.club) }
-                    columns(Text("\(place.pos)"), name, [place.w, place.d, place.l].map(String.init), difference, "\(place.pts)",
-                            quiet: place.me ? .white : Theme.secondary, strong: place.me ? .bold : .semibold)
+                    columns(Text("\(place.pos)"), name, results, difference, "\(place.pts)",
+                            quiet: quiet, strong: place.me ? .bold : .semibold)
                         .padding(.vertical, 11).frame(minHeight: Theme.tap)
                 }
                 if let next {
@@ -166,6 +201,85 @@ private struct TablePart: View {
             .fontWeight(place.me ? .bold : .regular)
             .background(place.me ? Theme.fill : .clear, in: Rectangle())   // without a shape iOS rounds it like the card
         }
+    }
+}
+
+/// The big number: where his club is, how far it is from the top and the next place that matters, and the clubs around it.
+private struct Standing: View {
+    @Environment(\.dynamicTypeSize) private var textSize
+    @ScaledMetric(relativeTo: .largeTitle) private var size = 100.0
+    @ScaledMetric(relativeTo: .footnote) private var gap = 40.0
+    let mine: LeagueData.Standing
+
+    var body: some View {
+        let beside = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
+        VStack(alignment: .leading, spacing: 2) {
+            beside {
+                HStack(alignment: .firstTextBaseline, spacing: 2) {
+                    Text(mine.place.filter(\.isNumber)).font(.system(size: size, weight: .bold)).rolls(with: mine.place)
+                    Text(mine.place.filter(\.isLetter)).font(.system(size: size * 0.4, weight: .bold))
+                }
+                .lineLimit(1).minimumScaleFactor(0.5).padding(.vertical, -size * 0.1)   // the font leaves room for accents
+                Text("of \(mine.of)").font(.title2).foregroundStyle(Theme.secondary)
+            }
+            if let top = mine.top { Text(top).fontWeight(.semibold) }
+            if let next = mine.next { Text(next).foregroundStyle(Theme.secondary) }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(["Your club is \(mine.place) of \(mine.of), with \(mine.pts) point\(mine.pts == 1 ? "" : "s")", mine.top, mine.next].compactMap(\.self).joined(separator: ". "))
+        .accessibilityIdentifier("standing")
+
+        // the clubs with the same points stand on top of each other
+        let points = Array(Set(mine.near.map(\.pts))).sorted()
+        VStack(alignment: .leading, spacing: 6) {
+            Text("The clubs around you, by points").font(.subheadline).foregroundStyle(Theme.secondary)
+            ByPoints(points: points, gap: gap) {
+                ForEach(points, id: \.self) { points in
+                    VStack(spacing: 4) {
+                        ForEach(mine.near.filter { $0.pts == points }, id: \.pos) { club in
+                            ClubBadge(name: club.club, clubId: club.clubId, size: 34).overlay { if club.me { Circle().strokeBorder(.white, lineWidth: 2.5) } }
+                        }
+                    }
+                }
+            }
+            Rectangle().fill(Theme.dash).frame(height: 1.5)
+            ByPoints(points: points, gap: gap) {
+                ForEach(points, id: \.self) { points in
+                    let own = points == mine.pts
+                    Text("\(points)").font(.footnote.weight(own ? .bold : .regular)).monospacedDigit().foregroundStyle(own ? .white : Theme.secondary)
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("The clubs around you: " + mine.near.map { "\($0.club) \($0.pts)" + ($0.me ? ", your club" : "") }.joined(separator: ", "))
+        .accessibilityIdentifier("around")
+    }
+}
+
+/// Puts each view where its points are on a line from the fewest to the most, but never so close that two run into each other.
+/// The line is at least six points long, or one point would look like a big gap.
+struct ByPoints: Layout {
+    let points: [Int]
+    let gap: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        CGSize(width: proposal.width ?? gap * CGFloat(points.count), height: subviews.map { $0.sizeThatFits(.unspecified).height }.max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (view, x) in zip(subviews, places(width: bounds.width)) { view.place(at: CGPoint(x: bounds.minX + x, y: bounds.maxY), anchor: .bottom, proposal: .unspecified) }
+    }
+
+    /// The middle of each, from the left.
+    func places(width: CGFloat) -> [CGFloat] {
+        guard let least = points.first, let most = points.last, most > least else { return points.map { _ in width / 2 } }
+        let gap = min(gap, width / CGFloat(points.count))
+        let span = CGFloat(max(most - least, 6)), start = (span - CGFloat(most - least)) / 2
+        var x = points.map { gap / 2 + (start + CGFloat($0 - least)) / span * (width - gap) }
+        for i in x.indices.dropFirst() { x[i] = max(x[i], x[i - 1] + gap) }
+        x[x.count - 1] = min(x[x.count - 1], width - gap / 2)
+        for i in x.indices.dropLast().reversed() { x[i] = min(x[i], x[i + 1] - gap) }
+        return x
     }
 }
 
@@ -311,9 +425,9 @@ private struct LeadersPart: View {
     var body: some View {
         let leaders = league.leaders
         list("Goals", leaders.goals.prefix(5)) { "\(Int($0))" }
-        // the game counts only goals in Europe
+        // the game counts only goals in Europe, and has no ratings of the other U18 teams
+        if league.id < 100 || league.youth { list("Assists", leaders.assists.prefix(5)) { "\(Int($0))" } }
         if league.id < 100 {
-            list("Assists", leaders.assists.prefix(5)) { "\(Int($0))" }
             list("Average rating", leaders.rating.prefix(3)) { $0.formatted(.number.precision(.fractionLength(2))) }
         }
         race("Ballon d'Or race", league.race, of: "ten", note: "The chance of winning it as things stand, for players in the top divisions. The goals and assists are from the league. European trophies and Champions League knockout ties count for more than domestic form. A league title adds less than winning the Champions League.")
@@ -360,16 +474,20 @@ private struct LeaderRow: View {
     var body: some View {
         VStack(spacing: 0) {
             if rank > 1 { Line() }
-            PageLink(page: .player(id: id, name: name), spoken: ["Number \(rank)", name, club, note?.replacing(" · ", with: ", "), value == "–" ? "outside the top \(outside)" : value].compactMap(\.self).joined(separator: ", ") + (me ? ". You" : ""), identifier: "leader-row") {
+            PageLink(page: page, spoken: ["Number \(rank)", name, club, note?.replacing(" · ", with: ", "), value == "–" ? "outside the top \(outside)" : value].compactMap(\.self).joined(separator: ", ") + (me ? ". You" : ""), identifier: "leader-row") {
                 if textSize.isAccessibilitySize {
-                    VStack(alignment: .leading, spacing: 8) { HStack(spacing: 12) { place; Spacer(minLength: 0); number; Arrow() }; names }.padding(.vertical, 14)
+                    VStack(alignment: .leading, spacing: 8) { HStack(spacing: 12) { place; Spacer(minLength: 0); number; arrow }; names }.padding(.vertical, 14)
                 } else {
-                    HStack(spacing: 12) { place; names.frame(maxWidth: .infinity, alignment: .leading); number; Arrow() }.padding(.vertical, 8).frame(minHeight: 60)
+                    HStack(spacing: 12) { place; names.frame(maxWidth: .infinity, alignment: .leading); number; arrow }.padding(.vertical, 8).frame(minHeight: 60)
                 }
             }
             .fontWeight(me ? .bold : .regular)
         }
     }
+
+    private var page: Page? { .man(id, name, me: me) }
+
+    @ViewBuilder private var arrow: some View { if page != nil { Arrow() } }
 
     private var place: some View { Text("\(rank)").font(.footnote.bold()).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, 2).frame(width: circle, height: circle).background(Theme.fill, in: .circle) }
 
@@ -393,7 +511,7 @@ private struct CupsPart: View {
         ForEach(league.cups, id: \.name) { cup in
             Card(title: cup.name, inset: .rows) {
                 ForEach(Array(cup.rows.enumerated()), id: \.offset) { CupLine(line: $1, first: $0 == 0) }
-                if let draw = league.cup, draw.name == cup.name, !draw.ties.isEmpty { DrawList(draw: draw) }
+                if let draw = cup.draw, !draw.ties.isEmpty { DrawList(draw: draw) }
             }
         }
         if league.cups.isEmpty { Card { Text("The cups start with the season.").foregroundStyle(Theme.secondary) } }

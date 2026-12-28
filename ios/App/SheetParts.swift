@@ -54,7 +54,7 @@ struct SheetFrame<Content: View>: View {
 }
 
 /// The button that stays at the bottom. Without one there is no bar either, because VoiceOver stops at an empty bar.
-private struct MainButton: ViewModifier {
+struct MainButton: ViewModifier {
     let title: String?
     let press: @MainActor () async -> Void
 

@@ -1,11 +1,26 @@
 import Foundation
 
 struct SeasonData: Decodable, Sendable {
-    struct Player: Decodable, Sendable { var name: String; var club: String; var pos: String; var age: Int; var ovr: Int; var role: String }
+    struct Player: Decodable, Sendable { var name: String; var club: String; var pos: String; var age: Int; var ovr: Int; var role: String
+        /// How much his overall has changed since the season began. Nil outside a season.
+        var gain: Int?
+    }
+    /// After a block of matches, until the next one.
+    struct CheckIn: Decodable, Sendable { var text: String }
+    /// His first place in the first team, until he has seen it.
+    struct Promotion: Decodable, Sendable {
+        struct Rival: Decodable, Sendable { var name: String; var ovr: Int }
+        struct Youth: Decodable, Sendable { var apps: Int; var goals: Int; var assists: Int }
+        var club: String; var clubId: Int?; var age: Int; var role: String; var ahead: [Rival]; var first: Fixture?; var u18: Youth
+    }
+    /// What the whole career was worth, once he has retired.
+    struct Legacy: Decodable, Sendable { var tier: String; var score: Int; var stats: [Fact]; var facts: [Fact]; var trophies: [CareerData.Trophy] }
     struct Scorer: Decodable, Sendable { var home: Bool; var text: String }
     struct Last: Decodable, Sendable {
         var home: String; var homeId: Int?; var away: String; var awayId: Int?; var hg: Int; var ag: Int; var rating: Double?; var goals: Int; var assists: Int
         var title: String; var status: String; var scorers: [Scorer]; var you: String
+        /// The minutes of his own goals and assists: "23', 67'".
+        var goalsAt: String?; var assistsAt: String?
         /// What opens its report.
         var report: String
     }
@@ -23,9 +38,9 @@ struct SeasonData: Decodable, Sendable {
 
     struct Headline: Decodable, Sendable {
         var kind: String; var text: String; var when: String
-        /// The same subjects as on the website: a hat-trick, a big win, the player himself, an injury, a transfer, a new manager.
+        /// The same subjects as on the website: a hat-trick, a big win, the player himself, an injury, a transfer, a new manager, a cup.
         static func icon(_ kind: String) -> String {
-            ["hat": "soccerball", "big": "flame", "me": "star", "inj": "cross.case", "tr": "arrow.left.arrow.right", "mg": "chair"][kind] ?? "newspaper"
+            ["hat": "soccerball", "big": "flame", "me": "star", "inj": "cross.case", "tr": "arrow.left.arrow.right", "mg": "chair", "cup": "trophy"][kind] ?? "newspaper"
         }
     }
 
@@ -36,6 +51,9 @@ struct SeasonData: Decodable, Sendable {
     var when: String
     var league: String?
     var player: Player
+    var check: CheckIn?
+    var promotion: Promotion?
+    var legacy: Legacy?
     var last: Last?
     var fitness: String
     var stats: Stats

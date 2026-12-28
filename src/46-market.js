@@ -108,13 +108,14 @@ function makeOffers(avg){
     });
   }
   if(!free&&me.age>=16&&me.age<=29&&(rs==='bench'||rs==='youth'||(me.age<21&&rs==='rotation'))){
-    const lc=W.clubs.filter(c=>c.id!==home&&c.base<=cur.base-3&&c.base>=cur.base-15&&roleD(c)==='starter');
+    const RK=['youth','bench','rotation','starter'],at=RK.indexOf(calcRole(home,true)),lc=W.clubs.filter(c=>c.id!==home&&c.base<=cur.base-3&&c.base>=cur.base-15&&roleD(c)==='starter'&&RK.indexOf(calcRole(c.id,true))>at);   // a loan is for playing, so only to a club where he is further up than at home
     g.shuffle(lc).slice(0,2).forEach(c=>opts.push({k:'loan',c:c.id,role:'starter',y:1,w:offerW(c,'starter'),fee:0,sell:'ok'}));
   }
   if(free&&!opts.some(o=>o.k!=='retire')){   // nobody came in: smaller clubs offer a way back
     const lc=W.clubs.filter(c=>c.id!==home&&c.base<=cur.base&&roleD(c)).sort((a,b)=>b.base-a.base).slice(0,6);
     g.shuffle(lc).slice(0,2).forEach(c=>{const r=roleD(c);opts.push({k:'transfer',free:1,c:c.id,role:r,y:g.int(1,3),w:offerW(c,r),fee:0,sell:'ok'})});
   }
+  for(const o of opts)o.role=calcRole(o.c,true);   // the role he will really have there, which newSeason keeps to. The one above only sets the wage
   if(me.age>=34)opts.push({k:'retire'});
   if(!opts.length||me.age>=43)return[{k:'retire'}];
   if(free&&me.age>=16)addMsg('agent','Your agent: you are a free agent',`Your contract with ${cur.name} has expired, so any club can sign you without a fee. ${interest.length?interest.map(o=>club(o.c).name).join(', ')+' want to talk.':'Interest is thin, but a few clubs have called.'}`);

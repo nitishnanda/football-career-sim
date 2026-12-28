@@ -4,7 +4,7 @@ const GRP={all:null,GK:['GK'],DEF:['CB','FB'],MID:['DM','CM','AM'],ATT:['W','ST'
 const SLOTXY=[[50,90],[36,74],[64,74],[11,67],[89,67],[37,56],[63,56],[50,39],[14,31],[86,31],[50,14]];   // GK CB CB FB FB DM CM AM W W ST on a 4-2-3-1
 const f1=x=>x==null?'-':(+x).toFixed(1);
 const plink=(p,txt)=>p&&p.me?`<b>${esc(p.n)}</b> <span class="pill hot">YOU</span>`:p&&typeof p.id==='number'?`<a class="lk" data-a="pcard" data-v="${p.id}">${esc(txt||p.n)}</a>`:esc(txt||(p?p.n:''));
-const clink=(c,txt)=>`<a class="lk" data-a="ccard" data-v="${c.id}">${txt?'':logoS(c.name)}${esc(txt||c.name)}</a>`;
+const clink=(c,txt)=>`<a class="lk" data-a="ccard" data-v="${parentClub(c.id)}">${txt?'':logoS(c.name)}${esc(txt||c.name)}</a>`;
 
 /* ---- season state helpers ---- */
 function curWeek(){let w=0;for(const lg in ST.res)for(const k in ST.res[lg])w=Math.max(w,+k);return w}
@@ -23,6 +23,7 @@ function projXI(c){
   return xi;
 }
 function oppPreview(oc){
+  if(isU21(oc.id))return null;
   const ps=oc.sq.map(id=>ST.W.pl[id]),n=Math.max(1,oc.t.w+oc.t.d+oc.t.l),top=ps.slice().sort((a,b)=>b.g-a.g||b.a-a.a)[0],best=ps.filter(p=>p.ap>=3).sort((a,b)=>b.rs/b.ap-a.rs/a.ap)[0];
   const last=(ST.res&&ST.res[oc.lg])?Object.values(ST.res[oc.lg]).flat().find(m=>(m[0]===ST.me.cl&&m[1]===oc.id)||(m[1]===ST.me.cl&&m[0]===oc.id)):null;
   return{top,best,gf:oc.t.gf/n,ga:oc.t.ga/n,last};
@@ -72,14 +73,15 @@ function vPCard(id){
   const c=club(p.cl),me=ST.me,L=byPos(c)[p.pos]||[],rank=L.findIndex(x=>x.id===p.id)+1,k=NSL[p.pos],role=rank<=k?'Starter':rank<=k+1?'Rotation':'Squad player';
   const avg=p.ap?p.rs/p.ap:0,z=p.pf,verd=z==null?'':z>=1?'a clear overperformer':z>=.4?'ahead of his position':z>-.4?'in line with his position':z>-1?'a little below his position':'well below his position';
   return`<div class="row" style="gap:16px"><div class="ovr-ring" style="--p:${p.ovr}"><b>${p.ovr}</b></div><div><h1 style="margin:0">${esc(p.n)}</h1>${kk(pname(p)+' · '+p.age+' years · '+esc(p.nat||''))}<div class="mt">${clink(c)} <span class="pill">${role}</span></div></div></div>
-  <div class="grid mt2"><div class="tile">${kk('Apps')}<b class="n">${p.ap}</b></div><div class="tile">${kk('Goals')}<b class="n">${p.g}</b></div><div class="tile">${kk('Assists')}<b class="n">${p.a}</b></div><div class="tile">${kk('Avg rating')}<b class="n">${p.ap?avg.toFixed(2):'-'}</b></div><div class="tile">${kk('Value')}<b class="n">${euro(valueFor(p.ovr,p.age,p.pa,c))}</b></div></div>
+  <div class="grid mt2">${isX(p.cl)?`<div class="tile">${kk('Goals in Europe')}<b class="n">${p.eg}</b></div>`:`<div class="tile">${kk('Apps')}<b class="n">${p.ap}</b></div><div class="tile">${kk('Goals')}<b class="n">${p.g}</b></div><div class="tile">${kk('Assists')}<b class="n">${p.a}</b></div><div class="tile">${kk('Avg rating')}<b class="n">${p.ap?avg.toFixed(2):'-'}</b></div>`}<div class="tile">${kk('Value')}<b class="n">${euro(valueFor(p.ovr,p.age,p.pa,c))}</b></div></div>
   ${statLine(p)}
   ${vPAttrs(p)}
   ${p.gs!=null?`<div class="tile mt"><h3>Evidence from recent seasons</h3><div class="row sp sm"><span>Share of his team's goals while on the pitch</span><b class="mono">${Math.round(p.gs*100)}%</b></div><div class="row sp sm"><span>Share of assists</span><b class="mono">${Math.round(p.asr*100)}%</b></div>${z!=null?`<div class="row sp sm"><span>Performance against his position</span><b>${verd}</b></div>`:''}</div>`:''}
   <div class="tile mt"><div class="row sp"><span>You (${me.ovr})</span><b class="mono">${me.ovr-p.ovr>=0?'+':''}${me.ovr-p.ovr} OVR</b><span>${esc(p.n.split(' ').pop())} (${p.ovr})</span></div></div>`;
 }
 function vCCard(id){
-  const c=club(id),l=LGN[c.lg],pos=posOf(c),n=Math.max(1,c.t.w+c.t.d+c.t.l),xi=projXI(c),ps=c.sq.map(x=>ST.W.pl[x]),res=clubResults(id,5),up=clubUpcoming(id,3),goal=boardGoal(c);
+  const c=club(id);if(isX(id))return`<div class="row" style="gap:14px">${crestN(c.name,'lg')}<div><h1 style="margin:0">${esc(c.name)}</h1>${kk(esc(c.lg)+' · '+esc(mgr(c)))}</div></div><div class="g12 mt"><div class="s6"><h3>Probable XI</h3>${pitchXI(projXI(c))}</div><div class="s6"><h3>Squad</h3>${c.sq.map(x=>ST.W.pl[x]).sort((a,b)=>b.ovr-a.ovr).map(p=>`<div class="lrow"><span class="pos ${p.pos}">${plab(p)}</span><span class="g1">${plink(p)}</span><b class="mono">${p.ovr}</b></div>`).join('')}</div></div>`;
+  const l=LGN[c.lg],pos=posOf(c),n=Math.max(1,c.t.w+c.t.d+c.t.l),xi=projXI(c),ps=c.sq.map(x=>ST.W.pl[x]),res=clubResults(id,5),up=clubUpcoming(id,3),goal=boardGoal(c);
   const top=(key)=>ps.slice().sort((a,b)=>b[key]-a[key])[0];
   const rl=r=>{const home=r.h===id,opp=club(home?r.a:r.h),gf=home?r.hg:r.ag,ga=home?r.ag:r.hg;return`<div class="lrow"><span class="pill ${gf>ga?'good':gf<ga?'bad':''}">${gf>ga?'W':gf<ga?'L':'D'}</span><span class="g1">${home?'vs':'at'} ${clink(opp)}</span><b class="mono">${gf}–${ga}</b></div>`};
   return`<div class="row" style="gap:14px">${crestN(c.name,'lg')}<div><h1 style="margin:0">${esc(c.name)}</h1>${kk(esc(l.n)+' · '+esc(c.mgr||'manager unknown'))}<div class="mt">${dots(c.f)}</div></div></div>
@@ -91,7 +93,7 @@ function vCCard(id){
 }
 function searchResults(q){
   q=norm0(q);if(q.length<2)return'<div class="m sm" style="padding:10px 2px">Type at least two letters.</div>';
-  const cl=ST.W.clubs.filter(c=>norm0(c.name).includes(q)).slice(0,5),pl=ST.W.pl.filter(p=>p.cl>=0&&norm0(p.n).includes(q)).sort((a,b)=>b.ovr-a.ovr).slice(0,9);
+  const cl=ST.W.clubs.concat(xClubs()).filter(c=>norm0(c.name).includes(q)).slice(0,5),pl=ST.W.pl.filter(p=>p.cl>=0&&norm0(p.n).includes(q)).sort((a,b)=>b.ovr-a.ovr).slice(0,9);
   return(cl.length?`<h3>Clubs</h3>`+cl.map(c=>`<button class="msg" data-a="ccard" data-v="${c.id}"><b>${esc(c.name)}</b> <span class="m sm">${esc(LGN[c.lg].n)}</span></button>`).join(''):'')+(pl.length?`<h3 class="mt">Players</h3>`+pl.map(p=>`<button class="msg" data-a="pcard" data-v="${p.id}"><div class="row sp"><span><b>${esc(p.n)}</b> <span class="m sm">${plab(p)} · ${p.age} · ${esc(club(p.cl).name)}</span></span><b class="mono">${p.ovr}</b></div></button>`).join(''):'')||'<div class="m sm" style="padding:10px 2px">No matches.</div>';
 }
 const vSearch=()=>`<h1 style="margin:0 0 10px">Search</h1><input id="q" class="srch" placeholder="Search players and clubs" autocomplete="off" autofocus><div id="qres" class="mt">${searchResults('')}</div>`;

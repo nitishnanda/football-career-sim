@@ -5,10 +5,54 @@ final class LeagueUITests: XCTestCase {
     @MainActor func testTheLeagueScreen() throws { try leagueScreen("league", size: "UICTContentSizeCategoryL") }
     @MainActor func testTheLeagueScreenAtTheLargestTextSize() throws { try leagueScreen("league-largest", size: "UICTContentSizeCategoryAccessibilityXXXL") }
 
-    @MainActor private func launch(size: String) -> XCUIApplication {
+    @MainActor func testTheU18League() throws { try youthLeague("u18-league", size: "UICTContentSizeCategoryL") }
+    @MainActor func testTheU18LeagueAtTheLargestTextSize() throws { try youthLeague("u18-league-largest", size: "UICTContentSizeCategoryAccessibilityXXXL") }
+
+    @MainActor func testTheGroups() throws { try groups("groups", size: "UICTContentSizeCategoryL") }
+    @MainActor func testTheGroupsAtTheLargestTextSize() throws { try groups("groups-largest", size: "UICTContentSizeCategoryAccessibilityXXXL") }
+
+    /// Up to 2023/24 the European competitions are played in groups, each with a small table of its own.
+    @MainActor private func groups(_ name: String, size: String) throws {
+        let app = launch(["-year", "2013"], size: size)
+        try pick(app, ["Champions League"], name)
+        XCTAssertEqual(labels(app, "league-row").filter { $0.hasPrefix("Number 1, ") }.count, 8)
+        XCTAssertEqual(labels(app, "league-row").filter { $0.contains("Round of 16 place") }.count, 16)
+        XCTAssertEqual(labels(app, "league-row").filter { $0.contains("Europa League place") }.count, 8)
+        XCTAssertTrue(app.staticTexts["Group A"].exists)
+        try shoot(app, name + "-table")
+        try pick(app, ["Europa League"], name)
+        XCTAssertEqual(labels(app, "league-row").filter { $0.hasPrefix("Number 1, ") }.count, 12)
+        show(app, "Matches")
+        XCTAssertTrue((any(app, "round").value as? String ?? "").hasPrefix("Group stage, game "))
+        try shoot(app, name + "-matches")
+    }
+
+    @MainActor private func show(_ app: XCUIApplication, _ part: String) { toTop(app); app.buttons[part].firstMatch.tap() }
+
+    /// The tab opens on the U18 league while he plays in it. It has no cups; the other competitions are in the menu.
+    @MainActor private func youthLeague(_ name: String, size: String) throws {
+        let app = launch(["-until", "u18"], size: size), title = any(app, "competition").value as? String ?? ""
+        func show(_ part: String) { toTop(app); app.buttons[part].firstMatch.tap() }
+        XCTAssertTrue(title.hasPrefix("U18 "), title)
+        XCTAssertFalse(app.buttons["Cups"].exists)
+        XCTAssertEqual(labels(app, "league-row").filter { $0.hasSuffix("Your club") }.count, 1)
+        try shoot(app, name + "-table")
+        show("Matches")
+        XCTAssertTrue((any(app, "round").value as? String ?? "").hasPrefix("Match "))
+        try shoot(app, name + "-matches")
+        show("Leaders")
+        XCTAssertTrue(app.staticTexts["Assists"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Ballon d'Or race"].exists)
+        XCTAssertTrue((6...10).contains(labels(app, "leader-row").count), "\(labels(app, "leader-row").count) leaders")
+        try shoot(app, name + "-leaders")
+        try pick(app, [String(title.dropFirst(4))], name)
+        XCTAssertTrue(app.buttons["Cups"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor private func launch(_ more: [String] = [], size: String) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-demo", "-tab", "league", "-UIPreferredContentSizeCategoryName", size]
+        app.launchArguments = ["-demo", "-tab", "league", "-UIPreferredContentSizeCategoryName", size] + more
         app.launch()
         let next = app.buttons["next"].firstMatch, end = Date.now.addingTimeInterval(180)
         while !(next.exists && next.isEnabled && any(app, "competition").exists) {
@@ -31,9 +75,15 @@ final class LeagueUITests: XCTestCase {
         func show(_ part: String) { toTop(app); app.buttons[part].firstMatch.tap() }
 
         XCTAssertEqual(any(app, "competition").value as? String, "Premier League")
-        check("league-row", 20...20, "^Number \\d+, .+, \\d+ points?, won \\d+, drawn \\d+, lost \\d+, goal difference [+-]?\\d+(\\. (Champions League|Europa League|Relegation) place)?(\\. Your club)?$")
+        check("league-row", 20...20, "^Number \\d+, .+, \\d+ points?, won \\d+, drawn \\d+, lost \\d+, goal difference [+-]?\\d+, last results( (won|drawn|lost)){5}(\\. (Champions League|Europa League|Conference League|Relegation) place)?(\\. Your club)?$")
         XCTAssertEqual(labels(app, "league-row").filter { $0.hasSuffix("Your club") }.count, 1)
+        check("standing", 1...1, "^Your club is \\d+(st|nd|rd|th) of 20, with \\d+ points?\\. (\\d+ points? (behind the top|clear at the top)|Level on points (with|at) the top)(\\. .+)?$")
+        check("around", 1...1, "^The clubs around you: (.+ \\d+, ){4,}.+$")
+        XCTAssertTrue(app.staticTexts["Top scorers"].exists)
+        check("leader-row", 5...5, "^Number \\d, .+, \\d+(\\. You)?$")
+        XCTAssertEqual(labels(app, "my-goals").count, labels(app, "leader-row").contains { $0.hasSuffix(". You") } ? 0 : 1)
         try shoot(app, name + "-table")
+        toTop(app)
         let place = app.buttons["league-row"].firstMatch
         XCTAssertTrue(app.page(behind: place).hasPrefix(place.label.components(separatedBy: ", ")[1] + ", "), place.label)
 
@@ -65,7 +115,8 @@ final class LeagueUITests: XCTestCase {
 
         show("Cups")
         XCTAssertTrue(app.staticTexts["FA Cup"].waitForExistence(timeout: 5))
-        check("cup-row", 5...12, "^.+, .+$")
+        check("cup-row", 8...30, "^.+, .+$")
+        for cup in ["League Cup", "EFL Trophy", "Community Shield", "UEFA Super Cup"] { XCTAssertTrue(app.staticTexts[cup].exists, cup) }
         try shoot(app, name + "-cups")
         let cup = app.buttons["cup-row"].firstMatch
         XCTAssertTrue(cup.label.contains(app.page(behind: cup).components(separatedBy: ", ")[0]), cup.label)
@@ -77,14 +128,15 @@ final class LeagueUITests: XCTestCase {
 
         try pick(app, ["Championship"], name)
         show("Table")
-        check("league-row", 24...24, "goal difference [+-]?\\d+(\\. (Promotion|Relegation) place)?$")
+        check("league-row", 24...24, "goal difference [+-]?\\d+, last results( (won|drawn|lost)){5}(\\. (Promotion|Relegation) place)?$")
         XCTAssertEqual(labels(app, "league-row").filter { $0.hasSuffix("Promotion place") }.count, 3)
+        XCTAssertEqual(labels(app, "standing").count, 0, "his club is not in this league")
         try pick(app, ["Champions League"], name)
-        check("league-row", 32...32, "goal difference [+-]?\\d+(\\. (Round of 16|Play-off) place)?(\\. Your club)?$")
+        check("league-row", 36...36, "goal difference [+-]?\\d+(\\. (Round of 16|Play-off) place)?(\\. Your club)?$")
         try shoot(app, name + "-europe")
         show("Matches")
         expect(round, "League phase, game 2")
-        check("match-row", 32...32, "^(.+ \\d+, .+ \\d+|.+ against .+, (played|not played yet))$")
+        check("match-row", 36...36, "^(.+ \\d+, .+ \\d+|.+ against .+, (played|not played yet))$")
         try shoot(app, name + "-europe-matches")
         try pick(app, ["Spain", "Primera Federación G1"], name)   // the longest name there is
         expect(round, "Matchday 9")   // the round chosen before does not carry over
@@ -98,6 +150,7 @@ final class LeagueUITests: XCTestCase {
     @MainActor private func pick(_ app: XCUIApplication, _ path: [String], _ name: String) throws {
         toTop(app)
         let title = any(app, "competition")
+        RunLoop.current.run(until: .now + 1)   // the page bounces at the top, and a press then only stops it
         title.tap()
         for (step, item) in path.enumerated() {
             let button = app.buttons[item].firstMatch
@@ -150,6 +203,8 @@ final class LeagueUITests: XCTestCase {
         try app.scrollViews.firstMatch.debugDescription.write(to: folder.appending(path: name + ".txt"), atomically: true, encoding: .utf8)
         RunLoop.current.run(until: .now + 3)   // the club logos arrive
         let parts = app.segmentedControls.firstMatch
+        var top = -CGFloat.infinity
+        while parts.frame.minY > top + 2 { top = parts.frame.minY; drag(app, -480) }   // to the very top: text half behind the bar fails the contrast check
         try app.audit(name)
         for page in 1...40 {
             if page < 5 { try picture(name + String(format: "-%02d", page)) }   // a long table goes on in the same way

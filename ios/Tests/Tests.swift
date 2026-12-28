@@ -82,8 +82,25 @@ struct SaveStoreTests {
         return read
     }
 
+    /// The page of a career that is over, which takes the place of the season.
+    @Test(arguments: [false, true]) func readsTheRetirement(largestText: Bool) async throws {
+        try turnAccessibilityOn()
+        let engine = Engine(store: SaveStore(folder: folder()))
+        await engine.boot()
+        await engine.playDemo(until: "retire")
+        let choice = try #require(try await engine.view("pending") as PendingData?)
+        await engine.act("acc", choice.options.first { $0.kind == "retire" }?.index)
+        let legacy = try #require(engine.season?.legacy), read = try await reading(SeasonView().environment(engine), largestText: largestText, until: ["New career"])
+        for item in read { print("VOICEOVER retired \(largestText ? "largest" : "usual"): \(item)") }
+        #expect(!read.contains(""), "something has no name")
+        let numbers = largestText ? legacy.stats.map { "\($0.label), \($0.value)" } : [legacy.stats.map { "\($0.label) \($0.value)" }.joined(separator: ", ")]
+        let first = ["Test Kid, \(legacy.tier). Legacy score \(legacy.score)"] + numbers + legacy.facts.map { "\($0.label), \($0.value)" } + ["Trophies"]
+        #expect(Array(read.drop { $0 != first[0] }.prefix(first.count)) == first)
+        #expect(!read.contains("Your season"))
+    }
+
     /// The sheets: the title, then each choice as one item, and buttons that say which offer they belong to.
-    @Test(arguments: ["academy", "training", "review", "offers", "reinvention", "create"], [false, true]) func readsTheSheets(what: String, largestText: Bool) async throws {
+    @Test(arguments: ["academy", "training", "offers", "reinvention", "create"], [false, true]) func readsTheSheets(what: String, largestText: Bool) async throws {
         try turnAccessibilityOn()
         let engine = Engine(store: SaveStore(folder: folder()))
         await engine.boot()
@@ -95,7 +112,7 @@ struct SaveStoreTests {
         } else {
             await engine.playDemo(until: what)
             let choice = try #require(try await engine.view("pending") as PendingData?)
-            let last = what == "academy" ? choice.options.last!.title : what == "training" || what == "review" ? "Physical" : "Ballon d'Or"
+            let last = what == "academy" ? choice.options.last!.title : what == "training" ? "Physical" : "Ballon d'Or"
             read = try await reading(DecisionSheet().environment(engine), largestText: largestText, until: [last, "Decide later"])
             #expect(read.contains(choice.title))
             #expect(read.contains(choice.text))
@@ -104,6 +121,7 @@ struct SaveStoreTests {
             for stat in choice.stats ?? [] { #expect(read.contains("\(stat.label), \(stat.value)")) }
             if choice.type == "offers" {
                 for offer in choice.options {
+                    #expect(read.contains("More about this offer: " + offer.title) == (offer.more?.isEmpty == false))
                     #expect(read.filter { $0.hasPrefix(offer.title) && $0.hasSuffix(offer.text) }.count == 1, "\(offer.title) is not one item")
                     #expect(read.contains("Reject: " + offer.title) == (offer.canReject == true))
                     #expect(read.contains("Push the bid: " + offer.title) == (offer.canPush == true))
@@ -124,7 +142,7 @@ struct SaveStoreTests {
         let stats = largestText ? ["Apps, \\d+", "Goals, \\d+", "Assists, \\d+", "Rating, .+"] : ["Apps \\d+, goals \\d+, assists \\d+, average rating [\\d.]+"]
         let match = "(Won|Drew|Lost) \\d+ to \\d+ against .+\\. (Your rating [\\d.]+|No rating)"
         let place = "Number \\d+, .+, \\d+ points, goal difference [+-]?\\d+(\\. Your club)?"
-        let expected = ["20\\d\\d/\\d\\d · Matchday \\d+ of 38", "Last match, .+", "You .+", "Match report", "Your season"] + stats + ["Squad role, .+", "Fitness, .+", "Training focus", "Shot map", "All", "Box", "Outside", "Headers", "Drawing of your shots"]
+        let expected = ["20\\d\\d/\\d\\d · Matchday \\d+ of 38", "Test Kid, overall \\d+, Age \\d+, ST, .+, (Starter|Rotation|Squad player), .+ this season", "Last match, .+", "You .+", "Match report", "Your season"] + stats + ["Fitness, .+", "Training focus", "Shot map", "All", "Box", "Outside", "Headers", "Drawing of your shots"]
             + (largestText ? ["Shots, \\d+", "Goals, \\d+", "Scored, [\\d.]+%"] : ["Shots \\d+, Goals \\d+, Scored [\\d.]+%"]) + ["Recent matches"]
             + Array(repeating: match, count: 4) + ["Show the last \\d+", "Premier League"] + Array(repeating: place, count: 5)
             + ["Around the leagues"] + Array(repeating: "\\S.+\\. 20\\d\\d/\\d\\d(, Week \\d+)?", count: 5) + ["Show the last \\d+"]
@@ -406,6 +424,10 @@ struct SaveStoreTests {
         #expect(engine.season?.phase == "retired")
         #expect(engine.note?.contains("Your legacy") == true)
         #expect(engine.sheet == nil)
+        let legacy = try #require(engine.season?.legacy)
+        #expect(legacy.stats.map(\.label) == ["Games", "Goals", "Assists"])
+        #expect(legacy.facts.map(\.label) == ["Seasons", "Caps", "Peak overall", "Trophies"])
+        #expect(legacy.trophies.contains { $0.kind == "trophy" })
     }
 
     @Test(arguments: ["rein", "reinx"]) func reinvention(action: String) async throws {
@@ -417,7 +439,7 @@ struct SaveStoreTests {
     }
 
     /// Swiped away or closed with the app, a decision is still there afterwards, with everything done so far.
-    @Test(arguments: ["academy", "training", "review", "offers"]) func aDecisionSurvivesClosingTheApp(what: String) async throws {
+    @Test(arguments: ["academy", "training", "offers"]) func aDecisionSurvivesClosingTheApp(what: String) async throws {
         let store = SaveStore(folder: folder()), engine = await opened(store)
         await engine.playDemo(until: what)
         if what == "offers" { await engine.act("cons") }

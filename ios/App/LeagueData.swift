@@ -1,13 +1,23 @@
 import Foundation
 
 struct LeagueData: Decodable, Sendable {
-    // clubNo, homeNo and awayNo open the page of a club, the id of a player opens his; without one it is the player himself.
+    // clubNo, homeNo and awayNo open the page of a club, the id of a player opens his; without one it is the player himself, or one of the U18s, who have no page.
     struct League: Decodable, Sendable { var id: Int; var name: String; var country: String }
     struct Place: Decodable, Sendable {
         var pos: Int; var club: String; var clubId: Int?; var clubNo: Int; var w: Int; var d: Int; var l: Int; var gd: Int; var pts: Int; var me: Bool
         /// What the place leads to, such as "Champions League place". A line goes where it changes.
         var zone: String?
+        /// The last five results of the season, oldest first, such as "WWDLW". Nil where the game keeps none, which is in Europe.
+        var form: String?
+        /// "Group A" where a European competition is played in groups.
+        var group: String?
     }
+    /// Where his club is: the gap to the top and to the next place that matters, and the clubs around it, the highest first.
+    struct Standing: Decodable, Sendable {
+        struct Near: Decodable, Sendable { var club: String; var clubId: Int?; var pos: Int; var pts: Int; var me: Bool }
+        var place: String; var of: Int; var pts: Int; var top: String?; var next: String?; var near: [Near]
+    }
+    struct Own: Decodable, Sendable { var goals: Int }
     struct Round: Decodable, Sendable { var round: Int; var name: String }
     /// A league match, or a cup tie, which has no round of its own.
     struct Match: Decodable, Sendable {
@@ -21,15 +31,22 @@ struct LeagueData: Decodable, Sendable {
     struct Club: Decodable, Sendable { var id: Int; var name: String }
     /// club is the one the line names, if it names one.
     struct Line: Decodable, Sendable { var title: String; var text: String?; var value: String; var club: Club? }
-    struct Cup: Decodable, Sendable { var name: String; var rows: [Line] }
-    struct Draw: Decodable, Sendable { var name: String; var round: String?; var ties: [Match] }
+    /// draw is the round the cup is in, or its last one: who plays whom, or the results.
+    struct Cup: Decodable, Sendable { var name: String; var rows: [Line]; var draw: Draw? }
+    struct Draw: Decodable, Sendable { var round: String?; var ties: [Match] }
 
     var id: Int
+    /// The U18 leagues have ids from 1000. They have no cups, and only goals and assists to lead in.
+    var youth: Bool { id >= 1000 }
     var name: String
     var when: String
     var leagues: [League]
     var table: [Place]
     var tableNote: String?
+    /// Nil when his club is not in this table, and before the first match.
+    var mine: Standing?
+    /// His own total here, where he plays in it.
+    var you: Own?
     var rounds: [Round]
     var matches: [Match]
     var matchNote: String?
@@ -38,13 +55,18 @@ struct LeagueData: Decodable, Sendable {
     /// The Young Player race, for players of 21 or under.
     var young: [Runner]
     var cups: [Cup]
-    /// The draw or the results of the round one of the cups is in.
-    var cup: Draw?
 
     /// The competitions for the menu, a country at a time, in the order they came: his own country first, Europe last.
     var countries: [(name: String, leagues: [League])] {
         leagues.reduce(into: []) { groups, league in
             if groups.last?.name == league.country { groups[groups.count - 1].leagues.append(league) } else { groups.append((league.country, [league])) }
+        }
+    }
+
+    /// The table, or one for each group in the order they came.
+    var tables: [(name: String?, places: [Place])] {
+        table.reduce(into: []) { tables, place in
+            if !tables.isEmpty, tables.last?.name == place.group { tables[tables.count - 1].places.append(place) } else { tables.append((place.group, [place])) }
         }
     }
 

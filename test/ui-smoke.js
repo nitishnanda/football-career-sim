@@ -8,10 +8,11 @@ const localStorage={getItem:k=>store[k]||null,setItem:(k,v)=>{store[k]=v},remove
 const window={scrollTo(){},addEventListener(){}};
 const REAL=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/world.json'),'utf8'));
 if(fs.existsSync(path.join(__dirname,'../data/rating.json')))REAL.rating=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/rating.json'),'utf8'));
+REAL.euro=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/euro.json'),'utf8'));
 if(fs.existsSync(path.join(__dirname,'../data/wages.json')))REAL.wages=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/wages.json'),'utf8'));
 if(process.env.LOGOS_TEST)REAL.logos=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/logos.json'),'utf8'));
 let alerts=0;
-const api=new Function('REAL','document','localStorage','window','confirm','alert','FileReader',code+'\nreturn{save:()=>save(),app:()=>GAME.save(),plain:()=>JSON.stringify(ST,replacer),setTab:t=>{TAB=t},setLg:i=>{LGV=i},getST:()=>ST}')(REAL,document,localStorage,window,()=>true,()=>{alerts++},class{readAsText(t){this.result=t;this.onload()}});
+const api=new Function('REAL','document','localStorage','window','confirm','alert','FileReader',code+'\nreturn{save:()=>save(),app:()=>GAME.save(),plain:()=>JSON.stringify(ST,replacer),setTab:t=>{TAB=t},setLg:i=>{LGV=i},getST:()=>ST,plays:n=>{const f=nextFixObj();let k=0;for(let i=0;i<n;i++)if(decidePlay(f?f.k:"lg","try"+i,f&&f.rest).mode==="start")k++;return k/n*100}}')(REAL,document,localStorage,window,()=>true,()=>{alerts++},class{readAsText(t){this.result=t;this.onload()}});
 const click=(a,v)=>handlers.click({target:{closest:()=>({dataset:{a,v}})}});
 const bad=[];
 const check=(where)=>{const h=app.innerHTML;if(!h.length)bad.push(where+': empty');if(/undefined|NaN|\[object/.test(h))bad.push(where+': '+(h.match(/.{30}(undefined|NaN|\[object).{30}/)||[''])[0])};
@@ -27,15 +28,22 @@ check('train');click('cont');
   if(!app.startsWith('Z1:'))bad.push('import: the app export is not packed');
   for(const[k,t]of[['app',app],['website',plain]]){const r=pick(t);if(!r.new||r.said||JSON.stringify([r.now.me.name,r.now.me.age,r.now.me.cl])!==who)bad.push('import: the '+k+' file did not open');check('import '+k)}
   for(const t of['Z1:','Z1:zz:abc',app.slice(0,app.length>>1),'hello']){const r=pick(t);if(r.new||r.said!==1)bad.push('import: a bad file was not refused: '+t.slice(0,12))}}
+// "Chance to start" is how often the game really picks him
+let odds=0;
+function chance(w){
+  if(api.getST().phase!=='play'||api.getST().pend||api.getST().me.role==='youth')return;
+  click('dt','squad');const m=app.innerHTML.match(/Chance to start.*?(\d+)%/s);if(!m)return bad.push(w+': no chance to start');
+  const real=api.plays(1500);odds++;if(Math.abs(real-m[1])>5)bad.push(w+': shows '+m[1]+'% to start, really '+real.toFixed(0)+'%');click('dt','games');
+}
 const tabs=['home','club','league','career'];
 function views(w){
-  for(const l of [100,101])for(const v of ['lp','ko']){click('lg',l);click('euv',v);api.setTab('league');click('tab','league');check(w+':eu'+l+v)}
+  for(const l of [100,101,102])for(const v of ['lp','ko']){click('lg',l);click('euv',v);api.setTab('league');click('tab','league');check(w+':eu'+l+v)}
   click('lg',0);click('lt','cup');click('brk');api.setTab('league');click('tab','league');check(w+':cup');click('brk');click('lg',5);click('lt','cup');check(w+':cup5');click('lg',0);click('ct','fix');click('tab','club');check(w+':fix');
   for(const k of ['bdo','gb','yp']){click('awk',k);click('lt','aw');api.setTab('league');api.setLg(0);click('tab','league');check(w+':aw'+k)}
   for(const k of ['all','box','out','head']){click('smf',k);api.setTab('home');check(w+':sm'+k)}
   click('sort','roleN');click('tab','club');check(w+':roles');click('sload','nope');
   click('dt','inbox');api.setTab('home');check(w+':inbox');click('dt','games');check(w+':games');
-  for(const k of ['squad','stats','fix']){click('ct',k);api.setTab('club');check(w+':club-'+k)}
+  chance(w);for(const k of ['squad','stats','fix']){click('ct',k);api.setTab('club');check(w+':club-'+k)}
   for(const k of ['over','lu','st','me']){click('mt',k);api.setTab('home');check(w+':mt-'+k)}
   click('msel',1);check(w+':msel');click('msel',0);
   for(const k of ['table','res','lead','cup']){click('lt',k);api.setTab('league');for(const l of [0,3,7,15]){api.setLg(l);click('tab','league');check(w+':lt-'+k+l)}}
@@ -55,5 +63,6 @@ while(api.getST().phase==='play'&&guard++<4000){
   if(guard%40===0)views('mid');
 }
 check('end');try{api.save()}catch(e){bad.push('save: '+e.message)}
+if(!odds)bad.push('the chance to start was never checked');
 console.log('phase',api.getST().phase,'seasons',seasons,'saveBytes',Object.keys(store).filter(k=>k.startsWith('fcs_s_')).map(k=>store[k].length+(store[k].startsWith('Z1:')?' packed':' plain')).join(','));
 console.log(bad.length?'PROBLEMS:\n'+bad.slice(0,10).join('\n'):'UI smoke OK');

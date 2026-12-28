@@ -13,7 +13,7 @@ final class UITests: XCTestCase {
 
     @MainActor private func canPlay(_ app: XCUIApplication) -> Bool { app.buttons["next"].firstMatch.exists && app.buttons["next"].firstMatch.isEnabled }
 
-    /// Waits until the game is ready for the next press: play, or Continue after a block of matches.
+    /// Waits until the game is ready for the next press: play, or a decision.
     @MainActor private func waitForAButton(_ app: XCUIApplication, seconds: TimeInterval) {
         let end = Date.now.addingTimeInterval(seconds)
         while !canPlay(app), !app.buttons["Continue"].exists {
@@ -34,7 +34,7 @@ final class UITests: XCTestCase {
                 wait(for: [expectation(for: NSPredicate(format: "label != %@", match), evaluatedWith: next)], timeout: 30)
                 played += 1
             } else {
-                app.buttons["Continue"].tap()   // the review between two blocks of matches
+                app.buttons["Continue"].tap()
                 XCTAssertTrue(app.buttons["Continue"].waitForNonExistence(timeout: 30))
             }
             waitForAButton(app, seconds: 30)
@@ -145,15 +145,15 @@ final class UITests: XCTestCase {
     }
 
     /// With SHOTS set to a folder: pictures of the whole sheet, a screen at a time, and what Apple's accessibility check says.
-    @MainActor private func shoot(_ app: XCUIApplication, _ name: String) throws {
+    @MainActor private func shoot(_ app: XCUIApplication, _ name: String, title: String = "sheet-title", pages: Int = 30) throws {
         guard let folder = ProcessInfo.processInfo.environment["SHOTS"].flatMap({ $0.isEmpty ? nil : URL(filePath: $0) }) else { return }
         RunLoop.current.run(until: .now + 3)   // the club logos arrive
-        for page in 1...30 {
+        for page in 1...pages {
             try XCUIScreen.main.screenshot().pngRepresentation.write(to: folder.appending(path: name + String(format: "-%02d.png", page)))
-            let before = any(app, "sheet-title").frame.minY
+            let before = any(app, title).frame.minY
             drag(app, 480)
             RunLoop.current.run(until: .now + 1)
-            if abs(any(app, "sheet-title").frame.minY - before) < 2 { break }
+            if abs(any(app, title).frame.minY - before) < 60 { break }   // at the end the bars below still grow and shrink, which moves the page a little
         }
         try app.audit(name)
     }
@@ -250,9 +250,40 @@ final class UITests: XCTestCase {
 
     @MainActor func testTheAcademySheet() throws { try sheet("academy", main: "Join this academy") }
     @MainActor func testTheTrainingSheet() throws { try sheet("training", main: "Continue") }
-    @MainActor func testTheReviewSheet() throws { try sheet("review", main: "Continue") }
     @MainActor func testTheEndOfSeasonSheet() throws { try sheet("offers", main: nil) }
     @MainActor func testTheReinventionSheet() throws { try sheet("reinvention", main: nil) }
+
+    /// It stays until the button is pressed, and does not come back.
+    @MainActor func testTheFirstTeamScreen() throws {
+        for (name, size) in [("promotion", Self.usual), ("promotion-largest", Self.largest)] {
+            let app = launch(["-until", "promotion"], size: size, waitFor: "Let's go"), title = any(app, "first-team")
+            XCTAssertTrue(title.exists)
+            app.swipeDown(velocity: .fast)
+            XCTAssertTrue(title.exists, "it was swiped away")
+            try shoot(app, name, title: "first-team")
+            app.buttons["Let's go"].firstMatch.tap()
+            XCTAssertTrue(title.waitForNonExistence(timeout: 10))
+            XCTAssertTrue(any(app, "me").waitForExistence(timeout: 10))
+        }
+    }
+
+    /// The card asks for nothing: changing the focus answers it, and so does playing on.
+    @MainActor func testTheTrainingCheckIn() throws {
+        for (name, size) in [("check-in", Self.usual), ("check-in-largest", Self.largest)] {
+            let app = launch(["-until", "check-in"], size: size, waitFor: "next"), card = any(app, "check-in"), change = any(app, "change-focus")
+            XCTAssertTrue(card.waitForExistence(timeout: 10))
+            XCTAssertTrue(canPlay(app), "the card is in the way")
+            try shoot(app, name, title: "me", pages: size == Self.usual ? 2 : 4)
+            for _ in 0..<20 where any(app, "me").frame.minY < 60 { drag(app, -480) }
+            if size == Self.usual {
+                reach(app, change)
+                change.tap()
+                app.buttons["Passing"].firstMatch.tap()
+                app.buttons["Vision"].firstMatch.tap()
+            } else { app.buttons["next"].firstMatch.tap() }
+            XCTAssertTrue(card.waitForNonExistence(timeout: 20))
+        }
+    }
 
     /// Swiped away, a sheet comes back from the Season screen and from the bar, on any tab.
     @MainActor private func sheet(_ what: String, main: String?) throws {
@@ -326,15 +357,86 @@ final class UITests: XCTestCase {
         XCTAssertTrue(canPlay(app))
     }
 
-    @MainActor func testRetiringIsConfirmed() throws {
-        let app = launch(["-until", "retire"], waitFor: "Decide later"), retire = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Retire'")).firstMatch
+    @MainActor func testRetiringIsConfirmed() throws { try retiring("retired", size: Self.usual) }
+    @MainActor func testRetiringAtTheLargestTextSize() throws { try retiring("retired-largest", size: Self.largest) }
+
+    /// Then the career is on one page, which is there again after the app was closed.
+    @MainActor private func retiring(_ name: String, size: String) throws {
+        let app = launch(["-until", "retire"], size: size, waitFor: "Decide later"), retire = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Retire'")).firstMatch
         reach(app, retire)
         retire.tap()
         XCTAssertTrue(app.alerts["Retire from football?"].waitForExistence(timeout: 5))
         app.alerts.buttons["Retire"].tap()
         XCTAssertTrue(app.buttons["Decide later"].waitForNonExistence(timeout: 10))
-        XCTAssertTrue(any(app, "note").waitForExistence(timeout: 10))
-        XCTAssertTrue(any(app, "note").label.contains("Your legacy"))
+        let legacy = any(app, "legacy")
+        XCTAssertTrue(legacy.waitForExistence(timeout: 10))
+        XCTAssertNotNil(legacy.label.range(of: "^Test Kid, .+\\. Legacy score \\d+$", options: .regularExpression), legacy.label)
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "legacy-fact").allElementsBoundByIndex.map { String($0.label.prefix { $0 != "," }) }, ["Seasons", "Caps", "Peak overall", "Trophies"])
+        try shoot(app, name, title: "legacy")
+        let new = app.buttons["New career"].firstMatch
+        reach(app, new)
+        new.tap()
+        XCTAssertTrue(app.alerts["Start a new career?"].waitForExistence(timeout: 5), "a new career is not confirmed")
+        try answer(app, "Cancel", picture: name + "-question")
+        let said = legacy.label
+        XCUIDevice.shared.press(.home)
+        RunLoop.current.run(until: .now + 4)   // it saves on the way out
+        app.terminate()
+        let again = launch(["-career", "saved"], size: size, waitFor: "New career")
+        XCTAssertEqual(any(again, "legacy").label, said, "the page did not come back")
+        reach(again, again.buttons["New career"].firstMatch)
+        again.buttons["New career"].firstMatch.tap()
+        try answer(again, "Replace this career")
+        XCTAssertTrue(again.buttons["Replace and start"].waitForExistence(timeout: 20))
+    }
+
+    /// Presses a button of the alert. Very large text makes it scroll.
+    @MainActor private func answer(_ app: XCUIApplication, _ choice: String, picture: String? = nil) throws {
+        let alert = app.alerts.firstMatch, button = alert.buttons[choice]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        if let picture, let folder = ProcessInfo.processInfo.environment["SHOTS"], !folder.isEmpty { try XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(filePath: folder).appending(path: picture + ".png")) }
+        for _ in 0..<8 where !button.isHittable { alert.swipeUp() }
+        button.tap()
+        XCTAssertTrue(alert.waitForNonExistence(timeout: 5), "\(choice) did nothing")
+    }
+
+    /// From the menu, also before there is a career.
+    @MainActor func testTheCredits() throws {
+        for (name, size) in [("about", Self.usual), ("about-largest", Self.largest)] {
+            let app = launch(["-career", "none"], size: size, waitFor: "Create your player")
+            app.buttons["Your player and settings"].firstMatch.tap()
+            app.buttons["About the data"].firstMatch.tap()
+            XCTAssertTrue(any(app, "credits").waitForExistence(timeout: 10))
+            XCTAssertTrue(any(app, "credits").label.contains("Wikipedia, CC BY-SA"))
+            XCTAssertTrue(app.links["Creative Commons BY-SA 4.0 licence"].exists || app.buttons["Creative Commons BY-SA 4.0 licence"].exists)
+            try shoot(app, name)
+            app.buttons["Close"].firstMatch.tap()
+            XCTAssertTrue(any(app, "credits").waitForNonExistence(timeout: 5))
+        }
+    }
+
+    @MainActor func testMoreAboutAnOffer() throws {
+        for (name, size) in [("offer", Self.usual), ("offer-largest", Self.largest)] {
+            let app = launch(["-until", "offers"], size: size, waitFor: "Decide later")
+            let bid = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'more-' AND label CONTAINS 'Transfer to'")).firstMatch
+            reach(app, bid)
+            bid.tap()
+            XCTAssertTrue(any(app, "offer-fact").waitForExistence(timeout: 5))
+            let facts = app.descendants(matching: .any).matching(identifier: "offer-fact").allElementsBoundByIndex.map(\.label)
+            // his first offers come while he is on academy terms, so there is no wage to compare them with. test/bridge.js checks that line
+            for (fact, pattern) in zip(facts, ["Rank among their earners, \\d+(st|nd|rd|th) of \\d+", "Bids so far, €.+", "They can spend, About €.+"]) {
+                XCTAssertNotNil(fact.range(of: "^\(pattern)$", options: .regularExpression), fact)
+            }
+            XCTAssertEqual(facts.count, 3)
+            for _ in 0..<8 where bid.frame.minY > 200 { drag(app, 130) }
+            if let folder = ProcessInfo.processInfo.environment["SHOTS"], !folder.isEmpty {
+                for page in 1...(size == Self.usual ? 1 : 3) {
+                    RunLoop.current.run(until: .now + 1)
+                    try XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(filePath: folder).appending(path: "\(name)-\(page).png"))
+                    drag(app, 480)
+                }
+            }
+        }
     }
 
     @MainActor func testClosingTheAppInTheMiddleOfADecision() {

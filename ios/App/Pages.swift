@@ -2,6 +2,9 @@ import SwiftUI
 
 /// The pages that open from a name anywhere in the app: NavigationLink(value: Page...) or a LinkRow, inside a Screen.
 enum Page: Hashable {
+    /// The page of a man in a team, or nothing for one of the U18s, who has no id and no page.
+    static func man(_ id: Int?, _ name: String, me: Bool) -> Page? { id == nil && !me ? nil : .player(id: id, name: name) }
+
     /// Without an id it is the player himself. The name goes along because the game gives the number of a player who stops to a new one.
     case player(id: Int?, name: String)
     case club(id: Int, name: String)
@@ -15,6 +18,8 @@ enum Page: Hashable {
     case season(String)
     case peaks
     case contract
+    /// Everybody in his team. first is the first team while he is in the U18s.
+    case squad(first: Bool)
 }
 
 struct PageView: View {
@@ -45,6 +50,8 @@ struct PageView: View {
                     Loaded(name: "career") { (career: CareerData) in PeaksPage(peaks: career.peaks) }
                 case .contract:
                     Loaded(name: "career") { ContractPage(career: $0) }
+                case .squad(let first):
+                    Loaded(name: "team", params: first ? ["side": "first"] : [:]) { SquadPage(team: $0) }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -64,7 +71,7 @@ struct PageView: View {
         }
     }
 
-    private var title: String { switch page { case .player(_, let name), .club(_, let name), .place(_, let name): name; case .match: "Match report"; case .inbox: "Inbox"; case .message: "Message"; case .season(let name): name; case .peaks: "When you peak"; case .contract: "Contract and transfers" } }
+    private var title: String { switch page { case .player(_, let name), .club(_, let name), .place(_, let name): name; case .match: "Match report"; case .inbox: "Inbox"; case .message: "Message"; case .season(let name): name; case .peaks: "When you peak"; case .contract: "Contract and transfers"; case .squad: "Full squad" } }
 }
 
 // MARK: - The pages. Every text comes ready-made from GAME.view('player'), 'club' and 'place'

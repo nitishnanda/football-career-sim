@@ -3,7 +3,7 @@
 const fs=require('fs'),path=require('path'),dir=path.join(__dirname,'../src'),data=f=>path.join(__dirname,'../data',f);
 const code=fs.readdirSync(dir).filter(f=>/^[0-4]\d-.*\.js$/.test(f)).sort().map(f=>fs.readFileSync(path.join(dir,f),'utf8')).join('\n');
 const REAL=JSON.parse(fs.readFileSync(data('world.json'),'utf8'));
-for(const k of['rating','wages'])if(fs.existsSync(data(k+'.json')))REAL[k]=JSON.parse(fs.readFileSync(data(k+'.json'),'utf8'));
+for(const k of['rating','wages','euro'])if(fs.existsSync(data(k+'.json')))REAL[k]=JSON.parse(fs.readFileSync(data(k+'.json'),'utf8'));
 const E=new Function('REAL',code+'\nconst _o=t=>{try{return eval(t)}catch(e){return null}};return{newCareer,youthYear,pickAcademy,step,closePend,applyOffer,ARCH,race,table,club,LGN,strength,byPos,SLOTS,odds:_o("bdoOdds"),pair:_o("flankPair"),rival:_o("isRival"),getST:()=>ST}')(REAL);
 const N=+process.argv[2]||4,Y=+process.argv[3]||12,PRE=process.argv[4]||'real';
 const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0,S={};
