@@ -153,7 +153,7 @@ final class UITests: XCTestCase {
             let before = any(app, title).frame.minY
             drag(app, 480)
             RunLoop.current.run(until: .now + 1)
-            if abs(any(app, title).frame.minY - before) < 2 { break }
+            if abs(any(app, title).frame.minY - before) < 60 { break }   // at the end the bars below still grow and shrink, which moves the page a little
         }
         try app.audit(name)
     }
@@ -377,7 +377,7 @@ final class UITests: XCTestCase {
         reach(app, new)
         new.tap()
         XCTAssertTrue(app.alerts["Start a new career?"].waitForExistence(timeout: 5), "a new career is not confirmed")
-        app.alerts.buttons["Cancel"].tap()
+        try answer(app, "Cancel", picture: name + "-question")
         let said = legacy.label
         XCUIDevice.shared.press(.home)
         RunLoop.current.run(until: .now + 4)   // it saves on the way out
@@ -386,8 +386,18 @@ final class UITests: XCTestCase {
         XCTAssertEqual(any(again, "legacy").label, said, "the page did not come back")
         reach(again, again.buttons["New career"].firstMatch)
         again.buttons["New career"].firstMatch.tap()
-        again.alerts.buttons["Replace this career"].tap()
+        try answer(again, "Replace this career")
         XCTAssertTrue(again.buttons["Replace and start"].waitForExistence(timeout: 20))
+    }
+
+    /// Presses a button of the alert. Very large text makes it scroll.
+    @MainActor private func answer(_ app: XCUIApplication, _ choice: String, picture: String? = nil) throws {
+        let alert = app.alerts.firstMatch, button = alert.buttons[choice]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        if let picture, let folder = ProcessInfo.processInfo.environment["SHOTS"], !folder.isEmpty { try XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(filePath: folder).appending(path: picture + ".png")) }
+        for _ in 0..<8 where !button.isHittable { alert.swipeUp() }
+        button.tap()
+        XCTAssertTrue(alert.waitForNonExistence(timeout: 5), "\(choice) did nothing")
     }
 
     /// From the menu, also before there is a career.
@@ -413,10 +423,11 @@ final class UITests: XCTestCase {
             bid.tap()
             XCTAssertTrue(any(app, "offer-fact").waitForExistence(timeout: 5))
             let facts = app.descendants(matching: .any).matching(identifier: "offer-fact").allElementsBoundByIndex.map(\.label)
-            for (fact, pattern) in zip(facts, ["Change in wage, ([+−]€[\\d.]+k a week \\([+−]\\d+%\\)|None)", "Rank among their earners, \\d+(st|nd|rd|th) of \\d+", "Bids so far, €.+", "They can spend, About €.+"]) {
+            // his first offers come while he is on academy terms, so there is no wage to compare them with. test/bridge.js checks that line
+            for (fact, pattern) in zip(facts, ["Rank among their earners, \\d+(st|nd|rd|th) of \\d+", "Bids so far, €.+", "They can spend, About €.+"]) {
                 XCTAssertNotNil(fact.range(of: "^\(pattern)$", options: .regularExpression), fact)
             }
-            XCTAssertEqual(facts.count, 4)
+            XCTAssertEqual(facts.count, 3)
             for _ in 0..<8 where bid.frame.minY > 200 { drag(app, 130) }
             if let folder = ProcessInfo.processInfo.environment["SHOTS"], !folder.isEmpty {
                 for page in 1...(size == Self.usual ? 1 : 3) {

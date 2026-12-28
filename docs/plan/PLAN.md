@@ -466,15 +466,15 @@ Clubs a season in the Champions League / Europa League / Conference League:
 
 Nitish's words, in order, without waiting for him. Nothing is merged and the app on his iPhone is not touched.
 
-- [ ] **Step 1, finish PR 7.** Let the full iPhone run finish. If something fails, fix it and re-run just those tests, or the full suite if the fix affects other screens. The game checks have passed on #31 at 2d3f3dd on another computer: don't repeat them unless `src/` or `data/` changes. Note the final commit in the PR.
+- [x] **Step 1, finish PR 7.** Let the full iPhone run finish. If something fails, fix it and re-run just those tests, or the full suite if the fix affects other screens. The game checks have passed on #31 at 2d3f3dd on another computer: don't repeat them unless `src/` or `data/` changes. Note the final commit in the PR.
 - [x] **Step 2, PR 8, all the domestic cups.** On top of PR 7. Items 30 to 35 and the final check above.
 
 **Step 3, match stats, retirement and offers.** A new PR on top of PR 8. Only show numbers the game really uses. Leave out anything the website makes up or adds randomness to, such as the match duel, progressive carries and final-third accuracy.
 
-- [ ] Match report: a "Your match" card near the top with the stats that matter for his position. Attackers and midfielders: shots, shots on target, xG, xA, key passes, passes completed, dribbles. Defenders and defensive midfielders: tackles, interceptions, passes completed, dribbles. Goalkeepers: saves, goals conceded, passes completed. Leave it out if he didn't play.
-- [ ] Retirement: a full page with his legacy tier and score, seasons, games, goals, assists, caps, peak overall and trophies, plus a "New career" button that asks to confirm. It must still be there after closing and reopening the app.
-- [ ] Offers: under "More about this offer", add the change from the current wage, where he'd rank among the club's earners, the bids so far and roughly how much the club can spend.
-- [ ] An "About the data" page with the same credits as the website, including the Wikipedia licence.
+- [x] Match report: a "Your match" card near the top with the stats that matter for his position. Attackers and midfielders: shots, shots on target, xG, xA, key passes, passes completed, dribbles. Defenders and defensive midfielders: tackles, interceptions, passes completed, dribbles. Goalkeepers: saves, goals conceded, passes completed. Leave it out if he didn't play.
+- [x] Retirement: a full page with his legacy tier and score, seasons, games, goals, assists, caps, peak overall and trophies, plus a "New career" button that asks to confirm. It must still be there after closing and reopening the app.
+- [x] Offers: under "More about this offer", add the change from the current wage, where he'd rank among the club's earners, the bids so far and roughly how much the club can spend.
+- [x] An "About the data" page with the same credits as the website, including the Wikipedia licence.
 
 **Step 4, Team and League redesign.** A new PR on top of step 3, in the same style as the new Career tab: big number first, most things straight on the black, few cards.
 
