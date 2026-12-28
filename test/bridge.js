@@ -817,7 +817,7 @@ const H=engine();assert.equal(H.load(unpack(good)),true,'the plain JSON file the
       }else saw[t.idle]=1;
       assert.equal(t.trust===null,!on);if(t.trust)assert.ok(t.trust.value>=0&&t.trust.value<=99&&(t.trust.value>=75&&t.trust.word==='Trusts you off the bench'||t.trust.word===[[90,'Full trust'],[75,'Key man'],[60,'Trusted'],[40,'Neutral'],[0,'Doubtful']].find(x=>t.trust.value>=x[0])[1]),at+JSON.stringify(t.trust));
       assert.equal(t.target===null,t.youth);
-      if(t.target){assert.equal(t.target.goal,t.board);if(t.target.ok===null){assert.equal(t.target.now,'No league matches played yet');saw.first=1}else{assert.match(t.target.now,/^\d+(st|nd|rd|th) now, (\d+ points? (clear|short)|level on points with \d+(st|nd|rd|th))$/);assert.ok(!t.target.now.includes(t.target.ok?'short':'clear'));if(!youth)assert.ok(t.target.now.startsWith(me.pos+''),at+t.target.now);saw[t.target.ok?'on course':'short']=1}}
+      if(t.target){assert.equal(t.target.goal,t.board);if(t.target.ok===null){assert.equal(t.target.now,'No league matches played yet');saw.first=1}else{assert.match(t.target.now,/^\d+(st|nd|rd|th), (\d+ points? (behind|clear of|inside|from) .+|level on points with .+)$/);if(!youth)assert.ok(t.target.now.startsWith(me.pos+''),at+t.target.now);saw[t.target.ok?'on course':'short']=1}}
       if(s.phase==='retired'){assert.equal(t.spot,null);assert.equal(t.idle,'You have retired');saw.retired=1;break}
       if(t.spot){
         const[a,b]=t.spot.men,you=a.me?a:b,him=a.me?b:a;assert.ok(a.me!==b.me);assert.equal(you.name,'You');assert.equal(t.spot.verb,a.me?'start ahead of':'starts ahead of');
@@ -907,15 +907,9 @@ const H=engine();assert.equal(H.load(unpack(good)),true,'the plain JSON file the
       l=G.view('league',q);const T=l.table,i=T.findIndex(x=>x.me),m=l.mine,at=l.name+' '+l.when+' '+cl+' ',eu=l.id>=100&&l.id<1000;
       for(const x of T){if(eu){assert.equal(x.form,null);continue}assert.match(x.form,/^[WDL]*$/);assert.equal(x.form.length,Math.min(5,x.p),at+x.club);if(x.p<=5)assert.deepEqual(['W','D','L'].map(c=>x.form.split(c).length-1),[x.w,x.d,x.l],at+x.club)}
       if(i<0||!T.some(x=>x.p)){assert.equal(m,null,at);saw.add(i<0?'elsewhere':'not started');return}
-      const L=T.filter(x=>x.group===T[i].group),j=L.indexOf(T[i]),d=Math.abs(L[j].pts-L[j?0:1].pts),n=d+' point'+(d>1?'s':'');assert.deepEqual([m.pos,m.of,m.pts],[T[i].pos,L.length,T[i].pts]);
-      assert.equal(m.top,j?d?n+' behind the top':'Level on points with the top':d?n+' clear at the top':'Level on points at the top',at);
+      const L=T.filter(x=>x.group===T[i].group),j=L.indexOf(T[i]);assert.deepEqual([m.pos,m.of,m.pts],[T[i].pos,L.length,T[i].pts]);
+      assert.match(m.top,/^(\d+ points? (behind|clear of|inside|from) .+|level on points with .+)$/,at);assert.equal(m.next,null);saw.add(/^level/.test(m.top)?'level':/inside|from|title|relegation/.test(m.top)?'race':'neighbour');
       assert.equal(m.near.length,Math.min(j+4,L.length),at);assert.deepEqual(m.near.map(x=>x.club),L.slice(0,m.near.length).map(x=>x.club));assert.ok(m.near.some(x=>x.me));assert.deepEqual(m.near.map(pts),m.near.map(pts).sort((a,b)=>b-a));
-      if(l.id>=1000)assert.equal(m.next,null);else if(m.next!==null){
-        assert.match(m.next,/^(\d+ points? (from|inside) (the [A-Z].+ places|safety)|Level on points with (the [A-Z].+ places|safety)|In the [A-Z].+ places on goal difference|[A-Z].+ place already won)$/,at);
-        const to=/ (?:from|with) (?:the (.+)s|safety)$/.exec(m.next);   // the gap is to a club above that has that place
-        if(to){const g=+(/^\d+/.exec(m.next)||[0])[0];assert.ok(L.slice(0,j).some(x=>x.zone===(to[1]||null)&&x.pts-L[j].pts===g),at+m.next)}
-        saw.add(/safety/.test(m.next)?'safety':/^\d.*inside/.test(m.next)?'inside':/already/.test(m.next)?'won':'from');
-      }
       const g=l.leaders.goals.find(x=>x.me);if(g&&cl===me)assert.equal(g.value,l.you.goals,at);
     };
     let me;
@@ -931,7 +925,7 @@ const H=engine();assert.equal(H.load(unpack(good)),true,'the plain JSON file the
       }
       G.act(n%8===7?'blk':'next');
     }
-    for(const x of['not started','elsewhere','safety','inside','from'])assert.ok(saw.has(x),x+' never seen: '+[...saw]);
+    for(const x of['not started','elsewhere','neighbour','race'])assert.ok(saw.has(x),x+' never seen: '+[...saw]);
     st().phase='retired';l=G.view('league');assert.deepEqual([l.mine,l.you],[null,null]);
   },
   'the chance to start for his country names the break, not an opponent'(){

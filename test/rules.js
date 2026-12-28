@@ -32,3 +32,19 @@ assert.deepEqual([ev('oneLeg')(2019,1),ev('oneLeg')(2019,2),ev('oneLeg')(2018,2)
   assert.ok(ST.eu.ucl.win!=null);
   assert.deepEqual(ST.won.map(w=>w.y+' '+w.k),['2019 bdo','2019 gboy','2019 kopa','2019 yashin']);}
 console.log('RULES OK');
+// position wording: the club above until the last third, then the closest race still open
+{const L=ev('posLine'),T=(pts,left,zones)=>pts.map((p,j)=>({name:'C'+(j+1),pts:p,left,zone:zones[j]||null}));
+  const z=['Champions League place','Champions League place','Europa League place',null,null,'Relegation place'],pts=[70,69,60,59,40,30];
+  assert.equal(L(T(pts,30,z),1,38,1),'1 point behind C1');
+  assert.equal(L(T(pts,30,z),0,38,1),'1 point clear of C2');
+  assert.equal(L(T([50,50,40],30,[]),1,38,1),'level on points with C1');
+  assert.equal(L(T(pts,5,z),1,38,1),'1 point behind C1 in the title race');
+  assert.equal(L(T(pts,5,z),3,38,1),'1 point behind the Europa League places');
+  assert.equal(L(T(pts,5,z),4,38,1),'10 points clear of relegation');   // too far behind Europe: that race is over
+  assert.equal(L(T(pts,3,z),4,38,1),'19 points behind C4');            // safe and out of everything: no race is named
+  assert.equal(L(T(pts,0,z),0,38,1),'1 point clear of C2');            // the last day
+  assert.equal(L(T(pts,0,z),5,38,1),'10 points behind C5');
+  assert.equal(L(T([60,60,58],1,['Promotion place','Promotion place']),2,46,1),'2 points behind the promotion places');
+  assert.equal(L(T([80,60,59,58],2,['Promotion place','Play-off place','Play-off place']),1,46,1),'2 points inside the play-off places');
+}
+console.log('WORDING OK');
