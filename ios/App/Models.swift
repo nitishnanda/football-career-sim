@@ -17,6 +17,8 @@ struct Fixture: Decodable, Sendable {
     var home: Bool
     var neutral: Bool
     var comp: String
+    /// "Sat 14 Nov · 15:00".
+    var date: String
 
     /// "Everton at home", or just "Everton" on neutral ground. A national team, or an opponent not drawn yet, has no badge and is shown by name only.
     var title: String { oppId == nil || neutral ? opp : opp + (home ? " at home" : " away") }

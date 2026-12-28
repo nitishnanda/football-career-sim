@@ -208,7 +208,6 @@ private struct TablePart: View {
 private struct Standing: View {
     @Environment(\.dynamicTypeSize) private var textSize
     @ScaledMetric(relativeTo: .largeTitle) private var size = 100.0
-    @ScaledMetric(relativeTo: .footnote) private var gap = 40.0
     let mine: LeagueData.Standing
 
     var body: some View {
@@ -229,57 +228,67 @@ private struct Standing: View {
         .accessibilityLabel(["Your club is \(mine.place) of \(mine.of), with \(mine.pts) point\(mine.pts == 1 ? "" : "s")", mine.top, mine.next].compactMap(\.self).joined(separator: ". "))
         .accessibilityIdentifier("standing")
 
-        // the clubs with the same points stand on top of each other
-        let points = Array(Set(mine.near.map(\.pts))).sorted()
+        let clubs = Array(mine.near.reversed()), points = clubs.map(\.pts), me = clubs.firstIndex(where: \.me) ?? 0
         VStack(alignment: .leading, spacing: 6) {
-            Text("The clubs around you, by points").font(.subheadline).foregroundStyle(Theme.secondary)
-            ByPoints(points: points, gap: gap) {
-                ForEach(points, id: \.self) { points in
-                    VStack(spacing: 4) {
-                        ForEach(mine.near.filter { $0.pts == points }, id: \.pos) { club in
-                            ClubBadge(name: club.club, clubId: club.clubId, size: 34).overlay { if club.me { Circle().strokeBorder(.white, lineWidth: 2.5) } }
-                        }
-                    }
+            Text("From the top to the clubs below you, by points").font(.subheadline).foregroundStyle(Theme.secondary)
+            ByPoints(points: points, mine: me, size: 30) {
+                ForEach(clubs, id: \.pos) { club in
+                    ClubBadge(name: club.club, clubId: club.clubId, size: club.me ? 30 : 26).opacity(club.me ? 1 : 0.7).frame(width: 30, height: 30)
+                        .overlay { if club.me { Circle().strokeBorder(.white, lineWidth: 3) } }
                 }
             }
             Rectangle().fill(Theme.dash).frame(height: 1.5)
-            ByPoints(points: points, gap: gap) {
-                ForEach(points, id: \.self) { points in
-                    let own = points == mine.pts
-                    Text("\(points)").font(.footnote.weight(own ? .bold : .regular)).monospacedDigit().foregroundStyle(own ? .white : Theme.secondary)
+            ByPoints(points: points, mine: me, size: 30, level: true) {   // only the points of the first, the last and his own club
+                ForEach(clubs, id: \.pos) { club in
+                    let end = club.pos == clubs.first?.pos || club.pos == clubs.last?.pos
+                    Text(club.me || end && club.pts != mine.pts && !textSize.isAccessibilitySize ? "\(club.pts)" : "").font((club.me ? Font.subheadline : .footnote).weight(club.me ? .bold : .regular)).monospacedDigit().foregroundStyle(club.me ? .white : Theme.secondary).fixedSize()
                 }
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("The clubs around you: " + mine.near.map { "\($0.club) \($0.pts)" + ($0.me ? ", your club" : "") }.joined(separator: ", "))
+        .accessibilityLabel("From the top to the clubs below you: " + mine.near.map { "\($0.club) \($0.pts)" + ($0.me ? ", your club" : "") }.joined(separator: ", "))
         .accessibilityIdentifier("around")
     }
 }
 
-/// Puts each view where its points are on a line from the fewest to the most, but never so close that two run into each other.
-/// The line is at least six points long, or one point would look like a big gap.
+/// Puts each view where its points are on a line from the fewest to the most, over the whole width. Where they would run into each other they move apart, and where there is no room for that,
+/// or the points are the same, they stand on top of each other. mine always stands on the line.
 struct ByPoints: Layout {
+    /// The fewest first.
     let points: [Int]
-    let gap: CGFloat
+    var mine = 0
+    let size: CGFloat
+    /// Nothing on top of anything: for the numbers under the line.
+    var level = false
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        CGSize(width: proposal.width ?? gap * CGFloat(points.count), height: subviews.map { $0.sizeThatFits(.unspecified).height }.max() ?? 0)
+        let width = proposal.width ?? size * CGFloat(points.count), tallest = subviews.map { $0.sizeThatFits(.unspecified).height }.max() ?? 0
+        return CGSize(width: width, height: tallest * CGFloat(level ? 1 : (spots(width: width).map(\.row).max() ?? 0) + 1))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        for (view, x) in zip(subviews, places(width: bounds.width)) { view.place(at: CGPoint(x: bounds.minX + x, y: bounds.maxY), anchor: .bottom, proposal: .unspecified) }
+        for (view, spot) in zip(subviews, spots(width: bounds.width)) {
+            view.place(at: CGPoint(x: bounds.minX + spot.x, y: bounds.maxY - CGFloat(level ? 0 : spot.row) * view.sizeThatFits(.unspecified).height), anchor: .bottom, proposal: .unspecified)
+        }
     }
 
-    /// The middle of each, from the left.
-    func places(width: CGFloat) -> [CGFloat] {
-        guard let least = points.first, let most = points.last, most > least else { return points.map { _ in width / 2 } }
-        let gap = min(gap, width / CGFloat(points.count))
-        let span = CGFloat(max(most - least, 6)), start = (span - CGFloat(most - least)) / 2
-        var x = points.map { gap / 2 + (start + CGFloat($0 - least)) / span * (width - gap) }
+    /// The middle of each, from the left, and how many it stands above the line.
+    func spots(width: CGFloat) -> [(x: CGFloat, row: Int)] {
+        guard let least = points.first, let most = points.last, most > least else { return points.indices.map { (width / 2, $0 == mine ? 0 : $0 < mine ? $0 + 1 : $0) } }
+        let steps = Array(Set(points)).sorted()
+        // side by side if they fit, or half over each other in two rows and more
+        let gap = size * CGFloat(steps.count) <= width ? size : min(size / 2, (width - size) / CGFloat(steps.count - 1))
+        var x = steps.map { size / 2 + CGFloat($0 - least) / CGFloat(most - least) * (width - size) }
         for i in x.indices.dropFirst() { x[i] = max(x[i], x[i - 1] + gap) }
-        x[x.count - 1] = min(x[x.count - 1], width - gap / 2)
+        x[x.count - 1] = min(x[x.count - 1], width - size / 2)
         for i in x.indices.dropLast().reversed() { x[i] = min(x[i], x[i + 1] - gap) }
-        return x
+        let place = points.map { x[steps.firstIndex(of: $0)!] }
+        var rows = [Int?](repeating: nil, count: points.count)
+        for i in [mine] + points.indices.filter({ $0 != mine }) {
+            let taken = Set(points.indices.filter { rows[$0] != nil && abs(place[$0] - place[i]) < size - 0.5 }.map { rows[$0]! })
+            rows[i] = (0...).first { !taken.contains($0) }
+        }
+        return zip(place, rows).map { ($0, $1 ?? 0) }
     }
 }
 

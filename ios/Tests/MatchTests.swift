@@ -59,9 +59,9 @@ import UIKit
                 let line = row.label + ", " + row.shown
                 #expect(read.filter { $0 == line }.count == 1, "\(line) is not one item")
             }
-            let mine = try #require(match.mine), numbers = largestText ? mine.top.map { "\($0.label), \($0.value)" } : [mine.top.map { "\($0.label) \($0.value)" }.joined(separator: ", ")]
+            let mine = try #require(match.mine), numbers = (mine.top + mine.rest).map { "\($0.label), \($0.value)" }
             #expect(mine.top.map(\.label) == ["Shots", "On target", "xG", "xA"])
-            #expect(Array(read.drop { $0 != "Your match" }.dropFirst().prefix(numbers.count + mine.rest.count)) == numbers + mine.rest.map { "\($0.label), \($0.value)" })
+            #expect(Array(read.drop { $0 != "Your match" }.dropFirst().prefix(numbers.count)) == numbers)
             // his own rating opens the card, and the best player has a card of his own under the breakdown
             let best = try #require(match.best)
             let order = ["Your rating", "Your rating, \(breakdown.rating.rating)", breakdown.rows[0].label + ", " + breakdown.rows[0].shown, "How it adds up", "Best on the pitch", "Best on the pitch: \(best.name), \(best.rating.rating)"]
@@ -121,7 +121,8 @@ import UIKit
             minutes.map { ". \(count) \(word)\(count == 1 ? ", minute" : "s, minutes") " + $0.replacing("'", with: "") } ?? ""
         }
         #expect(last.goalsAt?.split(separator: ", ").count ?? 0 == last.goals && last.assistsAt?.split(separator: ", ").count ?? 0 == last.assists)
-        #expect(screen.contains(last.you + at(last.goalsAt, last.goals, "goal") + at(last.assistsAt, last.assists, "assist") + ". Your rating " + rating))
+        let own = last.you + at(last.goalsAt, last.goals, "goal") + at(last.assistsAt, last.assists, "assist") + ". Your rating " + rating
+        #expect(screen.contains { $0.hasPrefix("Last match, ") && $0.hasSuffix(". " + own + ". Match report") })
 
         for row in recent {
             let key = try #require(row.report), rating = try #require(row.rating).rating, did = words(row.goals, row.assists)
@@ -130,7 +131,7 @@ import UIKit
             #expect(match.score.assists == row.assists)
             func read(_ part: MatchPage.Part) async throws -> [String] { try await reading(NavigationStack { ScrollView { VStack { MatchPage(match: match, part: part) } } }.environment(engine), largestText: largestText) }
             let overview = try await read(.overview)
-            #expect(overview.contains(match.score.you + (did.isEmpty ? "" : ". " + did) + ". Your rating " + rating))
+            #expect(overview.contains(match.score.you + at(match.score.goalsAt, match.score.goals, "goal") + at(match.score.assistsAt, match.score.assists, "assist") + ". Your rating " + rating))
             #expect(overview.filter { $0.contains(", Test Kid (you). ") }.count == row.goals)
             #expect(overview.filter { $0.contains(". Assist: Test Kid (you). ") }.count == row.assists)
             let teams = try await read(.teams), me = try #require(teams.first { $0.hasPrefix("Test Kid (you), ") })

@@ -8,7 +8,7 @@ struct Screen<Content: View>: View {
     let title: String
     var subtitle: String?
     var titleMode = ToolbarTitleDisplayMode.automatic
-    /// How many messages are unread, on the tab that has the inbox.
+    /// How many unread messages matter, on the tab that has the inbox.
     var unread: Int?
     @ViewBuilder var content: Content
 
@@ -110,6 +110,7 @@ struct CareerMenu: View {
     @State private var importing = false
     @State private var confirming = false
     @State private var replacing = false
+    @AppStorage("look") private var look = Look.bold
 
     var body: some View {
         Menu {
@@ -121,6 +122,7 @@ struct CareerMenu: View {
             Button("Import a career", systemImage: "square.and.arrow.down") { if engine.season == nil { importing = true } else { confirming = true } }
             Button("Export this career", systemImage: "square.and.arrow.up") { exporting = true }
             .disabled(engine.season == nil)
+            Picker("Look", systemImage: "textformat", selection: $look) { ForEach(Look.allCases, id: \.self) { Text($0.rawValue) } }.pickerStyle(.menu)
             Button("About the data", systemImage: "info.circle") { engine.sheet = .about }
         } label: {
             if let name = engine.season?.player.name {

@@ -67,14 +67,15 @@ struct MainButton: ViewModifier {
 
 /// What came of the last choice, in the engine's words. VoiceOver goes to it, because the button that was pressed may be gone.
 struct NoteCard: View {
+    @Environment(\.flat) private var flat
     @Environment(Engine.self) private var engine
     @AccessibilityFocusState private var focused: Bool
 
     var body: some View {
         if let note = engine.note {
-            Text(note).font(.body.weight(.semibold)).padding(Theme.padding)
+            Text(note).font(.body.weight(.semibold)).padding(flat ? 0 : Theme.padding)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Theme.fill, in: .rect(cornerRadius: Theme.radius))
+                .background(flat ? .clear : Theme.fill, in: .rect(cornerRadius: Theme.radius))
                 .accessibilityIdentifier("note")
                 .accessibilityFocused($focused)
                 .task(id: engine.revision) {

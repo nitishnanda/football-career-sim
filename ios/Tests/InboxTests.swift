@@ -18,7 +18,7 @@ import Testing
     @Test func theInboxAndTheHeadlinesArrive() async throws {
         let (engine, inbox) = try await played(), season = try #require(engine.season)
         #expect(inbox.unread > 5)
-        #expect(inbox.unread == season.unread)
+        #expect(season.unread < inbox.unread && season.mail.count == min(3, season.unread), "the badge counts only what matters")
         #expect(!inbox.decisions.isEmpty)
         #expect(season.news.count > 5)
         for kind in Set(season.news.map(\.kind)) { #expect(UIImage(systemName: SeasonData.Headline.icon(kind)) != nil, "no icon for \(kind)") }
@@ -30,7 +30,6 @@ import Testing
     @Test func aMessageThatWasReadStaysRead() async throws {
         let (engine, before) = try await played(), message = try #require(before.messages.first { $0.unread })
         await engine.read(message.id)
-        #expect(engine.season?.unread == before.unread - 1)
         await engine.settle()
 
         let again = Engine(store: store)
@@ -83,7 +82,8 @@ extension VoiceOverTests {
         let page = try await reading(NavigationStack { ScrollView { VStack { MessagePage(message: message) } } }.environment(engine), largestText: largestText, until: [message.text])
         for item in page { print("VOICEOVER message \(largestText ? "largest" : "usual"): \(item)") }
         #expect(page.contains { $0.hasPrefix(message.title + ", " + message.from) })
-        for _ in 0..<100 where engine.season?.unread == inbox.unread { try await Task.sleep(for: .milliseconds(50)) }
-        #expect(engine.season?.unread == inbox.unread - 1, "opening it did not mark it as read")
+        var left = inbox.unread
+        for _ in 0..<100 where left == inbox.unread { try await Task.sleep(for: .milliseconds(50)); left = try #require(try await engine.view("inbox") as InboxData?).unread }
+        #expect(left == inbox.unread - 1, "opening it did not mark it as read")
     }
 }

@@ -23,15 +23,17 @@ final class UITests: XCTestCase {
     }
 
     @MainActor func testTheDemoCareerPlaysTenMatches() {
-        let app = demo(), next = app.descendants(matching: .any)["next-match"].firstMatch
+        let app = demo()
+        func next() -> String { app.buttons["next"].firstMatch.label }   // the block on the Season tab says which match it plays
         var played = 0, presses = 0
         while played < 10 {
             presses += 1
             XCTAssertLessThan(presses, 20, "stuck after \(played) matches")
             if canPlay(app) {
-                let match = next.label
+                let match = next()
+                XCTAssertTrue(match.hasPrefix("Play next match: "), match)
                 app.buttons["next"].firstMatch.tap()
-                wait(for: [expectation(for: NSPredicate(format: "label != %@", match), evaluatedWith: next)], timeout: 30)
+                wait(for: [expectation(for: NSPredicate { _, _ in !app.buttons["next"].firstMatch.exists || next() != match }, evaluatedWith: nil)], timeout: 30)
                 played += 1
             } else {
                 app.buttons["Continue"].tap()
@@ -53,7 +55,7 @@ final class UITests: XCTestCase {
         func rows(_ id: String) -> [XCUIElement] { app.descendants(matching: .any).matching(identifier: id).allElementsBoundByIndex }
 
         let expected = [("last-match", 1, "^Last match, .+, .+\\. .+ \\d+, .+ \\d+"), ("recent-match", 4, "^(Won|Drew|Lost) \\d+ to \\d+ against .+\\. .+\\. (Your rating [\\d.]+|No rating)$"),
-                        ("table-row", 5, "^Number \\d+, .+, \\d+ points, goal difference [+-]?\\d+(\\. Your club)?$")]
+                        ("table-row", 3, "^Number \\d+, .+, \\d+ points, goal difference [+-]?\\d+(\\. Your club)?$")]
         for (id, count, pattern) in expected {
             let found = rows(id)
             XCTAssertEqual(found.count, count, id)
@@ -75,6 +77,7 @@ final class UITests: XCTestCase {
         scroll(246)   // the mockup is scrolled 236 points; a drag takes about 10 to start
         try shoot("scrolled")
         let focus = app.descendants(matching: .any)["focus"].firstMatch
+        reach(app, focus)
         XCTAssertEqual(focus.value as? String, "Finishing")
         focus.tap()
         app.buttons["Passing"].firstMatch.tap()
@@ -82,14 +85,14 @@ final class UITests: XCTestCase {
         wait(for: [expectation(for: NSPredicate(format: "value == 'Vision'"), evaluatedWith: focus)], timeout: 10)
         guard shots != nil else { return }
         // the rest of the screen, to see that nothing is cut off
-        let last = rows("table-row").last!
-        for page in 1...12 {
+        let last = app.staticTexts["Around the leagues"].firstMatch
+        for page in 1...30 {
             let done = last.frame.maxY < app.frame.maxY - 90
             if done { break }
             scroll(480)
             try shoot("page\(page)")
         }
-        XCTAssertLessThan(last.frame.maxY, app.frame.maxY - 60, "the end of the table cannot be reached")
+        XCTAssertLessThan(last.frame.maxY, app.frame.maxY - 60, "the end of the screen cannot be reached")
         try app.audit(name)
     }
 

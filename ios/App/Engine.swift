@@ -38,6 +38,8 @@ final class Engine: NSObject {
     enum Sheet: String, Identifiable { case create, decision, club, country, promotion, about; var id: Self { self } }
     /// Something to tell the player, shown as an alert.
     var message: String?
+    /// Whether the block with the next match is on the screen. The bar above the tab bar says the same, so it makes way.
+    var nextShown = false
 
     /// RootView keeps this in the window at 1x1, or iOS may pause it.
     @ObservationIgnored let webView: WKWebView

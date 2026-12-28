@@ -146,7 +146,7 @@ struct PageTitle: View {
         layout {
             if let badge { ClubBadge(name: badge.name, clubId: badge.clubId, size: 60) }
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.largeTitle.bold())
+                Text(title).display(42, .largeTitle)
                     .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).maxY <= 0 } action: { gone = $0 }   // zero is the bottom of the bar
                     .opacity(gone ? 0 : 1)   // or it shines through the bar, behind the name there
                 if let note { Text(note.stacked(textSize)).font(.subheadline).foregroundStyle(Theme.secondary) }
@@ -232,6 +232,8 @@ struct LinkRow<Leading: View>: View {
     /// The part of the note that stands out.
     var strongNote: String?
     var value: String?
+    /// A match rating in place of the value.
+    var rating: Double?
     var strong = false
     var first = false
     /// What VoiceOver says when it is more than the title and the note.
@@ -246,7 +248,7 @@ struct LinkRow<Leading: View>: View {
             PageLink(page: page, spoken: spoken ?? [title, note?.replacing(" · ", with: ", ")].compactMap(\.self).joined(separator: ", "), identifier: identifier ?? "link-" + title) {
                 if textSize.isAccessibilitySize {
                     VStack(alignment: .leading, spacing: 8) {
-                        if Leading.self != EmptyView.self || value != nil {
+                        if Leading.self != EmptyView.self || value != nil || rating != nil {
                             HStack(spacing: 12) { leading; number; Spacer(); arrow }   // not beside the name, which needs the whole width
                             names
                         } else { HStack(spacing: 12) { names; arrow } }
@@ -278,14 +280,14 @@ struct LinkRow<Leading: View>: View {
         return text
     }
 
-    @ViewBuilder private var number: some View { if let value { Text(value).fontWeight(.semibold).monospacedDigit().fixedSize() } }
+    @ViewBuilder private var number: some View { if let rating { RatingPill(rating: rating) } else if let value { Text(value).fontWeight(.semibold).monospacedDigit().fixedSize() } }
 
     @ViewBuilder private var arrow: some View { if page != nil { Arrow() } }
 }
 
 extension LinkRow where Leading == EmptyView {
-    init(page: Page?, title: String, note: String? = nil, value: String? = nil, strong: Bool = false, first: Bool, spoken: String? = nil, identifier: String? = nil) {
-        self.init(page: page, title: title, note: note, value: value, strong: strong, first: first, spoken: spoken, identifier: identifier) { EmptyView() }
+    init(page: Page?, title: String, note: String? = nil, value: String? = nil, rating: Double? = nil, strong: Bool = false, first: Bool, spoken: String? = nil, identifier: String? = nil) {
+        self.init(page: page, title: title, note: note, value: value, rating: rating, strong: strong, first: first, spoken: spoken, identifier: identifier) { EmptyView() }
     }
 }
 
@@ -301,7 +303,7 @@ struct Tiles: View {
             HStack(spacing: 0) {
                 ForEach(facts, id: \.label) { fact in
                     VStack(spacing: 0) {
-                        Text(fact.value).font(.title.bold()).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                        Text(fact.value).display(36).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
                         Text(fact.label).font(.footnote).foregroundStyle(Theme.secondary)
                     }
                     .frame(maxWidth: .infinity)
@@ -312,6 +314,38 @@ struct Tiles: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(facts.map { "\($0.label) \($0.value == "–" ? "none yet" : $0.value)" }.joined(separator: ", "))
         }
+    }
+}
+
+/// Numbers in a tight grid, three to a line, or a row each when the text is very large.
+struct StatGrid: View {
+    @Environment(\.dynamicTypeSize) private var textSize
+    let facts: [Fact]
+
+    var body: some View {
+        if textSize.isAccessibilitySize {
+            ForEach(facts, id: \.label) { Row(label: $0.label, value: $0.value, first: $0.label == facts.first?.label) }
+        } else {
+            Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 12) {
+                ForEach(Array(stride(from: 0, to: facts.count, by: 3)), id: \.self) { start in
+                    GridRow {
+                        ForEach(start..<start + 3, id: \.self) { if $0 < facts.count { cell(facts[$0]) } else { Color.clear.frame(height: 0) } }   // three columns, however few there are
+                    }
+                }
+            }
+            .padding(.top, 6)
+        }
+    }
+
+    private func cell(_ fact: Fact) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(fact.value).display(32).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
+            Text(fact.label).font(.footnote).foregroundStyle(Theme.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(fact.label), \(fact.value)")
+        .accessibilityIdentifier("my-stat")
     }
 }
 

@@ -17,6 +17,8 @@ struct SeasonData: Decodable, Sendable {
     struct Legacy: Decodable, Sendable { var tier: String; var score: Int; var stats: [Fact]; var facts: [Fact]; var trophies: [CareerData.Trophy] }
     struct Scorer: Decodable, Sendable { var home: Bool; var text: String }
     struct Last: Decodable, Sendable {
+        /// W, D or L for his side. A shoot-out is won or lost.
+        var result: String
         var home: String; var homeId: Int?; var away: String; var awayId: Int?; var hg: Int; var ag: Int; var rating: Double?; var goals: Int; var assists: Int
         var title: String; var status: String; var scorers: [Scorer]; var you: String
         /// The minutes of his own goals and assists: "23', 67'".
@@ -25,6 +27,14 @@ struct SeasonData: Decodable, Sendable {
         var report: String
     }
     struct Stats: Decodable, Equatable, Sendable { var apps: Int; var goals: Int; var assists: Int; var avg: Double? }
+    /// His season next to that of the player he competes with: his total, then both per 90 minutes. best is 0 when he has more, 1 when the other does, nil when they are level or there is nothing to compare.
+    struct Compare: Decodable, Sendable {
+        struct Rival: Decodable, Sendable { var name: String; var full: String }
+        struct Row: Decodable, Sendable { var label: String; var total: String; var per: String; var his: String?; var best: Int? }
+        var games: Int; var minutes: Int; var avg: Double?; var rival: Rival?; var rows: [Row]
+    }
+    /// An unread message that matters.
+    struct Mail: Decodable, Sendable { var id: Int; var title: String; var from: String }
     /// His club shots on half a pitch, 100 by 62 with the goal at the top. The first group is all of them, and the others do not overlap.
     struct Shots: Decodable, Sendable {
         struct Group: Decodable, Sendable { var key: String; var label: String; var shots: Int; var goals: Int; var rate: String? }
@@ -46,6 +56,8 @@ struct SeasonData: Decodable, Sendable {
 
     /// Nil for a goalkeeper and before the first team.
     var shots: Shots?
+    /// Nil outside a season.
+    var compare: Compare?
     var phase: String
     var pending: String?
     var when: String
@@ -64,15 +76,17 @@ struct SeasonData: Decodable, Sendable {
     var next: Fixture?
     /// The badges of the next opponents, up to a whole block of matches, to load before they are needed.
     var ahead: [Int]
-    /// Messages not opened yet.
+    /// How many unread messages matter: offers, injuries, call-ups, his place in the team, a new manager, trophies.
     var unread: Int
+    /// The newest of them.
+    var mail: [Mail]
     var news: [Headline]
 
-    /// Five places to show: the top of the table, or the ones around the player's club when it is further down.
+    /// Three places to show: his club between the one above and the one below, or the first or last three.
     var nearMe: [Place] { Self.near(table) }
 
     static func near(_ table: [Place]) -> [Place] {
-        guard let mine = table.firstIndex(where: \.me), mine >= 5 else { return Array(table.prefix(5)) }
-        return Array(table[max(0, min(mine - 2, table.count - 5))...].prefix(5))
+        let mine = table.firstIndex(where: \.me) ?? 0
+        return Array(table[max(0, min(mine - 1, table.count - 3))...].prefix(3))
     }
 }
