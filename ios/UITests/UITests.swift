@@ -357,15 +357,75 @@ final class UITests: XCTestCase {
         XCTAssertTrue(canPlay(app))
     }
 
-    @MainActor func testRetiringIsConfirmed() throws {
-        let app = launch(["-until", "retire"], waitFor: "Decide later"), retire = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Retire'")).firstMatch
+    @MainActor func testRetiringIsConfirmed() throws { try retiring("retired", size: Self.usual) }
+    @MainActor func testRetiringAtTheLargestTextSize() throws { try retiring("retired-largest", size: Self.largest) }
+
+    /// Then the career is on one page, which is there again after the app was closed.
+    @MainActor private func retiring(_ name: String, size: String) throws {
+        let app = launch(["-until", "retire"], size: size, waitFor: "Decide later"), retire = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Retire'")).firstMatch
         reach(app, retire)
         retire.tap()
         XCTAssertTrue(app.alerts["Retire from football?"].waitForExistence(timeout: 5))
         app.alerts.buttons["Retire"].tap()
         XCTAssertTrue(app.buttons["Decide later"].waitForNonExistence(timeout: 10))
-        XCTAssertTrue(any(app, "note").waitForExistence(timeout: 10))
-        XCTAssertTrue(any(app, "note").label.contains("Your legacy"))
+        let legacy = any(app, "legacy")
+        XCTAssertTrue(legacy.waitForExistence(timeout: 10))
+        XCTAssertNotNil(legacy.label.range(of: "^Test Kid, .+\\. Legacy score \\d+$", options: .regularExpression), legacy.label)
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "legacy-fact").allElementsBoundByIndex.map { String($0.label.prefix { $0 != "," }) }, ["Seasons", "Caps", "Peak overall", "Trophies"])
+        try shoot(app, name, title: "legacy")
+        let new = app.buttons["New career"].firstMatch
+        reach(app, new)
+        new.tap()
+        XCTAssertTrue(app.alerts["Start a new career?"].waitForExistence(timeout: 5), "a new career is not confirmed")
+        app.alerts.buttons["Cancel"].tap()
+        let said = legacy.label
+        XCUIDevice.shared.press(.home)
+        RunLoop.current.run(until: .now + 4)   // it saves on the way out
+        app.terminate()
+        let again = launch(["-career", "saved"], size: size, waitFor: "New career")
+        XCTAssertEqual(any(again, "legacy").label, said, "the page did not come back")
+        reach(again, again.buttons["New career"].firstMatch)
+        again.buttons["New career"].firstMatch.tap()
+        again.alerts.buttons["Replace this career"].tap()
+        XCTAssertTrue(again.buttons["Replace and start"].waitForExistence(timeout: 20))
+    }
+
+    /// From the menu, also before there is a career.
+    @MainActor func testTheCredits() throws {
+        for (name, size) in [("about", Self.usual), ("about-largest", Self.largest)] {
+            let app = launch(["-career", "none"], size: size, waitFor: "Create your player")
+            app.buttons["Your player and settings"].firstMatch.tap()
+            app.buttons["About the data"].firstMatch.tap()
+            XCTAssertTrue(any(app, "credits").waitForExistence(timeout: 10))
+            XCTAssertTrue(any(app, "credits").label.contains("Wikipedia, CC BY-SA"))
+            XCTAssertTrue(app.links["Creative Commons BY-SA 4.0 licence"].exists || app.buttons["Creative Commons BY-SA 4.0 licence"].exists)
+            try shoot(app, name)
+            app.buttons["Close"].firstMatch.tap()
+            XCTAssertTrue(any(app, "credits").waitForNonExistence(timeout: 5))
+        }
+    }
+
+    @MainActor func testMoreAboutAnOffer() throws {
+        for (name, size) in [("offer", Self.usual), ("offer-largest", Self.largest)] {
+            let app = launch(["-until", "offers"], size: size, waitFor: "Decide later")
+            let bid = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'more-' AND label CONTAINS 'Transfer to'")).firstMatch
+            reach(app, bid)
+            bid.tap()
+            XCTAssertTrue(any(app, "offer-fact").waitForExistence(timeout: 5))
+            let facts = app.descendants(matching: .any).matching(identifier: "offer-fact").allElementsBoundByIndex.map(\.label)
+            for (fact, pattern) in zip(facts, ["Change in wage, ([+−]€[\\d.]+k a week \\([+−]\\d+%\\)|None)", "Rank among their earners, \\d+(st|nd|rd|th) of \\d+", "Bids so far, €.+", "They can spend, About €.+"]) {
+                XCTAssertNotNil(fact.range(of: "^\(pattern)$", options: .regularExpression), fact)
+            }
+            XCTAssertEqual(facts.count, 4)
+            for _ in 0..<8 where bid.frame.minY > 200 { drag(app, 130) }
+            if let folder = ProcessInfo.processInfo.environment["SHOTS"], !folder.isEmpty {
+                for page in 1...(size == Self.usual ? 1 : 3) {
+                    RunLoop.current.run(until: .now + 1)
+                    try XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(filePath: folder).appending(path: "\(name)-\(page).png"))
+                    drag(app, 480)
+                }
+            }
+        }
     }
 
     @MainActor func testClosingTheAppInTheMiddleOfADecision() {

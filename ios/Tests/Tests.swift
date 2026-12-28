@@ -82,6 +82,23 @@ struct SaveStoreTests {
         return read
     }
 
+    /// The page of a career that is over, which takes the place of the season.
+    @Test(arguments: [false, true]) func readsTheRetirement(largestText: Bool) async throws {
+        try turnAccessibilityOn()
+        let engine = Engine(store: SaveStore(folder: folder()))
+        await engine.boot()
+        await engine.playDemo(until: "retire")
+        let choice = try #require(try await engine.view("pending") as PendingData?)
+        await engine.act("acc", choice.options.first { $0.kind == "retire" }?.index)
+        let legacy = try #require(engine.season?.legacy), read = try await reading(SeasonView().environment(engine), largestText: largestText, until: ["New career"])
+        for item in read { print("VOICEOVER retired \(largestText ? "largest" : "usual"): \(item)") }
+        #expect(!read.contains(""), "something has no name")
+        let numbers = largestText ? legacy.stats.map { "\($0.label), \($0.value)" } : [legacy.stats.map { "\($0.label) \($0.value)" }.joined(separator: ", ")]
+        let first = ["Test Kid, \(legacy.tier). Legacy score \(legacy.score)"] + numbers + legacy.facts.map { "\($0.label), \($0.value)" } + ["Trophies"]
+        #expect(Array(read.drop { $0 != first[0] }.prefix(first.count)) == first)
+        #expect(!read.contains("Your season"))
+    }
+
     /// The sheets: the title, then each choice as one item, and buttons that say which offer they belong to.
     @Test(arguments: ["academy", "training", "offers", "reinvention", "create"], [false, true]) func readsTheSheets(what: String, largestText: Bool) async throws {
         try turnAccessibilityOn()
@@ -104,6 +121,7 @@ struct SaveStoreTests {
             for stat in choice.stats ?? [] { #expect(read.contains("\(stat.label), \(stat.value)")) }
             if choice.type == "offers" {
                 for offer in choice.options {
+                    #expect(read.contains("More about this offer: " + offer.title) == (offer.more?.isEmpty == false))
                     #expect(read.filter { $0.hasPrefix(offer.title) && $0.hasSuffix(offer.text) }.count == 1, "\(offer.title) is not one item")
                     #expect(read.contains("Reject: " + offer.title) == (offer.canReject == true))
                     #expect(read.contains("Push the bid: " + offer.title) == (offer.canPush == true))
@@ -406,6 +424,10 @@ struct SaveStoreTests {
         #expect(engine.season?.phase == "retired")
         #expect(engine.note?.contains("Your legacy") == true)
         #expect(engine.sheet == nil)
+        let legacy = try #require(engine.season?.legacy)
+        #expect(legacy.stats.map(\.label) == ["Games", "Goals", "Assists"])
+        #expect(legacy.facts.map(\.label) == ["Seasons", "Caps", "Peak overall", "Trophies"])
+        #expect(legacy.trophies.contains { $0.kind == "trophy" })
     }
 
     @Test(arguments: ["rein", "reinx"]) func reinvention(action: String) async throws {

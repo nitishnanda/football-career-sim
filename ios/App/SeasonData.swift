@@ -13,6 +13,8 @@ struct SeasonData: Decodable, Sendable {
         struct Youth: Decodable, Sendable { var apps: Int; var goals: Int; var assists: Int }
         var club: String; var clubId: Int?; var age: Int; var role: String; var ahead: [Rival]; var first: Fixture?; var u18: Youth
     }
+    /// What the whole career was worth, once he has retired.
+    struct Legacy: Decodable, Sendable { var tier: String; var score: Int; var stats: [Fact]; var facts: [Fact]; var trophies: [CareerData.Trophy] }
     struct Scorer: Decodable, Sendable { var home: Bool; var text: String }
     struct Last: Decodable, Sendable {
         var home: String; var homeId: Int?; var away: String; var awayId: Int?; var hg: Int; var ag: Int; var rating: Double?; var goals: Int; var assists: Int
@@ -51,6 +53,7 @@ struct SeasonData: Decodable, Sendable {
     var player: Player
     var check: CheckIn?
     var promotion: Promotion?
+    var legacy: Legacy?
     var last: Last?
     var fitness: String
     var stats: Stats

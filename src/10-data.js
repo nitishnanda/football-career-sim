@@ -1,4 +1,5 @@
 const VER=20;
+const CREDITS='Squads are the 2026–27 rosters as at the close of the summer 2026 window (API-Football), managers are head coaches as of 3 Nov 2026 (Wikipedia, CC BY-SA), and player ratings are derived from Transfermarkt market values up to June 2026, then club strength, caps and age. Ratings are not copied from any game.';   // shown on the website and in the app
 const NTOP=5,CO=['England','Spain','Germany','Italy','France'];
 const CUPN={England:'FA Cup',Spain:'Copa del Rey',Germany:'DFB-Pokal',Italy:'Coppa Italia',France:'Coupe de France'};
 // REAL (data/world.json, built from Wikipedia) is injected by the build: divisions, clubs, managers, grounds, players

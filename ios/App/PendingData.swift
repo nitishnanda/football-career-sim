@@ -10,6 +10,8 @@ struct PendingData: Decodable, Sendable {
         var key: String?; var group: String?; var value: Int?
         // academies and offers
         var kind: String?; var club: String?; var clubId: Int?; var league: String?
+        /// What is behind an offer: the wage against his own, his place among what the club pays, the bids and the money.
+        var more: [Fact]?
         // which buttons an offer has
         var canAccept: Bool?; var canReject: Bool?; var canCounter: Bool?; var canPush: Bool?; var canAsk: Bool?
     }

@@ -16,6 +16,7 @@ struct MatchPage: View {
             .controlSize(.large)
         switch part {
         case .overview:
+            if let mine = match.mine { Card(title: "Your match", inset: .rows) { Tiles(facts: mine.top); ForEach(mine.rest, id: \.label) { Row(label: $0.label, value: $0.value) } } }
             Timeline(match: match)
             Rating(match: match)
             if let touches = match.touches { TouchMap(touches: touches) }

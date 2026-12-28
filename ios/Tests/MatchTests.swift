@@ -59,6 +59,9 @@ import UIKit
                 let line = row.label + ", " + row.shown
                 #expect(read.filter { $0 == line }.count == 1, "\(line) is not one item")
             }
+            let mine = try #require(match.mine), numbers = largestText ? mine.top.map { "\($0.label), \($0.value)" } : [mine.top.map { "\($0.label) \($0.value)" }.joined(separator: ", ")]
+            #expect(mine.top.map(\.label) == ["Shots", "On target", "xG", "xA"])
+            #expect(Array(read.drop { $0 != "Your match" }.dropFirst().prefix(numbers.count + mine.rest.count)) == numbers + mine.rest.map { "\($0.label), \($0.value)" })
             // his own rating opens the card, and the best player has a card of his own under the breakdown
             let best = try #require(match.best)
             let order = ["Your rating", "Your rating, \(breakdown.rating.rating)", breakdown.rows[0].label + ", " + breakdown.rows[0].shown, "How it adds up", "Best on the pitch", "Best on the pitch: \(best.name), \(best.rating.rating)"]

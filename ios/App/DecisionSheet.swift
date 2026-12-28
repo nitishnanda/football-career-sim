@@ -194,6 +194,15 @@ private struct Offer: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel([offer.title, offer.league, offer.text].compactMap(\.self).joined(separator: ", "))
                 .accessibilityIdentifier("offer-\(offer.index ?? 0)")
+                if let more = offer.more, !more.isEmpty {
+                    DisclosureGroup {
+                        VStack(spacing: 0) { ForEach(more, id: \.label) { Row(label: $0.label, value: $0.value).accessibilityIdentifier("offer-fact") } }
+                    } label: {
+                        Text("More about this offer").foregroundStyle(Theme.accent).multilineTextAlignment(.leading).frame(minHeight: Theme.tap)
+                            .accessibilityLabel("More about this offer: " + offer.title).accessibilityInputLabels(["More about this offer"]).accessibilityIdentifier("more-\(offer.index ?? 0)")
+                    }
+                    .tint(Theme.accent)
+                }
                 if offer.canAccept == true { button(offer.kind == "retire" ? "Retire" : "Accept", "acc", quiet: offer.kind == "retire") { accept(offer) } }
                 let more = [("Push the bid", "push", offer.canPush), ("Ask to leave", "ask", offer.canAsk), ("Counter on wages", "ctr", offer.canCounter), ("Reject", "rej", offer.canReject)].filter { $0.2 == true }
                 if !more.isEmpty {

@@ -21,8 +21,8 @@ const SHAPE={
   stats:{keeper:'b',since:'s?',total:LINE,sections:[{key:'s',title:'s',rows:[LINE],before:['?',LINE]}],records:[{label:'s',value:'s',text:'s?'}]},
   inbox:{unread:'n',messages:[MAIL],decisions:[{text:'s',when:'s'}]},message:MAIL,
   match:{touches:['?',{side:'s?',touches:[SPOT],goals:[Object.assign({minute:'s'},SPOT)],assists:[Object.assign({minute:'s'},SPOT)],shots:[SPOT],facts:'K'}],score:SCORE,ticks:[{at:'n',label:'s'}],on:['?',{from:'n',to:'n'}],events:[{at:'n',minute:'s',kind:'s',home:'b?',title:'s',text:'s?',score:'s?',me:'b',assisted:'b'}],best:['?',{name:'s',rating:'n',me:'b'}],verdict:['?',{name:'s',text:'s'}],warnings:['s'],
-    breakdown:['?',{rows:[{label:'s',score:'n',shown:'s',sum:'s',points:'s'}],extra:'s?',kept:'b',rating:'n'}],teams:[{name:'s',clubNo:'n?',clubId:'n?',home:'b',men:[{id:'n?',name:'s',pos:'s',job:'s',sub:'b',rating:'n',text:'s',did:'s?',me:'b'}]}],stats:[{label:'s',home:'s',away:'s',share:'n'}]},
-  season:{shots:['?',SHOTS],phase:'s',pending:'s?',when:'s',league:'s?',fitness:'s',focuses:[{name:'s?',options:[{key:'s',label:'s'}]}],player:{name:'s',club:'s',clubId:'n?',pos:'s',age:'n',ovr:'n',gain:'n?',role:'s'},check:['?',{text:'s'}],promotion:['?',{club:'s',clubId:'n?',age:'n',role:'s',ahead:[{name:'s',ovr:'n'}],first:['?',FIX],u18:{apps:'n',goals:'n',assists:'n'}}],
+    mine:['?',{top:'K',rest:'K'}],breakdown:['?',{rows:[{label:'s',score:'n',shown:'s',sum:'s',points:'s'}],extra:'s?',kept:'b',rating:'n'}],teams:[{name:'s',clubNo:'n?',clubId:'n?',home:'b',men:[{id:'n?',name:'s',pos:'s',job:'s',sub:'b',rating:'n',text:'s',did:'s?',me:'b'}]}],stats:[{label:'s',home:'s',away:'s',share:'n'}]},
+  season:{shots:['?',SHOTS],phase:'s',pending:'s?',when:'s',league:'s?',fitness:'s',focuses:[{name:'s?',options:[{key:'s',label:'s'}]}],player:{name:'s',club:'s',clubId:'n?',pos:'s',age:'n',ovr:'n',gain:'n?',role:'s'},check:['?',{text:'s'}],promotion:['?',{club:'s',clubId:'n?',age:'n',role:'s',ahead:[{name:'s',ovr:'n'}],first:['?',FIX],u18:{apps:'n',goals:'n',assists:'n'}}],legacy:['?',{tier:'s',score:'n',stats:'K',facts:'K',trophies:[{key:'s',name:'s',kind:'s',count:'n',won:[{league:'s?',seasons:['s']}]}]}],
     last:['?',SCORE],stats:{apps:'n',goals:'n',assists:'n',avg:'n?'},focus:['?',{key:'s',label:'s'}],
     recent:[{opp:'s',oppId:'n?',comp:'s',home:'b',neutral:'b',gf:'n',ga:'n',result:'s',rating:'n?',goals:'n',assists:'n',note:'s',report:'s?'}],table:[{pos:'n',club:'s',clubId:'n?',p:'n',gd:'n',pts:'n',me:'b'}],next:['?',FIX],ahead:['n'],unread:'n',news:[{kind:'s',text:'s',when:'s'}]},
   team:{youth:'b',inYouth:'b',club:'s',clubNo:'n?',clubId:'n?',summary:'s?',manager:'s?',board:'s?',ground:'s?',spot:['?',{verb:'s',men:[{id:'n?',name:'s',full:'s',me:'b',ovr:'n',avg:'n?',goals:'n',starts:'n'}]}],
@@ -379,6 +379,10 @@ const tests={
         if(t.clubNo!==null)assert.equal(G.view('club',{id:t.clubNo}).name,t.name.replace(/ U18$/,''));
       }
       const me=m.teams.flatMap(t=>t.men).filter(x=>x.me);assert.equal(me.length,l.rating===null?0:1);if(me.length){assert.equal(me[0].rating,l.rating);assert.equal(me[0].pos,'LW');assert.equal(me[0].id,null)}
+      // my own numbers
+      assert.equal(m.mine===null,l.rating===null,at);
+      if(m.mine){const v=Object.fromEntries(m.mine.top.concat(m.mine.rest).map(x=>[x.label,x.value]));assert.deepEqual(Object.keys(v),['Shots','On target','xG','xA','Key passes','Passes completed','Dribbles completed']);
+        assert.ok(+v.Shots>=+v['On target']&&+v['On target']>=l.goals&&+v['Key passes']>=l.assists,at);assert.match(v.xG,/^\d\.\d\d$/);for(const k of['Passes completed','Dribbles completed']){const[a,b]=v[k].split(' of ').map(Number);assert.ok(a<=b,k+' '+v[k])}}
       // the team stats
       const stat=k=>m.stats.find(x=>x.label===k);assert.deepEqual(m.stats.map(x=>x.label),['Possession','Shots','Shots on target','Expected goals','Corners','Fouls','Yellow cards']);
       assert.equal(parseInt(stat('Possession').home)+parseInt(stat('Possession').away),100);assert.match(stat('Expected goals').home,/^\d\.\d\d$/);assert.ok(+stat('Shots on target').home>=l.hg&&+stat('Shots on target').away>=l.ag);
@@ -403,6 +407,36 @@ const tests={
     // a save from before the line-ups and stats were kept
     Object.assign(st().hist[0],{lu:null,ts:null,len:null,iv:null,motm:null});const bare=plain(G.view('match'),'bare');shape(bare,SHAPE.match,'match');assert.deepEqual([bare.teams.map(t=>t.men.length),bare.stats,bare.best],[[0,0],[],null]);
     const H=engine();assert.equal(H.load(G.save()),true);assert.deepEqual(H.view('match',{key}).score,old.score);
+  },
+  'my numbers in a match are those of my position, and add up to the season'(){
+    for(const[pos,want]of[['GK',['Saves','Goals conceded','Passes completed']],['CB',['Tackles','Interceptions','Passes completed','Dribbles completed']],['DM',['Tackles','Interceptions','Passes completed','Dribbles completed']],['CM',['Shots','On target','xG','xA','Key passes','Passes completed','Dribbles completed']]]){
+      const{G,st}=new Function(js+'\nreturn{G:GAME,st:()=>ST}')();G.start({name:'Mine',nat:'England',pos,tier:3,seed:'mine'});toPro(G);let n=0,seen=0,was=null;const sum={},key={Saves:'sv',Tackles:'tk',Interceptions:'ic',Shots:'sh','On target':'sot','Key passes':'kp'};
+      while(n++<200&&!(G.view('pending')&&G.view('pending').type==='offers')){
+        const p=G.view('pending');if(p){answer(G,p,stay);continue}
+        G.act('next');const m=G.view('match');if(!m||!m.mine||m.score.report===was)continue;was=m.score.report;const all=m.mine.top.concat(m.mine.rest);assert.deepEqual(all.map(x=>x.label),want,pos);seen++;
+        for(const x of all)if(key[x.label])sum[key[x.label]]=(sum[key[x.label]]||0)+ +x.value;
+        if(pos==='GK'&&m.on.from===0&&m.on.to===1){const home=m.teams[0].men.some(x=>x.me);assert.equal(+all[1].value,home?m.score.ag:m.score.hg,'goals conceded')}
+      }
+      const ss=st().me.ss,total=k=>Object.values(ss).reduce((t,x)=>t+(x&&x[k]||0),0);assert.ok(seen>5,pos+' '+seen);for(const k in sum)assert.equal(sum[k],total(k),pos+' '+k);
+    }
+  },
+  'an offer says how it compares with now, and a career that is over keeps its page'(){
+    const G=engine();assert.match(G.view('about').text,/Wikipedia, CC BY-SA/);G.start({name:'Offers',nat:'Brazil',pos:'W',side:'L',tier:2,seed:'wing'});toPro(G);const saw=new Set();let n=0;
+    while(G.view('season').phase!=='retired'){
+      assert.ok(++n<400,'stuck');const p=G.view('pending');assert.equal(G.view('season').legacy,null);if(!p){G.act('ssn');continue}if(p.type!=='offers'){answer(G,p,stay);continue}
+      const wage=G.view('career').contract.wage,look=()=>{for(const o of G.view('pending').options){
+        const v=Object.fromEntries(o.more.map(x=>[x.label,x.value]));if(o.kind==='retire'){assert.deepEqual(o.more,[]);continue}
+        const[a,b]=v['Rank among their earners'].match(/^(\d+)\w\w of (\d+)$/).slice(1).map(Number);assert.ok(a>=1&&a<=b);
+        const w=v['Change in wage'];assert.equal(w!==undefined,!!wage&&o.kind!=='keep'&&!(o.kind==='return'&&o.wage===wage&&w===undefined),o.kind);if(w&&w!=='None'){assert.match(w,/^[+−]€[\d.]+k a week \([+−]\d+%\)$/);assert.equal(w[0],o.wage>wage?'+':'−');assert.ok(Math.abs(+w.match(/€([\d.]+)/)[1]-Math.abs(o.wage-wage))<.06);saw.add(w[0])}
+        assert.equal('They can spend'in v,o.kind==='transfer');if(v['Bids so far']){const L=v['Bids so far'].replace(' (their limit)','').split(', ');assert.equal(L[L.length-1],o.fee);assert.equal(v['Bids so far'].includes('limit')&&o.canPush,false);saw.add(L.length>1?'bids':'bid')}
+      }};
+      look();const push=G.view('pending').options.find(o=>o.canPush);if(push){G.act('push',{v:push.index});look()}
+      const o=G.view('pending').options;G.act('acc',{v:(o.find(x=>x.kind==='retire')||{index:stay(G.view('pending'))}).index});
+    }
+    for(const x of['+','−','bid','bids'])assert.ok(saw.has(x),x+' never seen');
+    const x=G.view('season').legacy,c=G.view('career'),f=Object.fromEntries(x.stats.concat(x.facts).map(y=>[y.label,+y.value]));shape(x,SHAPE.season.legacy[1],'legacy');
+    assert.deepEqual([f.Games,f.Goals,f.Assists,f.Caps,f.Trophies],[c.club.apps,c.club.goals,c.club.assists,c.country.caps,c.trophies.filter(t=>t.kind==='trophy').reduce((t,y)=>t+y.count,0)]);assert.ok(f['Peak overall']>=c.ovr&&f.Seasons>10&&x.tier);
+    const H=engine();assert.equal(H.load(G.save()),true);assert.deepEqual(H.view('season').legacy,x,'gone after closing the app');
   },
   'the touch map: my goals and assists are on it, and a wide player is on his own flank'(){
     let missed=0;

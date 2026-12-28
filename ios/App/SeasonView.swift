@@ -7,7 +7,9 @@ struct SeasonView: View {
 
     var body: some View {
         Screen(title: "Season", subtitle: engine.season?.when, titleMode: .inlineLarge, unread: engine.season?.unread) {
-            if let season = engine.season {
+            if let season = engine.season, let legacy = season.legacy {
+                RetiredView(name: season.player.name, legacy: legacy)
+            } else if let season = engine.season {
                 PlayerCard(player: season.player, inTeam: season.phase == "play")
                 if engine.sheet == nil { NoteCard() }
                 if season.pending != nil { WaitingCard() }

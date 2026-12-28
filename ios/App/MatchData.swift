@@ -10,6 +10,8 @@ struct MatchData: Decodable, Sendable {
     struct Verdict: Decodable, Sendable { var name: String; var text: String }
     /// One side of his game: a score from -1 to 1, how it is worked out, and what it adds to the rating.
     struct Side: Decodable, Sendable { var label: String; var score: Double; var shown: String; var sum: String; var points: String }
+    /// His numbers that matter in his position: a few to show large, then the rest.
+    struct Mine: Decodable, Sendable { var top: [Fact]; var rest: [Fact] }
     struct Breakdown: Decodable, Sendable { var rows: [Side]; var extra: String?; var kept: Bool; var rating: Double }
     /// Without an id he has no page, or he is the player himself. did is the part of the player's text with his goals and assists.
     struct Man: Decodable, Sendable { var id: Int?; var name: String; var pos: String; var job: String; var sub: Bool; var rating: Double; var text: String; var did: String?; var me: Bool }
@@ -33,6 +35,8 @@ struct MatchData: Decodable, Sendable {
     var best: Best?
     var verdict: Verdict?
     var warnings: [String]
+    /// Nil when he did not play.
+    var mine: Mine?
     var breakdown: Breakdown?
     /// Nil when he did not play.
     var touches: Touches?

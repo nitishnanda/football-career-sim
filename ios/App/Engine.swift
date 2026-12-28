@@ -35,7 +35,7 @@ final class Engine: NSObject {
     struct Finished: Equatable { var count = 0; var shone = false }
     /// The sheet that is open. A decision opens its own; closing it leaves the decision waiting.
     var sheet: Sheet?
-    enum Sheet: String, Identifiable { case create, decision, club, country, promotion; var id: Self { self } }
+    enum Sheet: String, Identifiable { case create, decision, club, country, promotion, about; var id: Self { self } }
     /// Something to tell the player, shown as an alert.
     var message: String?
 

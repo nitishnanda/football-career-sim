@@ -25,7 +25,7 @@ struct RootView: View {
         .preferredColorScheme(.dark)
         .fullScreenCover(isPresented: Binding { engine.sheet == .promotion } set: { _ in }) { if let promotion = engine.season?.promotion { FirstTeamView(promotion: promotion) } }
         .sheet(item: Binding { engine.sheet == .promotion ? nil : engine.sheet } set: { engine.sheet = $0 }) { sheet in
-            Group { switch sheet { case .create: CreateSheet(); case .decision: DecisionSheet(); case .club: StatsSheet(title: "Club career", of: "club"); case .country: StatsSheet(title: "My country", of: "country"); case .promotion: EmptyView() } }.tint(Theme.accent).preferredColorScheme(.dark)
+            Group { switch sheet { case .create: CreateSheet(); case .decision: DecisionSheet(); case .club: StatsSheet(title: "Club career", of: "club"); case .country: StatsSheet(title: "My country", of: "country"); case .about: AboutSheet(); case .promotion: EmptyView() } }.tint(Theme.accent).preferredColorScheme(.dark)
         }
         .modifier(Messages(active: engine.sheet == nil))
         .task(id: engine.season?.ahead) { await Badges.shared.load(ahead: engine.season?.ahead ?? []) }
