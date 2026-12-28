@@ -6,6 +6,10 @@ struct RootView: View {
     @Environment(Engine.self) private var engine
     @Environment(\.dynamicTypeSize) private var textSize
     @State private var tab = Launch.tab
+    @AppStorage("look") private var look = Look.bold
+
+    /// The block with the next match is on the screen.
+    private var blocked: Bool { tab == .season && engine.nextShown }
 
     var body: some View {
         @Bindable var engine = engine
@@ -18,8 +22,8 @@ struct RootView: View {
                 Tab("Career", systemImage: "chart.line.uptrend.xyaxis", value: .career) { CareerView() }
                 Tab(value: .search, role: .search) { SearchView() }
             }
-            .tabBarMinimizeBehavior(.onScrollDown)
-            .tabViewBottomAccessory { NextMatchBar(textSize: textSize) }
+            .tabBarMinimizeBehavior(blocked ? .never : .onScrollDown)   // or it can stay small at the top of the page, when the bar goes in the middle of a scroll
+            .modifier(PlayBar(shown: engine.season?.phase != "retired" && !blocked, textSize: textSize))
         }
         .tint(Theme.accent)
         .preferredColorScheme(.dark)
@@ -30,7 +34,25 @@ struct RootView: View {
         .modifier(Messages(active: engine.sheet == nil))
         .task(id: engine.season?.ahead) { await Badges.shared.load(ahead: engine.season?.ahead ?? []) }
         .sensoryFeedback(trigger: engine.finished) { $1.shone ? .success : .impact(weight: .light) }
+        .environment(\.look, look)
     }
+}
+
+/// The bar, where it has something to add. iOS 26.0 cannot hide it for a moment, so there it only goes for good, once he has retired.
+private struct PlayBar: ViewModifier {
+    @Environment(Engine.self) private var engine
+    let shown: Bool
+    let textSize: DynamicTypeSize
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.1, *) { content.tabViewBottomAccessory(isEnabled: shown) { NextMatchBar(textSize: textSize) } }
+        else if engine.season?.phase == "retired" { content }
+        else { content.tabViewBottomAccessory { NextMatchBar(textSize: textSize) } }
+    }
+}
+
+extension Engine {
+    var canPlay: Bool { status == .ready && !busy && season?.phase == "play" && season?.pending == nil }
 }
 
 /// The bar above the tab bar: the next match, with play and skip, or a way back to a decision that is waiting. Next to a minimised tab bar there is no room for skip.
@@ -85,7 +107,7 @@ struct NextMatchBar: View {
     /// Whether there is room for the second line.
     private var roomy: Bool { placement != .inline && !textSize.isAccessibilitySize }
 
-    private var canPlay: Bool { engine.status == .ready && !engine.busy && engine.season?.phase == "play" && engine.season?.pending == nil }
+    private var canPlay: Bool { engine.canPlay }
 
     /// Nil while a decision is waiting.
     private var next: Fixture? { engine.season?.pending == nil ? engine.season?.next : nil }

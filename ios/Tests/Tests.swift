@@ -40,10 +40,10 @@ struct SaveStoreTests {
         #expect(ClubBadge.logo(nil, show: true) == nil)
     }
 
-    @Test func theTableShowsFivePlacesWithThePlayersClubInThem() {
-        for (mine, first) in [(1, 1), (5, 1), (6, 4), (12, 10), (19, 16), (20, 16)] {
+    @Test func theTableShowsThreePlacesWithThePlayersClubInThem() {
+        for (mine, first) in [(1, 1), (2, 1), (3, 2), (12, 11), (19, 18), (20, 18)] {
             let table = (1...20).map { SeasonData.Place(pos: $0, club: "Club \($0)", gd: 0, pts: 0, me: $0 == mine) }
-            #expect(SeasonData.near(table).map(\.pos) == Array(first..<first + 5), "place \(mine)")
+            #expect(SeasonData.near(table).map(\.pos) == Array(first..<first + 3), "place \(mine)")
         }
     }
 }
@@ -96,7 +96,7 @@ struct SaveStoreTests {
         let numbers = largestText ? legacy.stats.map { "\($0.label), \($0.value)" } : [legacy.stats.map { "\($0.label) \($0.value)" }.joined(separator: ", ")]
         let first = ["Test Kid, \(legacy.tier). Legacy score \(legacy.score)"] + numbers + legacy.facts.map { "\($0.label), \($0.value)" } + ["Trophies"]
         #expect(Array(read.drop { $0 != first[0] }.prefix(first.count)) == first)
-        #expect(!read.contains("Your season"))
+        #expect(!read.contains("This season") && !read.contains { $0.hasPrefix("Play next match") })
     }
 
     /// The sheets: the title, then each choice as one item, and buttons that say which offer they belong to.
@@ -106,7 +106,7 @@ struct SaveStoreTests {
         await engine.boot()
         let read: [String]
         if what == "create" {
-            read = try await reading(CreateSheet().environment(engine), largestText: largestText, until: ["Era", "Start career"])
+            read = try await reading(CreateSheet().environment(engine), largestText: largestText, until: ["Era", "Height", "Start career"])
             for item in ["Create your player", "Name", "Nationality", "Position", "Foot", "Height", "Build", "Start career"] { #expect(read.contains(item), "\(item) is missing from \(read)") }
             #expect(read.contains { $0.hasPrefix("Surprise me, A hidden style") })
         } else {
@@ -139,12 +139,17 @@ struct SaveStoreTests {
         await engine.playDemo()
         let read = try await reading(SeasonView().environment(engine), largestText: largestText, until: ["Recent matches", "Around the leagues"])
         for item in read { print("VOICEOVER \(largestText ? "largest" : "usual"): \(item)") }
-        let stats = largestText ? ["Apps, \\d+", "Goals, \\d+", "Assists, \\d+", "Rating, .+"] : ["Apps \\d+, goals \\d+, assists \\d+, average rating [\\d.]+"]
+        let season = try #require(engine.season), compare = try #require(season.compare), ratings = season.recent.prefix(10)
         let match = "(Won|Drew|Lost) \\d+ to \\d+ against .+\\. (Your rating [\\d.]+|No rating)"
         let place = "Number \\d+, .+, \\d+ points, goal difference [+-]?\\d+(\\. Your club)?"
-        let expected = ["20\\d\\d/\\d\\d · Matchday \\d+ of 38", "Test Kid, overall \\d+, Age \\d+, ST, .+, (Starter|Rotation|Squad player), .+ this season", "Last match, .+", "You .+", "Match report", "Your season"] + stats + ["Fitness, .+", "Training focus", "Shot map", "All", "Box", "Outside", "Headers", "Drawing of your shots"]
+        let expected = ["20\\d\\d/\\d\\d · Matchday \\d+ of 38", "Test Kid, overall \\d+, Age \\d+, ST, .+, (Starter|Rotation|Squad player), .+ this season(, (Injured, .+ out|Suspended))?", "Play next match: .+", "Skip ahead", "Last match, .+\\. You .+\\. Match report"]
+            + (season.check == nil ? [] : ["Training check-in", "You have .+", "You are training .+", "Training focus"])
+            + (season.mail.isEmpty ? [] : ["Messages"] + Array(repeating: ".+, (Club|National team|Medical staff|Your agent)", count: season.mail.count))
+            + ["Your last \\d+ ratings"] + Array(repeating: ".+, (your rating [\\d.]+|no rating)", count: ratings.count)
+            + ["This season", "\\d+ games?, \\d+ minutes(, average rating [\\d.]+)?"] + Array(repeating: ".+, \\d+ in total, [\\d.]+ per 90 minutes(\\. .+, [\\d.]+ per 90 minutes)?(\\. .+ (is|are) better)?", count: compare.rows.count)
+            + ["Premier League"] + Array(repeating: place, count: 3) + ["Training", "Fitness, .+", "Training focus", "Shot map", "All", "Box", "Outside", "Headers", "Drawing of your shots"]
             + (largestText ? ["Shots, \\d+", "Goals, \\d+", "Scored, [\\d.]+%"] : ["Shots \\d+, Goals \\d+, Scored [\\d.]+%"]) + ["Recent matches"]
-            + Array(repeating: match, count: 4) + ["Show the last \\d+", "Premier League"] + Array(repeating: place, count: 5)
+            + Array(repeating: match, count: 4) + ["Show the last \\d+"]
             + ["Around the leagues"] + Array(repeating: "\\S.+\\. 20\\d\\d/\\d\\d(, Week \\d+)?", count: 5) + ["Show the last \\d+"]
         let start = try #require(read.firstIndex { $0.contains("Matchday") && $0.hasPrefix("20") }, "\(read)")
         let found = Array(read[start...].prefix(expected.count))

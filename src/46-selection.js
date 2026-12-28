@@ -11,7 +11,7 @@ function selData(cl=ST.me.cl,fresh){
   if(sided){const ob=L.find(p=>p.sd!==me.sd);L=L.filter(p=>p!==ob)}
   L=L.slice(0,k+4);
   const rows=L.map(p=>{const av=p.ap?p.rs/p.ap:null,gr=p.ap?(p.g+p.a)/p.ap:0;return{p,ovr:p.ovr,avg:av,ga:gr,ap:p.ap,sel:f(p.ovr,av,p.ap,gr)+1.2-(sided&&p.sd!==me.sd?SWAPM:0)}}).sort((a,b)=>b.sel-a.sel);
-  const mySel=f(me.ovr,avg,ap,ga)+((me.trust||60)-60)*.04;
+  const mySel=f(me.ovr,avg,ap,ga)+((me.trust||60)-60)*.08;
   const gate=rows[k-1]?rows[k-1].sel:mySel-6,margin=mySel-gate,rank=rows.filter(r=>r.sel>mySel).length+1;
   const ps=clamp(.5+.12*margin,.03,.97);
   return{k,rows,mySel,margin,rank,ps,gate,me:{ovr:me.ovr,avg,ga,ap,mn:clubSS(me,'mn'),st:clubSS(me,'st')}};

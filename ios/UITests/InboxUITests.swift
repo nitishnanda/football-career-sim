@@ -36,10 +36,12 @@ final class InboxUITests: XCTestCase {
         more.tap()
 
         // the list
-        let count = try XCTUnwrap(Int(spoken().filter(\.isNumber)), "the button says \(spoken())")
-        XCTAssertGreaterThan(count, 5)
+        let matter = try XCTUnwrap(Int(spoken().filter(\.isNumber)), "the button says \(spoken())")
+        reach(app, app.buttons["last-match"].firstMatch)   // the page is long, and the button is in the bar
         open.tap()
-        titled("Inbox, \(count) unread")
+        titled("Inbox, \\d+ unread")
+        let count = try XCTUnwrap(Int(title.label.filter(\.isNumber)))
+        XCTAssertGreaterThan(count, matter, "the badge counts everything")
         XCTAssertEqual(all("message").count, 10)
         for message in all("message") { XCTAssertNotNil(message.label.range(of: "^(Unread\\. )?.+\\. (Club|National team|Medical staff|Your agent), 20\\d\\d/\\d\\d(, Week \\d+)?$", options: .regularExpression), message.label) }
         XCTAssertFalse(all("past-decision").isEmpty)

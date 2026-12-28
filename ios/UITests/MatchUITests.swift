@@ -25,12 +25,12 @@ final class MatchUITests: XCTestCase {
 
         // from the last match
         let last = try XCTUnwrap(all("last-match").first).label
-        reach(app, app.buttons["match-report"].firstMatch)
-        app.buttons["match-report"].firstMatch.tap()
+        reach(app, app.buttons["last-match"].firstMatch)
+        app.buttons["last-match"].firstMatch.tap()
         XCTAssertTrue(title.waitForExistence(timeout: 20))
         XCTAssertTrue(score.waitForExistence(timeout: 10))
         func result(_ label: String) -> [String] { Array(label.components(separatedBy: ". ").dropFirst()) }
-        XCTAssertEqual(result(score.label), result(last), "the report is of another match")
+        XCTAssertEqual(result(last).starts(with: result(score.label)), true, "the report is of another match: \(last)")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(title.waitForNonExistence(timeout: 10))
 
@@ -49,6 +49,7 @@ final class MatchUITests: XCTestCase {
         continueAfterFailure = true   // the pictures help to see what is wrong
 
         XCTAssertTrue(app.staticTexts["Your match"].exists)
+        check("my-stat", 3...7, "[A-Zx][A-Za-z ]+, .+")
         check("event", 0...20, "[\\d+]+ minutes?, (goal for .+, .+\\. \\d+ to \\d+|You .+)")
         check("side", 5...5, "(Impact|Shooting|Passing|Dribbling|Defending), [+−]\\d\\.\\d\\d")
         check("my-rating", 1...1, "Your rating, [\\d.]+")

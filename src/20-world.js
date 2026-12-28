@@ -72,14 +72,22 @@ const MINSQ={GK:2,CB:3,FB:3,DM:1,CM:2,AM:1,W:3,ST:2};
 const DON={CB:['FB','DM','CM'],FB:['W','CB','DM','CM'],DM:['CM','CB','AM'],CM:['DM','AM','W'],AM:['CM','W','ST'],W:['AM','ST','FB','CM'],ST:['W','AM'],GK:[]};
 const TM={1:75,2:66,3:59,4:54},TS={1:5.5,2:3.5,3:3,4:2.8},CADJ={England:1.5,Spain:.5,Germany:0,Italy:0,France:-1.5};
 
+// first names and surnames of today's real players of a country, for when the short lists have run out. Nobody gets a real player's full name
+let _WN=null;
+function wideNames(nat){
+  if(!_WN){_WN={all:[[],[]]};for(const c of REAL.clubs)for(const[t,,,,n]of c.players){const w=t.replace(/\s*\(.*\)$/,'').split(' ');if(w.length!==2||/\./.test(t))continue;for(const k of[n,'all']){const x=_WN[k]=_WN[k]||[[],[]];x[0].push(w[0]);x[1].push(w[1])}}}
+  const x=_WN[nat];return x&&x[0].length>=40?x:_WN.all;
+}
+let _RN=null;
+const realNames=()=>_RN||(_RN=[...new Set(REAL.clubs.concat(...Object.values(REAL.hist||{}).map(h=>Object.values(h).map(c=>({players:c.p})))).flatMap(c=>c.players.map(p=>p[0])))]);
 function addPlayer(g,c,pos,ovr,age,pa,real){
   const W=ST.W,id=W.free.length?W.free.pop():W.pl.length;
   let n,nat;
   if(real){n=real.n;nat=real.nat}
   else{nat=g.chance(.5)?LGN[c.lg].nat:g.pick(NATS)[0];const pl=POOLS[poolOf(nat)];n=g.pick(pl[0])+' '+g.pick(pl[1]);
-    const nm=W._nm||(W._nm=new Set(W.pl.filter(Boolean).map(x=>x.n)));
+    const nm=W._nm||(W._nm=new Set(realNames().concat(W.pl.filter(Boolean).map(x=>x.n))));
     for(let t=0;nm.has(n)&&t<14;t++)n=g.pick(pl[0])+' '+g.pick(pl[1]);
-    if(nm.has(n))n+=' '+String.fromCharCode(65+g.int(0,25))+'.';
+    while(nm.has(n)){const w=wideNames(nat);n=g.pick(w[0])+' '+g.pick(w[1])}
     nm.add(n)}
   const sh=[pkShiftOf(n),tkShiftOf(n),iqShiftOf(n)],p={id,n,nat,pos,age,pks:sh[0],tks:sh[1],iqs:sh[2],pa:Math.round((pa||ovr/fAge(age,pos,null,sh))*10)/10,dv:0,ovr,cl:c.id,g:0,a:0,ap:0,rs:0,eg:0,cs:0,pk:age>=29?Math.min(ovr+12,Math.round(ovr/fAge(age,pos,null,sh))):ovr,sd:undefined,fl:undefined,fk:undefined,gs:null,asr:null,pf:null,gm:null,mn:0,st:0,x:[],zp:0,o0:null,ovf:null,ce:null,wg:null,jn:null,_sfa:null,_sf:1};   // every field a player can ever have is listed here, in one order, so the engine can read players fast. pk: best rating reached (estimated for veterans at the start)
   if(SIDED[pos])p.sd=(real&&real.sd)||pickSide(c,n,pos);
@@ -160,13 +168,33 @@ function assignSides(arr){
 const POSALT={'Ben White':['FB'],'Jurriën Timber':['CB'],'Trent Alexander-Arnold':['CM'],'Joshua Kimmich':['FB','CM'],'João Cancelo':['FB'],'Kyle Walker':['CB'],'Reece James':['CM'],'Rico Lewis':['CM'],'Oleksandr Zinchenko':['CM'],"Nico O'Reilly":['W'],'Marc Cucurella':['CB'],'Alphonso Davies':['W'],'Jeremie Frimpong':['W'],'Lewis Hall':['CM'],'Matheus Nunes':['CM'],'Rayan Aït-Nouri':['W'],'Declan Rice':['DM'],'Martin Ødegaard':['CM'],'Bernardo Silva':['W','AM'],'Phil Foden':['W'],'Kai Havertz':['ST'],'Julián Álvarez':['AM'],'Marcus Thuram':['W'],'Kylian Mbappé':['W'],'Ousmane Dembélé':['ST'],'Gabriel Jesus':['W'],'Eberechi Eze':['W'],'Ryan Gravenberch':['CM'],'Martín Zubimendi':['CM'],'Aurélien Tchouaméni':['CB'],'Eduardo Camavinga':['FB'],'Federico Valverde':['FB','W'],'Jules Koundé':['FB'],'Cole Palmer':['W'],'Alexis Mac Allister':['DM'],'Moisés Caicedo':['DM'],'Enzo Fernández':['DM'],'Sandro Tonali':['DM'],'Bruno Guimarães':['DM'],'Rodri':['CM'],'Pedri':['AM'],'Florian Wirtz':['W'],'Jamal Musiala':['W'],'Luis Díaz':['ST'],'Bryan Mbeumo':['ST']};
 let _PA=null;
 const canSwitch=(x,pos)=>{if(x.pos==='CM'&&(pos==='AM'||pos==='DM'))return true;if(!_PA){_PA={};for(const k in POSALT)_PA[norm0(k)]=POSALT[k]}const a=_PA[norm0(x.n||'')];return!!a&&a.includes(pos)};
+/* What a market value (EUR m) says about a rating. Values were much lower in the past: in 2013 the tenth most valuable player was worth 45, in 2026 130. So in a season
+   with real squads a player gets the rating that his place among the players of the five top divisions has in a 2026 start (TOPR: place, rating).
+   Careers from before this (no ST.hs) keep the old scale, or his own overall would fall behind everyone else's. */
+const TOPR=[[1,91],[3,89],[10,86],[20,84],[50,82],[100,79.5],[200,77],[300,75],[500,73],[800,70],[1200,66.3],[1600,63.3],[2000,61]];
+const rawRating=(v,age,pos)=>65+.9*Math.log(Math.max(v,.05)/5)/.155-Math.max(0,24-age)*.9+(pos==='GK'?3:0);
+const _VS={};
+function valScale(y){
+  if(_VS[y])return _VS[y];
+  const a=Object.values(REAL.hist[y]).flatMap(c=>c.p.filter(p=>p[4]>0).map(p=>rawRating(p[4],y-p[2],p[1]))).sort((x,z)=>z-x);
+  return _VS[y]=TOPR.filter(([r])=>r<=a.length).map(([r,t])=>[a[r-1],t]);
+}
+function valRating(v,age,pos,y=ST.season){
+  const r=rawRating(v,age,pos);if(!ST.hs||!REAL.hist||!REAL.hist[y])return r;
+  const S=valScale(y),i=S.findIndex(([a])=>r>=a);
+  if(i<=0){const[a,t]=S[i?S.length-1:0];return t+r-a}
+  const[a,ta]=S[i-1],[b,tb]=S[i];return tb+(ta-tb)*(r-b)/(a-b||1);
+}
+// the level of a real squad of the past: its best 14 by value
+const realBase=(L,y=ST.season)=>avgOf(L.map(([,pos,by,,v])=>valRating(v,y-by,pos,y)).sort((a,b)=>b-a).slice(0,14));
 // real squad -> ratings. Order within a position by caps, squad number and age; ratings hang off club strength.
 function addReal(g,c,list){
   const L=list.map(([t,d,pos,by,nat,caps,no,v,m,pid,gs,asr,pf,evm])=>({gs,asr,pf,evm:evm||0,fx:pid!==0&&hasPosFix(t.replace(/\s*\(.*\)$/,'')),n:t.replace(/\s*\(.*\)$/,''),pos:pid!==0?posFix(t.replace(/\s*\(.*\)$/,''),pos):pos,age:clamp(ST.season-by,16,42),nat:nat==='United States'?'USA':(nat||LGN[c.lg].nat),caps,v:v||0,m:m||0,q:caps+(v||0)*2+(m||0)/20+(no>0&&no<=11?12:no>0&&no<=25?6:0)}));
   L.forEach(x=>{if(x.age>=24&&x.age<=31)x.q+=4});
-  // Among the real squads of the past, a club without one has today's squad. Whoever was not 16 yet, or is in a real squad, is a made-up player of the club's level instead
+  // Among the real squads of the past, a club without one has today's squad, but not what those players are worth today: the club's level rates them all.
+  // Whoever was not 16 yet, or is in a real squad, is a made-up player instead
   const H=realSquads();
-  if(H&&!isX(c.id)&&!H[c.id])L.forEach((x,i)=>{if(list[i][3]>ST.season-16||H.names.has(x.n))Object.assign(x,{n:'',mk:1,nat:'',caps:0,v:0,m:0,pf:null,gs:null,age:g.int(19,31),q:g.r()*10})});
+  if(H&&!isX(c.id)&&!H[c.id])L.forEach((x,i)=>{if(list[i][3]>ST.season-16||H.names.has(x.n))Object.assign(x,{n:'',mk:1,nat:'',age:g.int(19,31),q:g.r()*10});Object.assign(x,{caps:0,v:0,m:0,evm:0,pf:null,gs:null})});
   const cov=L.filter(x=>x.v>0).length/L.length;
   const cnt=p=>L.filter(x=>x.pos===p).length;
   for(const pos in NSL)while(cnt(pos)<NSL[pos]){let cv=null;for(const d of DON[pos]){if(cnt(d)<=NSL[d])continue;cv=L.filter(x=>x.pos===d&&!x.fx&&canSwitch(x,pos)).sort((a,b)=>a.q-b.q)[0];if(cv)break}if(!cv)break;cv.pos=pos;cv.conv=1}   // a converted player takes whichever flank the squad lacks
@@ -178,7 +206,7 @@ function addReal(g,c,list){
       if(x.age<22)ovr-=(22-x.age)*1.3;
       if(!(x.v>0)&&!x.mk&&cov>=.4&&x.m<400)ovr-=5+(x.age<21?4:0);  // no market value at a club that has them for its real players: fringe or academy
       // market value (EUR m) sets the rating when known; young players' values include potential, so they are discounted
-      if(x.v>0)ovr=clamp(65+.9*Math.log(Math.max(x.v,.05)/5)/.155-(x.age<24?(24-x.age)*.9:0)+(pos==='GK'?3:0),c.base-14,c.base+14);
+      if(x.v>0)ovr=clamp(valRating(x.v,x.age,pos),c.base-14,c.base+14);
       // recent real performance (average match rating against his position, shrunk by minutes) moves the rating
       if(x.pf!=null)ovr=clamp(ovr+clamp(x.pf,-3,3)*2.2,c.base-16,c.base+16);
       ovr=Math.round(clamp(ovr,38,95));
@@ -228,19 +256,44 @@ function applyHistoricSeason(g){
     const hd=histDataFor(+cid,{ground:c.gd,manager:c.mgr});
     if(c.id===ST.me.cl&&mgr(c)!==hd.manager)addMsg('club','New manager: '+hd.manager,hd.manager+' takes over from '+mgr(c)+' for the new season.');
     c.gd=hd.ground;c.mgr=hd.manager;
-    addReal(g,c,hd.players);
-    fillSquad(g,c);
+    c.base=realBase(H[cid].p);addReal(g,c,hd.players);
+    fillSquad(g,c);c.base=c.b0=xLevel(c);
   }
   ST.W.q0=ST.W._q=topDist();ST.W._qs=ST.season;   // these are the real elite now, so they are this season's ceiling. The one from 2013, or a random shift, would cut them down at the first review
 }
+// the level of an ordinary club of a division whose clubs have no real squad, the same as in a 2026 start
+const divMid=lg=>{const{tier:t,country:n}=LGN[lg];return t===1?TM[1]+CADJ[n]:t===2?(n==='England'?63.5:60):t===3?57.5:TM[t]};
+/* A career that starts in the past: the division of every club, and how strong it is there (z) if it has no real squad.
+   The data has the real top divisions, so those clubs are there. A place whose real club is not in the game goes to a club that was up closest to that season, and if
+   there are too many clubs for the league the weakest start below. Further down every club stays as near to today's division as the sizes allow, except
+   that one within two years of the top division is in the second. sc: how good each club's squad is today */
+function histStart(H,sc){
+  const y=ST.season,ys=Object.keys(REAL.hist),lg=[],z=[];
+  const near=REAL.clubs.map((_,i)=>Math.min(7,...ys.filter(k=>REAL.hist[k][i]).map(k=>Math.abs(k-y))));
+  const lv=REAL.clubs.map((_,i)=>H[i]?realBase(H[i].p):0),fit=(a,b)=>lv[b]-lv[a]||near[a]-near[b]||sc[b]-sc[a];
+  for(const ct of CO){
+    const D={};DVS.forEach((d,i)=>{if(d.country===ct)(D[d.tier]=D[d.tier]||[]).push(i)});
+    const now=i=>DIVI[REAL.clubs[i].div],tr=i=>near[i]<=2?2:Math.max(2,DVS[now(i)].tier),size=d=>LGN[d].md/2+1;
+    let L=REAL.clubs.map((_,i)=>i).filter(i=>DVS[now(i)].country===ct).sort(fit);
+    for(const t in D){
+      if(+t===2)L.sort((a,b)=>tr(a)-tr(b)||sc[b]-sc[a]);
+      const n=D[t].reduce((s,d)=>s+size(d),0),in_=L.slice(0,n),left={};L=L.slice(n);for(const d of D[t])left[d]=size(d);
+      for(const i of in_)if(left[now(i)]>0){lg[i]=now(i);left[now(i)]--}
+      for(const i of in_)if(lg[i]==null){const d=D[t].find(d=>left[d]>0);lg[i]=d;left[d]--}
+      for(const d of D[t]){const M=in_.filter(i=>lg[i]===d&&!H[i]).sort(fit);M.forEach((i,r)=>z[i]=+t===1?-1.2:M.length>1?1.7-3.4*r/(M.length-1):0)}
+    }
+  }
+  return{lg,z};
+}
 function genWorld(){
-  const g=R(ST.seed+'|world'),RC=REAL.clubs;
+  const g=R(ST.seed+'|world'),RC=REAL.clubs,H=realSquads();
   const sc=RC.map(c=>c.players.map(p=>Math.max(Math.log(1+10*(p[7]||0)),p[5]/30)).sort((a,b)=>b-a).slice(0,12).reduce((s,x)=>s+x,0));
   const st={};RC.forEach((c,i)=>{const k=DIVI[c.div];(st[k]=st[k]||[]).push(sc[i])});
   const ms={};for(const k in st){const a=st[k],m=a.reduce((x,y)=>x+y,0)/a.length;ms[k]=[m,Math.sqrt(a.reduce((x,y)=>x+(y-m)*(y-m),0)/a.length)||1]}
+  const hs=H&&histStart(H,sc);
   RC.forEach((rc,i)=>{
-    const lg=DIVI[rc.div],l=LGN[lg],z=clamp((sc[i]-ms[lg][0])/ms[lg][1],-2.2,1.7);
-    const base=TM[l.tier]+(l.tier===1?CADJ[l.country]:0)+TS[l.tier]*z;
+    const lg=hs?hs.lg[i]:DIVI[rc.div],l=LGN[lg],z=hs?hs.z[i]:clamp((sc[i]-ms[lg][0])/ms[lg][1],-2.2,1.7);
+    const base=H&&H[i]?realBase(H[i].p):(H?divMid(lg):TM[l.tier]+(l.tier===1?CADJ[l.country]:0))+TS[l.tier]*z;
     const hd=histDataFor(i,{players:rc.players,ground:rc.ground,manager:rc.manager});
     const c={id:i,lg,name:rc.name,gd:hd.ground,mgr:hd.manager,base,b0:base,sq:[],t:{p:0,w:0,d:0,l:0,gf:0,ga:0}};
     ST.W.clubs.push(c);addReal(g,c,hd.players);
@@ -252,7 +305,9 @@ function genWorld(){
   });
   // club effect: what real results say beyond the squad ratings (system, manager, cohesion), per division and centred on it
   // measured in the division where the evidence came from; carried over at 35% when a club has since moved division
-  const bySrc={};ST.W.clubs.forEach(c=>{const f=RC[c.id].fit;if(f)(bySrc[f[3]]=bySrc[f[3]]||[]).push(c)});
+  // in the past those results say nothing yet: every club starts from its squad, and rollEffects gives it its own year
+  if(H){for(const c of ST.W.clubs)c.ea=c.ed=c.ea0=c.ed0=0;rollEffects(R(ST.seed+'|L|effect|start'))}
+  const bySrc={};if(!H)ST.W.clubs.forEach(c=>{const f=RC[c.id].fit;if(f)(bySrc[f[3]]=bySrc[f[3]]||[]).push(c)});
   for(const k in bySrc){
     const cs=bySrc[k];if(cs.length<4)continue;
     const m=f=>cs.reduce((s,c)=>s+f(c),0)/cs.length,ma=m(c=>RC[c.id].fit[0]),md=m(c=>RC[c.id].fit[1]),mo=m(c=>c._o),mdd=m(c=>c._d);
@@ -316,6 +371,21 @@ function ageClub(g,c){
   }
   c.base=clamp(c.b0+.8*(c.base-c.b0)+g.norm(0,1.2),c.b0-7,c.b0+7);
 }
+/* Careers that began in the past before the clubs without a real squad got a level of their own (no ST.lv): they had today's strength, and the best of them were above
+   the real giants. Once, in the next summer, each one above what suits its division comes down to it, on the scale of the real squads of that career: an ordinary club in a top division
+   (a little more after the last real season, when it has had years to grow), the best of a normal year further down. */
+function levelOld(){
+  if(ST.lv)return;ST.lv=1;if(!REAL.hist||ST.yr0+8>=DEFAULT_SEASON)return;
+  const H=REAL.hist[Math.min(ST.season,LAST_HIST)],top=ST.W.clubs.filter(c=>H[c.id]&&c.lg<NTOP),mid=c=>divMid(c.lg);
+  const sh=avgOf(top.map(c=>xLevel(c)-mid(c)));let n=0;
+  for(const c of ST.W.clubs){
+    if(H[c.id])continue;
+    const max=mid(c)+sh+(c.lg<NTOP?ST.season>LAST_HIST?4:0:2.2*TS[LGN[c.lg].tier]),d=xLevel(c)-max;c.b0=Math.min(c.b0,max);c.base=Math.min(c.base,max);if(d<=0)continue;n++;
+    for(const id of c.sq){const p=ST.W.pl[id];p.pa=Math.max(30,p.pa-d/fOf(p,p.age));p.ovr=Math.max(30,Math.round(p.ovr-d));p.o0=p.ovr;p.ovf=null}
+    c._bp=null;c._av=null;
+  }
+  if(n)addMsg('club','Clubs brought into line',plural(n,'club')+' that had no real squad for this era had been too strong. They now suit their divisions. Your own rating and your history have not changed.');
+}
 function rollWorld(){
   const W=ST.W,g=R(ST.seed+'|L|roll|'+ST.season);
   for(const c of W.clubs)ageClub(g,c);
@@ -325,7 +395,7 @@ function rollWorld(){
   for(const c of W.clubs){trimSquad(g,c);fillSquad(g,c)}
   if(!W.q0)W.q0=topDist();   // older saves: anchor on the current world
   holdEliteTail();
-  applyHistoricSeason(g);
+  applyHistoricSeason(g);levelOld();
   tellMoves();
   rollWages(g);
 }

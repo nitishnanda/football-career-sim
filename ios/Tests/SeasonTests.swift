@@ -40,6 +40,23 @@ import UIKit
     }
 }
 
+/// The two looks, and the colours of a rating.
+@MainActor struct LookTests {
+    @Test func aRatingHasTheColourOfTheNumberThatIsShown() {
+        let bands: [(Double, UInt32)] = [(10, 0x5BB0FF), (8, 0x5BB0FF), (7.96, 0x5BB0FF), (7.94, 0x4CC38A), (7, 0x4CC38A), (6.94, 0xD8C14A), (6.5, 0xD8C14A), (6.44, 0xF0A04B), (6, 0xF0A04B), (5.94, 0xF2777A), (3, 0xF2777A)]
+        for (rating, color) in bands { #expect(Theme.rating(rating) == Color(hex: color), "\(rating), shown as \(rating.rating)") }
+    }
+
+    /// Only the type and the blocks may differ: the same parts take the same width, and every text fits.
+    @Test func bothLooksHaveTheSameLayout() {
+        func size(_ look: Look) -> CGSize {
+            UIHostingController(rootView: VStack { RatingPill(rating: 7.4, large: true); StatGrid(facts: [Fact(label: "Shots", value: "4"), Fact(label: "Passes completed", value: "23 of 31")]); Text("Everton").block(.play) }.environment(\.look, look)).sizeThatFits(in: CGSize(width: 361, height: 900))
+        }
+        #expect(size(.bold).width == size(.clean).width)
+        #expect(abs(size(.bold).height - size(.clean).height) < 20)
+    }
+}
+
 @MainActor struct BadgeTests {
     private actor Site {
         var asked = 0, online = false

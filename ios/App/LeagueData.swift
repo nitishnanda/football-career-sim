@@ -12,7 +12,7 @@ struct LeagueData: Decodable, Sendable {
         /// "Group A" where a European competition is played in groups.
         var group: String?
     }
-    /// Where his club is: the gap to the top and to the next place that matters, and the clubs around it, the highest first.
+    /// Where his club is: the gap to the top and to the next place that matters, and every club from the top to three below it, the highest first.
     struct Standing: Decodable, Sendable {
         struct Near: Decodable, Sendable { var club: String; var clubId: Int?; var pos: Int; var pts: Int; var me: Bool }
         var place: String; var of: Int; var pts: Int; var top: String?; var next: String?; var near: [Near]

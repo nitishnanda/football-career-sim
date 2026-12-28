@@ -50,18 +50,25 @@ import UIKit
 
     /// The clubs on the line: the fewest points on the left, the most on the right, none on top of another.
     @Test func theLineKeepsClubsApart() {
-        #expect(ByPoints(points: [10, 20, 30], gap: 40).places(width: 340) == [20, 170, 320])
-        #expect(ByPoints(points: [13, 15], gap: 40).places(width: 340) == [120, 220])   // two points apart, in the middle
-        for points in [[4], [1, 2], [20, 21, 22, 40], [3, 30, 31, 32, 33], [1, 2, 3, 4, 5]] {
-            for width in [361.0, 150] {
-                let x = ByPoints(points: points, gap: 40).places(width: width), gap = min(40, width / Double(points.count))
-                #expect(x.first! >= gap / 2 - 0.01 && x.last! <= width - gap / 2 + 0.01, "\(points) \(x)")
-                for (a, b) in zip(x, x.dropFirst()) { #expect(b - a >= gap - 0.01, "\(points) \(x)") }
+        #expect(ByPoints(points: [10, 20, 30], size: 40).spots(width: 340).map(\.x) == [20, 170, 320])
+        #expect(ByPoints(points: [13, 15], size: 40).spots(width: 340).map(\.x) == [20, 320], "the line fills the width")
+        for points in [[4], [7, 7, 7], [1, 2], [20, 21, 22, 40], [3, 30, 31, 32, 33], [9, 9, 10, 10, 10, 12], Array(20...43), (0..<24).map { 30 + $0 / 3 }] {
+            for width in [361.0, 288] {
+                for mine in points.indices {
+                    let spots = ByPoints(points: points, mine: mine, size: 30).spots(width: width)
+                    #expect(spots[mine].row == 0, "his club is not on the line")
+                    #expect(spots.allSatisfy { $0.x >= 14.9 && $0.x <= width - 14.9 }, "\(points) \(spots)")
+                    for i in spots.indices { for j in spots.indices where i < j {
+                        #expect(spots[i].x <= spots[j].x + 0.01)
+                        #expect(spots[i].row != spots[j].row || spots[j].x - spots[i].x >= 29, "\(i) and \(j) run into each other: \(points)")
+                    } }
+                }
             }
         }
+        #expect(ByPoints(points: Array(20...43), size: 30).spots(width: 361).map(\.row).max()! <= 2, "a whole table takes too much height")
     }
 
-    /// His club on top, then the clubs around it, the table with the last results, the top scorers and his own goals.
+    /// His club on top, then the clubs from the top to below it, the table with the last results, the top scorers and his own goals.
     @Test(arguments: [false, true]) func readsTheTable(largestText: Bool) async throws {
         try turnAccessibilityOn()
         let engine = await opened()
@@ -71,7 +78,7 @@ import UIKit
         for item in read { print("VOICEOVER league \(largestText ? "largest" : "usual"): \(item)") }
         let start = try #require(read.firstIndex { $0.hasPrefix("Your club is \(mine.place) of 20, with \(mine.pts) point") }, "\(read)")
         #expect(read[start].hasSuffix([mine.top, mine.next].compactMap(\.self).joined(separator: ". ")))
-        #expect(read[start + 1].hasPrefix("The clubs around you: ") && read[start + 1].contains("your club"))
+        #expect(read[start + 1].hasPrefix("From the top to the clubs below you: ") && read[start + 1].contains("your club"))
         #expect(read[(start + 2)..<(start + 22)].allSatisfy { $0.contains(/^Number \d+, .+, last results (won|drawn|lost)( (won|drawn|lost)){4}/) }, "\(read)")
         let scorers = Array(read.drop { $0 != "Top scorers" }.dropFirst())
         #expect(scorers.prefix(5).allSatisfy { $0.hasPrefix("Number ") })

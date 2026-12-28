@@ -150,7 +150,7 @@ function vRadar(){
 function vTrain(){
   const me=ST.me,A=me.attr,f=me.focus,x=f&&me.tx[f]?me.tx[f]:{xp:0,t:1},a0=me.a0||A;
   const sb=me.sub&&me.pos!=='GK',s0=me.s0||{},ch=(sb?SUBK:keysOf(me)).map(k=>sb?[k,me.sub[k],me.sub[k]-(s0[k]||me.sub[k])]:[k,A[k],A[k]-(a0[k]||A[k])]).sort((p,q)=>Math.abs(q[2])-Math.abs(p[2])||q[1]-p[1]).slice(0,3);
-  const tr=me.trust||60,tl=tr>=90?'Untouchable':tr>=75?'Key man':tr>=60?'Trusted':tr>=40?'Neutral':'Doubtful',mc=cond();
+  const tr=me.trust||60,tl=tr>=90?'Full trust':tr>=75?'Key man':tr>=60?'Trusted':tr>=40?'Neutral':'Doubtful',mc=cond();
   const hc=club(me.parent>=0?me.parent:me.cl);
   return G('pad s4',`<h2>Training regime ${kk('tier '+x.t)}</h2>
   <div class="tile"><div class="row sp">${kk('Active directive')}<span class="mono sm">${f?'+'+(SUBG[f]?trainGain(me,f,me.age<30?3:1.5).toFixed(1):(me.age<30?1.6:.8))+' at season end':'none set'}</span></div><b style="font-size:17px">${f?fLabel(f)+': '+fDir(f):'Pick a focus below'}</b>
@@ -211,7 +211,7 @@ function vMyGame(r){
   ${G('pad s7',`<h2>Spatial dominance & shot trajectory ${kk('simulated from your stats')}</h2>${s?touchMap(r):'<div class="empty">You did not take part.</div>'}
   ${s?`<div class="grid mt"><div class="tile">${kk('Attacking third touches')}<b class="n">${tp.att3}</b></div><div class="tile">${kk('Box penetrations')}<b class="n">${tp.box}</b></div><div class="tile">${kk('High press turnovers')}<b class="n">${tp.press}</b></div></div>`:''}`)}
   ${s?G('pad s6',`<h2>${ME_POSLABEL()} diagnostics ${kk('90-min scaled')}</h2>${vDiag(r)}`):''}
-  ${s?G('pad s6',`<h2>Club dynamics & trust <span class="pill ${tr>=75?'good':''}">${tr>=90?'UNTOUCHABLE':tr>=75?'KEY MAN':tr>=60?'TRUSTED':tr>=40?'NEUTRAL':'DOUBTFUL'}</span></h2><div class="row sp"><span>${esc(mgn)} trust rating</span><b class="mono">${Math.round(tr)}%</b></div><div class="bar" style="margin:6px 0 14px"><i style="width:${tr}%"></i></div>
+  ${s?G('pad s6',`<h2>Club dynamics & trust <span class="pill ${tr>=75?'good':''}">${tr>=90?'FULL TRUST':tr>=75?'KEY MAN':tr>=60?'TRUSTED':tr>=40?'NEUTRAL':'DOUBTFUL'}</span></h2><div class="row sp"><span>${esc(mgn)} trust rating</span><b class="mono">${Math.round(tr)}%</b></div><div class="bar" style="margin:6px 0 14px"><i style="width:${tr}%"></i></div>
   <div class="grid"><div class="tile">${kk('Squad morale')}<b class="n" style="font-size:20px">${mor}</b></div><div class="tile">${kk('Team chemistry')}<b class="n" style="font-size:20px">Level ${chem}</b></div></div>
   <div class="note">Next: ${esc((nextFixObj()||{c:'season break'}).c)}</div>`):''}
   ${duel}`;

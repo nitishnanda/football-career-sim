@@ -2,6 +2,7 @@ import SwiftUI
 
 /// The season's shots on half a pitch, all of them or one kind. The places are made up from his stats by the game (src/42-maps.js).
 struct ShotMap: View {
+    @Environment(\.flat) private var flat
     @Environment(\.dynamicTypeSize) private var textSize
     let shots: SeasonData.Shots
     @State var kind = "all"
@@ -48,7 +49,7 @@ struct ShotMap: View {
             for shot in shown.sorted(by: { !$0.goal && $1.goal }) {   // the goals on top
                 let spot = CGRect(x: shot.x * unit, y: shot.y * unit, width: 0, height: 0)
                 if shot.goal {
-                    canvas.fill(Path(ellipseIn: spot.insetBy(dx: -4.5 * goal - 1, dy: -4.5 * goal - 1)), with: .color(Theme.card))   // keeps goals next to each other apart
+                    canvas.fill(Path(ellipseIn: spot.insetBy(dx: -4.5 * goal - 1, dy: -4.5 * goal - 1)), with: .color(flat ? Theme.background : Theme.card))   // keeps goals next to each other apart
                     canvas.fill(Path(ellipseIn: spot.insetBy(dx: -4.5 * goal, dy: -4.5 * goal)), with: .color(.white))
                 } else {
                     let box = spot.insetBy(dx: -3 * scale, dy: -3 * scale)
@@ -64,7 +65,7 @@ struct ShotMap: View {
     }
 }
 
-/// Where he was in a match. Drawn from left to right, the way he attacks.
+/// Where he was in a match. Drawn from left to right, the way he attacks. His goals and assists are the only lime that cannot be tapped.
 struct TouchMap: View {
     let touches: MatchData.Touches
 
@@ -72,7 +73,7 @@ struct TouchMap: View {
         Card(title: "Touch map", inset: .rows) {
             VStack(alignment: .leading, spacing: 10) {
                 drawing
-                Legend(marks: marks)
+                Legend(marks: marks, own: touches.shots.isEmpty ? 1..<marks.count : 1..<marks.count - 1)
                 Text("You attack to the right. The places are worked out from your stats in the match.").font(.footnote).foregroundStyle(Theme.secondary)
             }
             .padding(.vertical, 16)
@@ -101,7 +102,7 @@ struct TouchMap: View {
             lines.move(to: CGPoint(x: 50 * unit, y: 0.5 * unit)); lines.addLine(to: CGPoint(x: 50 * unit, y: 63.5 * unit))
             lines.addEllipse(in: rect(42, 24, 16, 16))
             for box in [rect(0.5, 14, 14.5, 36), rect(85, 14, 14.5, 36), rect(0.5, 24, 5.5, 16), rect(94, 24, 5.5, 16)] { lines.addRect(box) }
-            canvas.stroke(lines, with: .color(Theme.divider), lineWidth: 1.5)
+            canvas.stroke(lines, with: .color(Theme.divider), lineWidth: 1)
             canvas.drawLayer { glow in
                 glow.addFilter(.blur(radius: 2 * unit))
                 for spot in touches.touches { glow.fill(dot(spot, 3.2 * unit), with: .color(.white.opacity(0.14))) }
@@ -112,9 +113,10 @@ struct TouchMap: View {
                 var pass = Path()
                 pass.move(to: CGPoint(x: spot.x * unit, y: spot.y * unit))
                 pass.addQuadCurve(to: CGPoint(x: 92 * unit, y: 32 * unit), control: CGPoint(x: 82 * unit, y: (spot.y - 8) * unit))
-                canvas.stroke(pass, with: .color(.white), style: .init(lineWidth: 1.8, dash: [5, 4]))
+                canvas.stroke(pass, with: .color(Theme.accent), style: .init(lineWidth: 1.8, dash: [5, 4]))
             }
-            for spot in touches.goals { canvas.fill(dot(spot, 6), with: .color(.white)) }
+            for spot in touches.assists { canvas.fill(dot(spot, 4), with: .color(Theme.accent)) }
+            for spot in touches.goals { canvas.fill(dot(spot, 7), with: .color(Theme.accent)) }
         }
         .aspectRatio(100 / 64, contentMode: .fit)
     }
@@ -124,10 +126,12 @@ struct TouchMap: View {
 private struct Legend: View {
     @Environment(\.dynamicTypeSize) private var textSize
     let marks: [(icon: String, text: String)]
+    /// The marks that are lime on the map.
+    var own = 0..<0
 
     var body: some View {
         marks.enumerated().reduce(Text("")) { text, mark in
-            Text("\(text)\(mark.offset == 0 ? "" : textSize.isAccessibilitySize ? "\n" : "    ")\(Image(systemName: mark.element.icon)) \(mark.element.text)")
+            Text("\(text)\(mark.offset == 0 ? "" : textSize.isAccessibilitySize ? "\n" : "    ")\(Text(Image(systemName: mark.element.icon)).foregroundStyle(own.contains(mark.offset) ? Theme.accent : .white)) \(mark.element.text)")
         }
         .font(.footnote.weight(.semibold))
     }

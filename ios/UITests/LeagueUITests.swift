@@ -78,7 +78,7 @@ final class LeagueUITests: XCTestCase {
         check("league-row", 20...20, "^Number \\d+, .+, \\d+ points?, won \\d+, drawn \\d+, lost \\d+, goal difference [+-]?\\d+, last results( (won|drawn|lost)){5}(\\. (Champions League|Europa League|Conference League|Relegation) place)?(\\. Your club)?$")
         XCTAssertEqual(labels(app, "league-row").filter { $0.hasSuffix("Your club") }.count, 1)
         check("standing", 1...1, "^Your club is \\d+(st|nd|rd|th) of 20, with \\d+ points?\\. (\\d+ points? (behind the top|clear at the top)|Level on points (with|at) the top)(\\. .+)?$")
-        check("around", 1...1, "^The clubs around you: (.+ \\d+, ){4,}.+$")
+        check("around", 1...1, "^From the top to the clubs below you: (.+ \\d+(, your club)?(, |$)){4,}$")
         XCTAssertTrue(app.staticTexts["Top scorers"].exists)
         check("leader-row", 5...5, "^Number \\d, .+, \\d+(\\. You)?$")
         XCTAssertEqual(labels(app, "my-goals").count, labels(app, "leader-row").contains { $0.hasSuffix(". You") } ? 0 : 1)

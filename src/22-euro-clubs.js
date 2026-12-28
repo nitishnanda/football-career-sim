@@ -18,15 +18,14 @@ const xNames=y=>_XN[y]||(_XN[y]=new Set(Object.values(EUD.seasons[y]||{}).flatMa
 let _TN=null;
 const todayNames=()=>_TN||(_TN=new Set(REAL.clubs.flatMap(c=>c.players.map(p=>norm0(p[0].replace(/\s*\(.*\)$/,''))))));
 
-const xRating=(p,y)=>65+.9*Math.log(Math.max(p[4],.05)/5)/.155-Math.max(0,24-(y-p[2]))*.9+(p[1]==='GK'?3:0);   // what addReal makes of a market value
 function xLevel(c){const bp=byPos(c),used={};let t=0;for(const pos of SLOTS){const k=used[pos]=used[pos]||0;used[pos]++;t+=((bp[pos]||[])[k]||{ovr:c.base-6}).ovr}return t/11}
 function xEmpty(c){for(const id of c.sq){ST.W.pl[id].cl=-1;ST.W.free.push(id)}c.sq=[];c._bp=null}
 // real squads for the season, or, for a save that is already past them, clubs of the same level with made-up players
 function buildX(y){
   const S=EUD.seasons[y],real=ST.season-y<=1,old=ST.X?ST.X.clubs:[],X=[];for(const c of old)if(c)xEmpty(c);
   for(const i in S){
-    const[n,country]=EUD.clubs[i],e=S[i],g=R(ST.seed+'|L|euro|'+ST.season+'|'+i),L=xSquad(e).filter(p=>ST.season===y||!todayNames().has(norm0(p[0]))),top=xSquad(e).map(p=>xRating(p,y)).sort((a,b)=>b-a).slice(0,14);
-    const c=X[i]={id:XID+ +i,lg:country,name:n,gd:e[0],mgr:e[1],base:avgOf(top),b0:0,sq:[],t:{p:0,w:0,d:0,l:0,gf:0,ga:0},ea:0,ed:0};ST.X={s:ST.season,clubs:X};
+    const[n,country]=EUD.clubs[i],e=S[i],g=R(ST.seed+'|L|euro|'+ST.season+'|'+i),L=xSquad(e).filter(p=>ST.season===y||!todayNames().has(norm0(p[0])));
+    const c=X[i]={id:XID+ +i,lg:country,name:n,gd:e[0],mgr:e[1],base:realBase(xSquad(e),y),b0:0,sq:[],t:{p:0,w:0,d:0,l:0,gf:0,ga:0},ea:0,ed:0};ST.X={s:ST.season,clubs:X};
     if(real)addReal(g,c,L.map(([a,pos,by,nat,v,mn])=>[a,'',pos,by,nat,0,0,v,mn,0,null,null,null,0]));
     else{for(const[pos,k]of SQ)for(let r=0;r<k-(k>2?1:0);r++)addPlayer(g,c,pos,Math.round(c.base-(r<NSL[pos]?0:4)+g.norm(0,3)),g.int(19,32));c.mgr=genMgr(c)}
     fillSquad(g,c);c.base=c.b0=xLevel(c);

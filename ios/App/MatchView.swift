@@ -8,7 +8,9 @@ struct MatchPage: View {
     let match: MatchData
     @State var part = Part.overview
 
-    var body: some View {
+    var body: some View { Group { parts }.environment(\.flat, true) }
+
+    @ViewBuilder private var parts: some View {
         PageTitle(title: "Match report")
         ScoreCard(match: match.score)
         Picker("Show", selection: $part) { ForEach(Part.allCases, id: \.self) { Text($0.rawValue) } }
@@ -16,8 +18,8 @@ struct MatchPage: View {
             .controlSize(.large)
         switch part {
         case .overview:
-            if let mine = match.mine { Card(title: "Your match", inset: .rows) { Tiles(facts: mine.top); ForEach(mine.rest, id: \.label) { Row(label: $0.label, value: $0.value) } } }
             Timeline(match: match)
+            if let mine = match.mine { Card(title: "Your match", inset: .rows) { StatGrid(facts: mine.top + mine.rest) } }
             Rating(match: match)
             if let touches = match.touches { TouchMap(touches: touches) }
         case .teams:
@@ -39,7 +41,7 @@ private struct Timeline: View {
 
     var body: some View {
         Card(title: "Timeline", inset: .rows) {
-            if !textSize.isAccessibilitySize { picture.padding(.top, 16).padding(.bottom, 14).accessibilityHidden(true) }   // the rows say the same
+            if !textSize.isAccessibilitySize { picture.padding(.top, 6).padding(.bottom, 14).accessibilityHidden(true) }   // the rows say the same
             if match.events.isEmpty { Text("No goals").foregroundStyle(Theme.secondary).frame(minHeight: 48) }
             ForEach(Array(match.events.enumerated()), id: \.offset) { index, event in
                 if index > 0 || !textSize.isAccessibilitySize { Line() }
@@ -126,7 +128,7 @@ private struct Rating: View {
         if let rating = match.score.rating { mine(rating) }
         if let best = match.best {
             Card(title: "Best on the pitch", inset: .rows) {
-                LinkRow(page: nil, title: best.name, value: best.rating.rating, strong: best.me, first: true, spoken: "Best on the pitch: \(best.name), \(best.rating.rating)", identifier: "best")
+                LinkRow(page: nil, title: best.name, rating: best.rating, strong: best.me, first: true, spoken: "Best on the pitch: \(best.name), \(best.rating.rating)", identifier: "best")
             }
         }
     }
@@ -163,9 +165,9 @@ private struct Rating: View {
         let label = Text(side.label), shown = Text(side.shown).fontWeight(.semibold).monospacedDigit()
         let line = GeometryReader { space in
             let half = space.size.width / 2, long = half * min(1, abs(side.score))
-            Capsule().fill(Theme.fill).frame(height: 6).position(x: half, y: 8)
-            Capsule().fill(side.score < 0 ? Theme.dash : Theme.win).frame(width: long, height: 6).position(x: half + (side.score < 0 ? -long : long) / 2, y: 8)
-            Rectangle().fill(Theme.secondary).frame(width: 2, height: 16).position(x: half, y: 8)
+            Capsule().fill(Theme.fill).frame(height: 3).position(x: half, y: 8)
+            Capsule().fill(side.score < 0 ? Theme.dash : Theme.win).frame(width: long, height: 3).position(x: half + (side.score < 0 ? -long : long) / 2, y: 8)
+            Rectangle().fill(Theme.secondary).frame(width: 1, height: 12).position(x: half, y: 8)
         }
         .frame(height: 16)
         return Group {
@@ -229,7 +231,7 @@ private struct LineUp: View {
 
     private func rows(_ men: [MatchData.Man]) -> some View {
         ForEach(Array(men.enumerated()), id: \.offset) { _, man in
-            LinkRow(page: man.me ? .player(id: nil, name: man.name) : man.id.map { .player(id: $0, name: man.name) }, title: man.name.orYou(man.me), note: man.text, strongNote: man.did, value: man.rating.rating, strong: man.me, first: false,
+            LinkRow(page: man.me ? .player(id: nil, name: man.name) : man.id.map { .player(id: $0, name: man.name) }, title: man.name.orYou(man.me), note: man.text, strongNote: man.did, rating: man.rating, strong: man.me, first: false,
                     spoken: "\(man.name.orYou(man.me)), \(man.job), rating \(man.rating.rating). \(man.text.replacing(" · ", with: ", ").replacing("'", with: " minutes"))", identifier: "man") { Mark(text: man.pos, size: 36, style: .caption) }
         }
     }
