@@ -153,11 +153,12 @@ final class Engine: NSObject {
 
     // MARK: - Actions
 
-    func start(_ player: [String: Any]) async {
+    func start(_ player: [String: Any], onStarted: () -> Void = {}) async {
         await work {
             let _: GameState = try await self.call("start", player)
             self.sheet = nil
             try await self.changed()
+            onStarted()
         }
     }
 
