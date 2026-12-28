@@ -7,9 +7,17 @@ struct LeagueData: Decodable, Sendable {
         var pos: Int; var club: String; var clubId: Int?; var clubNo: Int; var w: Int; var d: Int; var l: Int; var gd: Int; var pts: Int; var me: Bool
         /// What the place leads to, such as "Champions League place". A line goes where it changes.
         var zone: String?
+        /// The last five results of the season, oldest first, such as "WWDLW". Nil where the game keeps none, which is in Europe.
+        var form: String?
         /// "Group A" where a European competition is played in groups.
         var group: String?
     }
+    /// Where his club is: the gap to the top and to the next place that matters, and the clubs around it, the highest first.
+    struct Standing: Decodable, Sendable {
+        struct Near: Decodable, Sendable { var club: String; var clubId: Int?; var pos: Int; var pts: Int; var me: Bool }
+        var place: String; var of: Int; var pts: Int; var top: String?; var next: String?; var near: [Near]
+    }
+    struct Own: Decodable, Sendable { var goals: Int }
     struct Round: Decodable, Sendable { var round: Int; var name: String }
     /// A league match, or a cup tie, which has no round of its own.
     struct Match: Decodable, Sendable {
@@ -35,6 +43,10 @@ struct LeagueData: Decodable, Sendable {
     var leagues: [League]
     var table: [Place]
     var tableNote: String?
+    /// Nil when his club is not in this table, and before the first match.
+    var mine: Standing?
+    /// His own total here, where he plays in it.
+    var you: Own?
     var rounds: [Round]
     var matches: [Match]
     var matchNote: String?

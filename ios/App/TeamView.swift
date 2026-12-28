@@ -15,7 +15,7 @@ struct TeamView: View {
             Loaded(name: "team", params: firstTeam ? ["side": "first"] : [:]) { (team: TeamData) in
                 Group {
                     if team.squad.isEmpty {
-                        Card { Text("Your team shows up here once you have joined an academy.") }
+                        Card { Text(team.empty ?? "") }
                     } else {
                         if team.inYouth {
                             Picker("Team", selection: $firstTeam) { Text("U18s").tag(false); Text("First team").tag(true) }
@@ -44,12 +44,97 @@ private struct SquadPart: View {
     let team: TeamData
 
     var body: some View {
+        Chance(team: team)
         if let spot = team.spot { YourSpot(spot: spot) }
+        if let trust = team.trust { ManagerTrust(manager: team.manager, trust: trust) }
         LineUp(formation: team.formation, men: team.xi)
-        ShortList(title: "Squad", items: team.squad, limit: 7, all: "Show all \(team.squad.count) players") { man, first in
-            LinkRow(page: .man(man.id, man.name, me: man.me), title: man.name.orYou(man.me), note: (["Age \(man.age)"] + (man.did.map { [$0] } ?? [])).joined(separator: " · "), value: "\(man.ovr)", strong: man.me, first: first,
-                    spoken: "\(man.name.orYou(man.me)), \(man.job), age \(man.age), overall \(man.ovr)" + (man.did.map { ", " + $0.replacing(" · ", with: ", ") } ?? ""), identifier: "squad-row") { Mark(text: man.pos, size: 36, style: .caption) }
+        VStack(alignment: .leading, spacing: 20) {
+            if let target = team.target {
+                VStack(alignment: .leading, spacing: 4) {
+                    Heading("Board target")
+                    Text(target.goal).fontWeight(.semibold).padding(.top, 6)
+                    Text(target.now).foregroundStyle(Theme.secondary)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Board target: \(target.goal). \(target.now)")
+                .accessibilityIdentifier("target")
+            }
+            LinkRow(page: .squad(first: team.inYouth && !team.youth), title: "Full squad", value: "\(team.squad.count) players", first: false, spoken: "Full squad, \(team.squad.count) players", identifier: "open-squad")
         }
+    }
+}
+
+/// Everybody in the team, on a page of its own.
+struct SquadPage: View {
+    let team: TeamData
+
+    var body: some View {
+        PageTitle(title: "Full squad", note: team.club + (team.youth ? " U18" : "") + " · \(team.squad.count) players")
+        Card(inset: .rows) {
+            ForEach(Array(team.squad.enumerated()), id: \.offset) { index, man in
+                LinkRow(page: .man(man.id, man.name, me: man.me), title: man.name.orYou(man.me), note: (["Age \(man.age)"] + (man.did.map { [$0] } ?? [])).joined(separator: " · "), value: "\(man.ovr)", strong: man.me, first: index == 0,
+                        spoken: "\(man.name.orYou(man.me)), \(man.job), age \(man.age), overall \(man.ovr)" + (man.did.map { ", " + $0.replacing(" · ", with: ", ") } ?? ""), identifier: "squad-row") { Mark(text: man.pos, size: 36, style: .caption) }
+            }
+        }
+    }
+}
+
+/// The big number: how likely he is to start the next match, with the opponent beside it.
+private struct Chance: View {
+    @Environment(\.dynamicTypeSize) private var textSize
+    @ScaledMetric(relativeTo: .largeTitle) private var size = 100.0
+    let team: TeamData
+
+    var body: some View {
+        if let start = team.start {
+            let big = textSize.isAccessibilitySize
+            let beside = big ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16)) : AnyLayout(HStackLayout(spacing: 12))
+            beside {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .firstTextBaseline, spacing: 2) {
+                        Text("\(start.pct)").font(.system(size: size, weight: .bold)).rolls(with: start.pct)
+                        Text("%").font(.system(size: size * 0.45, weight: .bold))
+                    }
+                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).padding(.vertical, -size * 0.1)   // the font leaves room for accents
+                    Text("chance to start").foregroundStyle(Theme.secondary)
+                    Text(start.status).fontWeight(.semibold)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(start.pct) percent chance to start the next match. \(start.status)")
+                .accessibilityIdentifier("chance")
+                let about = [start.place, start.comp].compactMap(\.self)
+                PageLink(page: start.oppNo.map { .club(id: $0, name: start.opp) }, spoken: "Next match: \(start.opp), " + about.joined(separator: ", "), identifier: "opponent") {
+                    VStack(alignment: big ? .leading : .center, spacing: 2) {
+                        HStack(spacing: 8) { ClubBadge(name: start.opp, clubId: start.oppId, size: 56); if start.oppNo != nil { Arrow() } }.padding(.bottom, 4)
+                        Text(start.opp).font(.headline)
+                        ForEach(about, id: \.self) { Text($0).font(.footnote).foregroundStyle(Theme.secondary) }
+                    }
+                    .multilineTextAlignment(big ? .leading : .center)
+                    .frame(width: big ? nil : 130)
+                }
+            }
+        } else if let idle = team.idle {
+            Text(idle).font(.title2.bold()).accessibilityIdentifier("idle")
+        }
+    }
+}
+
+private struct ManagerTrust: View {
+    let manager: String?
+    let trust: TeamData.Trust
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Heading("Manager trust")
+            Pair { Text(manager ?? "The manager") } trailing: { Text(trust.word).fontWeight(.semibold) }
+            Capsule().fill(Theme.fill).frame(height: 8).overlay(alignment: .leading) {
+                GeometryReader { Capsule().fill(Theme.win).frame(width: $0.size.width * Double(trust.value) / 100) }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Manager trust: \(trust.word), \(trust.value) out of 100")
+        .accessibilityIdentifier("trust")
     }
 }
 
@@ -59,20 +144,11 @@ private struct YourSpot: View {
     @ScaledMetric private var side = 88.0
     let spot: TeamData.Spot
 
-    private struct Measure { let label: String; let shown: [String]; let numbers: [Double] }
-
-    private var lines: [Measure] {
-        let men = spot.men
-        return [Measure(label: "Overall", shown: men.map { "\($0.ovr)" }, numbers: men.map { Double($0.ovr) }),
-                Measure(label: "Average rating", shown: men.map { $0.avg?.formatted(.number.precision(.fractionLength(2))) ?? "–" }, numbers: men.map { $0.avg ?? 0 }),
-                Measure(label: "Goals", shown: men.map { "\($0.goals)" }, numbers: men.map { Double($0.goals) }),
-                Measure(label: "Starts", shown: men.map { "\($0.starts)" }, numbers: men.map { Double($0.starts) })]
-    }
-
     var body: some View {
         let names = spot.men.map(\.name), tall = textSize.isAccessibilitySize
         let sentence = "\(names[0]) \(spot.verb) \(spot.men[1].me ? "you" : names[1])"
-        Card(title: "Your spot", inset: .rows) {
+        VStack(alignment: .leading, spacing: 0) {
+            Heading("Your spot").padding(.bottom, 6)
             Group {
                 if tall {
                     VStack(alignment: .leading, spacing: 0) { name(0, .leading); Text(spot.verb).foregroundStyle(Theme.secondary); name(1, .leading) }.padding(.vertical, 8)
@@ -83,7 +159,7 @@ private struct YourSpot: View {
             .accessibilityElement(children: .combine)   // VoiceOver offers the two pages as actions
             .accessibilityLabel(sentence)
             .accessibilityIdentifier("spot")
-            ForEach(lines, id: \.label) { line in
+            ForEach(spot.rows, id: \.label) { line in
                 Line()
                 Group {
                     if tall {
@@ -112,12 +188,12 @@ private struct YourSpot: View {
         }
     }
 
-    private func number(_ line: Measure, _ side: Int) -> Text {
-        let better = line.numbers[side] >= line.numbers[1 - side]
-        return Text(line.shown[side]).fontWeight(better ? .bold : .regular).foregroundStyle(better ? .white : Theme.secondary).monospacedDigit()
+    private func number(_ line: TeamData.Measure, _ side: Int) -> Text {
+        let better = line.best == nil || line.best == side
+        return Text(line.values[side]).fontWeight(better ? .bold : .regular).foregroundStyle(better ? .white : Theme.secondary).monospacedDigit()
     }
 
-    private func spoken(_ line: Measure, _ side: Int) -> String { line.shown[side] == "–" ? "none yet" : line.shown[side] }
+    private func spoken(_ line: TeamData.Measure, _ side: Int) -> String { line.values[side] == "–" ? "none yet" : line.values[side] }
 
     private func columns(_ left: some View, _ middle: Text, _ right: some View) -> some View {
         HStack(spacing: 8) {

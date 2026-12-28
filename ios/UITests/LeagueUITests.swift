@@ -75,9 +75,15 @@ final class LeagueUITests: XCTestCase {
         func show(_ part: String) { toTop(app); app.buttons[part].firstMatch.tap() }
 
         XCTAssertEqual(any(app, "competition").value as? String, "Premier League")
-        check("league-row", 20...20, "^Number \\d+, .+, \\d+ points?, won \\d+, drawn \\d+, lost \\d+, goal difference [+-]?\\d+(\\. (Champions League|Europa League|Conference League|Relegation) place)?(\\. Your club)?$")
+        check("league-row", 20...20, "^Number \\d+, .+, \\d+ points?, won \\d+, drawn \\d+, lost \\d+, goal difference [+-]?\\d+, last results( (won|drawn|lost)){5}(\\. (Champions League|Europa League|Conference League|Relegation) place)?(\\. Your club)?$")
         XCTAssertEqual(labels(app, "league-row").filter { $0.hasSuffix("Your club") }.count, 1)
+        check("standing", 1...1, "^Your club is \\d+(st|nd|rd|th) of 20, with \\d+ points?\\. (\\d+ points? (behind the top|clear at the top)|Level on points (with|at) the top)(\\. .+)?$")
+        check("around", 1...1, "^The clubs around you: (.+ \\d+, ){4,}.+$")
+        XCTAssertTrue(app.staticTexts["Top scorers"].exists)
+        check("leader-row", 5...5, "^Number \\d, .+, \\d+(\\. You)?$")
+        XCTAssertEqual(labels(app, "my-goals").count, labels(app, "leader-row").contains { $0.hasSuffix(". You") } ? 0 : 1)
         try shoot(app, name + "-table")
+        toTop(app)
         let place = app.buttons["league-row"].firstMatch
         XCTAssertTrue(app.page(behind: place).hasPrefix(place.label.components(separatedBy: ", ")[1] + ", "), place.label)
 
@@ -122,8 +128,9 @@ final class LeagueUITests: XCTestCase {
 
         try pick(app, ["Championship"], name)
         show("Table")
-        check("league-row", 24...24, "goal difference [+-]?\\d+(\\. (Promotion|Relegation) place)?$")
+        check("league-row", 24...24, "goal difference [+-]?\\d+, last results( (won|drawn|lost)){5}(\\. (Promotion|Relegation) place)?$")
         XCTAssertEqual(labels(app, "league-row").filter { $0.hasSuffix("Promotion place") }.count, 3)
+        XCTAssertEqual(labels(app, "standing").count, 0, "his club is not in this league")
         try pick(app, ["Champions League"], name)
         check("league-row", 36...36, "goal difference [+-]?\\d+(\\. (Round of 16|Play-off) place)?(\\. Your club)?$")
         try shoot(app, name + "-europe")

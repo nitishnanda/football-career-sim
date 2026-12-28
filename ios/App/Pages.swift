@@ -18,6 +18,8 @@ enum Page: Hashable {
     case season(String)
     case peaks
     case contract
+    /// Everybody in his team. first is the first team while he is in the U18s.
+    case squad(first: Bool)
 }
 
 struct PageView: View {
@@ -48,6 +50,8 @@ struct PageView: View {
                     Loaded(name: "career") { (career: CareerData) in PeaksPage(peaks: career.peaks) }
                 case .contract:
                     Loaded(name: "career") { ContractPage(career: $0) }
+                case .squad(let first):
+                    Loaded(name: "team", params: first ? ["side": "first"] : [:]) { SquadPage(team: $0) }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -67,7 +71,7 @@ struct PageView: View {
         }
     }
 
-    private var title: String { switch page { case .player(_, let name), .club(_, let name), .place(_, let name): name; case .match: "Match report"; case .inbox: "Inbox"; case .message: "Message"; case .season(let name): name; case .peaks: "When you peak"; case .contract: "Contract and transfers" } }
+    private var title: String { switch page { case .player(_, let name), .club(_, let name), .place(_, let name): name; case .match: "Match report"; case .inbox: "Inbox"; case .message: "Message"; case .season(let name): name; case .peaks: "When you peak"; case .contract: "Contract and transfers"; case .squad: "Full squad" } }
 }
 
 // MARK: - The pages. Every text comes ready-made from GAME.view('player'), 'club' and 'place'

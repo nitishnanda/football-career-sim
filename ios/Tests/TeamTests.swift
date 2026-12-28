@@ -14,12 +14,15 @@ import UIKit
         let engine = await opened()
         await engine.start(Engine.demoPlayer)
         let child = try #require(try await engine.view("team") as TeamData?)
-        #expect(child.squad.isEmpty && child.spot == nil && child.summary == nil)   // no club yet
+        #expect(child.squad.isEmpty && child.spot == nil && child.summary == nil && child.start == nil && child.empty != nil)   // no club yet
 
         await engine.playDemo()
         let team = try #require(try await engine.view("team") as TeamData?), season = try #require(engine.season)
         #expect(team.xi.count == 11)
-        #expect(team.spot?.men.count == 2)
+        #expect(team.spot?.men.count == 2 && team.spot?.rows.map(\.label) == ["Overall", "Average rating", "Goals a game", "Assists a game"])
+        let start = try #require(team.start)
+        #expect(start.opp == season.next?.opp && (0...100).contains(start.pct))
+        #expect(team.trust != nil && team.target?.goal == team.board)
         #expect(team.stats.map(\.label).prefix(4) == ["Won", "Drawn", "Lost", "Points"])
         #expect(team.squad.filter(\.me).map(\.name) == [season.player.name])
         #expect(team.comingUp.first?.opp == season.next?.opp)
@@ -38,10 +41,40 @@ import UIKit
         #expect(mate.did?.wholeMatch(of: /\d+ games?( · \d+ goals?)?( · \d+ assists?)? · \d\.\d\d/) != nil, "\(mate.did ?? "")")
         #expect(Page.man(mate.id, mate.name, me: mate.me) == nil, "one of the U18s has no page")
         #expect(young.comingUp.contains(where: \.home) && young.comingUp.contains { !$0.home })
+        #expect(young.start != nil && young.target == nil && first.start == nil && first.trust == nil && first.idle == "You play for the U18s")
         let league = try #require(try await engine.view("league") as LeagueData?), season = try #require(engine.season)
         #expect(league.youth && league.name.hasPrefix("U18 ") && league.name == season.league)
         #expect(league.table.first(where: \.me)?.pts == season.table.first(where: \.me)?.pts)
         #expect(league.cups.isEmpty && !league.leaders.goals.isEmpty && !league.leaders.assists.isEmpty)
+    }
+
+    /// The clubs on the line: the fewest points on the left, the most on the right, none on top of another.
+    @Test func theLineKeepsClubsApart() {
+        #expect(ByPoints(points: [10, 20, 30], gap: 40).places(width: 340) == [20, 170, 320])
+        for points in [[4], [1, 2], [20, 21, 22, 40], [3, 30, 31, 32, 33], [1, 2, 3, 4, 5]] {
+            for width in [361.0, 150] {
+                let x = ByPoints(points: points, gap: 40).places(width: width), gap = min(40, width / Double(points.count))
+                #expect(x.first! >= gap / 2 - 0.01 && x.last! <= width - gap / 2 + 0.01, "\(points) \(x)")
+                for (a, b) in zip(x, x.dropFirst()) { #expect(b - a >= gap - 0.01, "\(points) \(x)") }
+            }
+        }
+    }
+
+    /// His club on top, then the clubs around it, the table with the last results, the top scorers and his own goals.
+    @Test(arguments: [false, true]) func readsTheTable(largestText: Bool) async throws {
+        try turnAccessibilityOn()
+        let engine = await opened()
+        await engine.playDemo()
+        let league = try #require(try await engine.view("league") as LeagueData?), mine = try #require(league.mine), own = try #require(league.you)
+        let read = try await reading(LeagueView().environment(engine), largestText: largestText, until: "Top scorers")
+        for item in read { print("VOICEOVER league \(largestText ? "largest" : "usual"): \(item)") }
+        let start = try #require(read.firstIndex { $0.hasPrefix("Your club is \(mine.place) of 20, with \(mine.pts) point") }, "\(read)")
+        #expect(read[start].hasSuffix([mine.top, mine.next].compactMap(\.self).joined(separator: ". ")))
+        #expect(read[start + 1].hasPrefix("The clubs around you: ") && read[start + 1].contains("your club"))
+        #expect(read[(start + 2)..<(start + 22)].allSatisfy { $0.contains(/^Number \d+, .+, last results (won|drawn|lost)( (won|drawn|lost)){4}/) }, "\(read)")
+        let scorers = Array(read.drop { $0 != "Top scorers" }.dropFirst())
+        #expect(scorers.prefix(5).allSatisfy { $0.hasPrefix("Number ") })
+        #expect(scorers.dropFirst(5).first == (league.leaders.goals.prefix(5).contains(where: \.me) ? nil : "You, \(own.goals) goal\(own.goals == 1 ? "" : "s")"))
     }
 
     /// Every cup of the country has a card, with its own draw or results.
@@ -60,13 +93,12 @@ import UIKit
         let engine = await opened()
         await engine.playDemo()
         let team = try #require(try await engine.view("team") as TeamData?), spot = try #require(team.spot)
-        let read = try await reading(TeamView().environment(engine), largestText: largestText, until: "Show all")
+        let read = try await reading(TeamView().environment(engine), largestText: largestText, until: "Full squad")
         for item in read { print("VOICEOVER team \(largestText ? "largest" : "usual"): \(item)") }
         func escaped(_ text: String) -> String { NSRegularExpression.escapedPattern(for: text) }
-        let expected = [escaped(team.summary ?? "?"), "Squad", "Stats", "Fixtures", "Your spot", escaped("\(spot.men[0].name) \(spot.verb) \(spot.men[1].me ? "you" : spot.men[1].name) [\(spot.men[0].name), \(spot.men[1].name)]"),
-                        "Overall: .+", "Average rating: .+", "Goals: .+", "Starts: .+", "Likely line-up", "Formation 4-2-3-1"]
-            + team.xi.map { escaped("\($0.job), \($0.name)") + ".*, overall \($0.ovr)" } + ["Squad"]
-            + team.squad.prefix(7).map { escaped($0.name) + "( \\(you\\))?, \(escaped($0.job)), age \($0.age), overall \($0.ovr)" + escaped($0.did.map { ", " + $0.replacing(" · ", with: ", ") } ?? "") } + ["Show all \(team.squad.count) players"]
+        let expected = [escaped(team.summary ?? "?"), "Squad", "Stats", "Fixtures", "\\d+ percent chance to start the next match\\. .+", "Next match: .+, (Home|Away|Neutral ground), .+", "Your spot", escaped("\(spot.men[0].name) \(spot.verb) \(spot.men[1].me ? "you" : spot.men[1].name) [\(spot.men[0].name), \(spot.men[1].name)]"),
+                        "Overall: .+", "Average rating: .+", "Goals a game: .+", "Assists a game: .+", "Manager trust: .+, \\d+ out of 100", "Likely line-up", "Formation 4-2-3-1"]
+            + team.xi.map { escaped("\($0.job), \($0.name)") + ".*, overall \($0.ovr)" } + [escaped("Board target: \(team.target?.goal ?? "?"). \(team.target?.now ?? "?")"), "Full squad, \(team.squad.count) players"]
         let start = try #require(read.firstIndex { $0 == team.summary }, "\(read)")
         let found = Array(read[start...].prefix(expected.count))
         try #require(found.count == expected.count, "\(read)")
