@@ -1,8 +1,8 @@
 """Build real top-flight data for a 2013-start career from the Transfermarkt Kaggle dump (read-only; nothing in it
 is executed). Two stages:
   1. Per league-season dumps (data/hist/<TMcode>_<season>.json) -- kept for inspection/debugging.
-  2. data/historical.json: those dumps matched against today's club list (data/world.json) and trimmed to just
-     what the game engine needs, keyed by the in-game club id. Embedded into the game bundle by scripts/build.py.
+  2. data/historical.json: those dumps matched against every club of the country in the game (data/world.json), whatever
+     division it is in today, and trimmed to just what the game engine needs, keyed by the in-game club id. Embedded into the game bundle by scripts/build.py.
 
 Coverage: England/Spain/Germany/Italy/France TOP FLIGHT ONLY, seasons 2013-14 through 2025-26 (the Kaggle dump's
 lineup/appearance detail starts in 2013-14; 2010-12 only have results, no squads, so a real 2010 start isn't
@@ -17,7 +17,7 @@ ROOT = os.path.join(os.path.dirname(__file__), '..')
 OUT_RAW = os.path.join(ROOT, 'data', 'hist')
 os.makedirs(OUT_RAW, exist_ok=True)
 LEAGUES = ['GB1', 'ES1', 'L1', 'IT1', 'FR1']
-LGDIV = {'GB1': 'PL', 'ES1': 'LL', 'L1': 'BL', 'IT1': 'SA', 'FR1': 'F1'}
+COUNTRY = {'GB1': 'England', 'ES1': 'Spain', 'L1': 'Germany', 'IT1': 'Italy', 'FR1': 'France'}
 SEASONS = range(2013, 2026)  # 2013 = the 2013-14 season ... 2025 = 2025-26 (the last full real season we have)
 
 POSMAP = {
@@ -97,6 +97,7 @@ def stage1_extract():
     print('  pass 4/5: game_lineups.csv')
     pos_cnt = collections.defaultdict(collections.Counter)
     played = collections.defaultdict(set)
+    starts = collections.Counter()
     for row, idx in rd('game_lineups.csv'):
         meta = game_meta.get(row[idx['game_id']])
         if not meta:
@@ -105,6 +106,7 @@ def stage1_extract():
         cid, pid = row[idx['club_id']], row[idx['player_id']]
         pos_cnt[(comp, season, cid, pid)][row[idx['position']]] += 1
         played[(comp, season, cid)].add(pid)
+        starts[(comp, season, cid, pid)] += row[idx['type']] == 'starting_lineup'
 
     print('  pass 5/5: appearances.csv (minutes only)')
     mins = collections.defaultdict(int)
@@ -117,6 +119,12 @@ def stage1_extract():
         if cid != hcid and cid != acid:
             continue
         mins[(comp, season, cid, row[idx['player_id']])] += int(row[idx['minutes_played']] or 0)
+
+    # three clubs (Atletico Madrid, Villarreal and Burnley in 2014/15) have line-ups but hardly any appearances: their minutes come from the starts
+    timed = collections.Counter(k[:3] for k in mins)
+    for (comp, season, cid, pid), n in starts.items():
+        if timed[(comp, season, cid)] < 11:
+            mins[(comp, season, cid, pid)] = max(mins[(comp, season, cid, pid)], 80 * n)
 
     print('  writing per-season dumps...')
     written = 0
@@ -133,7 +141,7 @@ def stage1_extract():
                 gc = ground_cnt.get((comp, season, cid))
                 ground = gc.most_common(1)[0][0] if gc else None
                 players = []
-                for pid in played.get((comp, season, cid), ()):
+                for pid in sorted(played.get((comp, season, cid), ())):
                     b = bio.get(pid)
                     if not b or not b['by']:
                         continue
@@ -170,6 +178,8 @@ RAW_ALIAS = [
     ('newcastle united', 'newcastle'), ('west ham united', 'west ham'),
     ('nottingham forest', 'nottm forest'),
     ('espanyol barcelona', 'espanyol'),
+    ('sheffield united', 'sheffield utd'), ('west bromwich albion', 'west brom'), ('queens park rangers', 'qpr'),
+    ('nuremberg', 'nurnberg'), ('1. fuballclub heidenheim 1846', 'heidenheim'),
 ]
 
 
@@ -194,15 +204,17 @@ def stage2_match():
     print('stage 2: matching historic clubs to today\'s club list')
     world = json.load(open(os.path.join(ROOT, 'data', 'world.json'), encoding='utf-8'))
     clubs = world['clubs']
-    by_div = collections.defaultdict(list)
+    country = {d['short']: d['country'] for d in world['divisions']}
+    by_country = collections.defaultdict(list)   # not the second teams (Real Sociedad II), which share their club's name
     for i, c in enumerate(clubs):
-        by_div[c['div']].append((i, norm(c['name'])))
+        if not c['name'].endswith(' II'):
+            by_country[country[c['div']]].append((i, norm(c['name'])))
 
     hist = {}  # season -> { club_id (str) : {p:[[n,pos,by,nat,v,mn],...], gd, mgr} }
     matched_total = 0
+    missing = collections.defaultdict(list)   # real top-flight clubs that are not in the game
     for comp in LEAGUES:
-        div = LGDIV[comp]
-        today = by_div[div]
+        today = by_country[COUNTRY[comp]]
         for season in SEASONS:
             path = os.path.join(OUT_RAW, '%s_%d.json' % (comp, season))
             if not os.path.exists(path):
@@ -215,6 +227,7 @@ def stage2_match():
                 best_score, best = (scores[0][0], scores[0][1]) if scores else (0, None)
                 second_score = scores[1][0] if len(scores) > 1 else 0
                 if best is None or best_score < 0.5:
+                    missing[hc['name']].append(season)
                     continue
                 if best_score - second_score < 0.05:
                     print('   SKIP (ambiguous, %.2f vs %.2f): %r in %s %d' % (best_score, second_score, hc['name'], comp, season))
@@ -236,11 +249,10 @@ def stage2_match():
     seasons_n = len(hist)
     print('  matched', matched_total, 'club-seasons across', seasons_n, 'seasons ->', out_path,
           '(%.1f MB)' % (os.path.getsize(out_path) / 1e6))
-    # coverage report: how many of today's 100 top-flight clubs got a real entry in each season
-    want = sum(len(v) for v in by_div.values() if False) or sum(1 for c in clubs if c['div'] in LGDIV.values())
+    print('  not in the game:', '; '.join('%s %s' % (n, ' '.join(map(str, y))) for n, y in sorted(missing.items())))
     for season in SEASONS:
-        got = len(hist.get(str(season), {}))
-        print('   season %d: %d / %d top-flight clubs matched' % (season, got, want))
+        got = hist.get(str(season), {})
+        print('   season %d: %d clubs, the smallest squad has %d players' % (season, len(got), min(len(c['p']) for c in got.values())))
 
 
 if __name__ == '__main__':

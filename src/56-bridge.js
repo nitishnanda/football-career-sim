@@ -294,7 +294,7 @@ const GAME=(()=>{
     return{idle:null,start:{pct:Math.round(startChance(x.k,x.rest)*100),opp:away?f.comp.split(' · ').pop():f.opp,oppId:f.oppId,oppNo:away?null:clubNo(f.opp),place:away?me.nat:f.neutral?'Neutral ground':f.home?'Home':'Away',comp:away?null:f.comp.split(' · ')[0],
       status:me.inj>0?'Injured, '+plural(me.inj,'matchday')+' out':me.sus>0?'Suspended':ROLEN[me.role]}};
   }
-  const TRUST=[[90,'Untouchable'],[75,'Key man'],[60,'Trusted'],[40,'Neutral'],[0,'Doubtful']];   // the words of the website
+  const TRUST=[[90,'Full trust'],[75,'Key man'],[60,'Trusted'],[40,'Neutral'],[0,'Doubtful']];   // the words of the website
   function trustOut(){const v=ST.me.trust||60;return{value:Math.round(v),word:TRUST.find(x=>v>=x[0])[1]}}
   // where the club is against what the board wants: inside it with points to spare, or short of the last place that will do
   function targetOut(c){

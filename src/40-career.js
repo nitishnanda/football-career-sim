@@ -6,7 +6,7 @@ const FIRST_HIST=2013,LAST_HIST=2025,DEFAULT_SEASON=2026;   // the Transfermarkt
 const FRAMES=['Lean Wire','Athletic','Power Solid'],HTR=[160,204];
 const TALENTS=[['random','Random','Most start as grassroots talent. Anything can happen.'],...TIERS.map((t,i)=>[i,t.n,['Journeyman ceiling, a long way up','Top-flight starter potential','Future star','Once-in-a-generation'][i]])];
 const ERAS=[[DEFAULT_SEASON,'Classic · today','Debut in the '+label(DEFAULT_SEASON)+' season. The world is real right now and invents players as it moves forward from here, same as it always has.'],
-  [FIRST_HIST,'Historic · 2013','Debut in the '+label(FIRST_HIST)+' season. Every top-flight squad, manager and market value through '+label(LAST_HIST)+' is the real one: Messi, peak Drogba, teenage Mbappé, all at the right age. Lower divisions still use today\'s snapshot throughout. After '+label(LAST_HIST)+' the world starts inventing players, exactly like a Classic career does from the start.']];
+  [FIRST_HIST,'Historic · 2013','Debut in the '+label(FIRST_HIST)+' season. Every top-flight squad, manager and market value through '+label(LAST_HIST)+' is the real one: Messi, peak Drogba, teenage Mbappé, all at the right age. The top divisions start with their real clubs. The clubs below them have made-up squads of the right level. After '+label(LAST_HIST)+' the world starts inventing players, exactly like a Classic career does from the start.']];
 const SURPRISE=['Surprise me','A hidden style is picked for you. Coaches reveal it when you turn pro at 15.'];
 const INJ=['Hamstring strain','Ankle sprain','Knee ligament','Calf strain','Groin strain','Muscle fatigue','Concussion','Foot fracture'];
 const ROLEN={starter:'Starter',rotation:'Rotation',bench:'Squad player',youth:'Youth team'};
@@ -65,7 +65,8 @@ function newCareer(o){
   me.dev=o.pos==='GK'?(me.frame==='Lean Wire'?{[fp]:2,phy:-2}:me.frame==='Power Solid'?{[fp]:-2,phy:3}:{[fp]:1,phy:1}):{};   // outfield builds act through FRAMEG / FRAMES
   me.base=me.pa*fAge(7);   // the early climb is shared by every position
   const season=clamp(Math.round(o.startYear)||DEFAULT_SEASON,FIRST_HIST,DEFAULT_SEASON);
-  ST={v:VER,seed,phase:'youth',season,yr0:season-8,W:{pl:[],free:[],clubs:[]},me,pend:null,hof:[],stat:{n:0,g:0,hw:0,dr:0},inbox:[],archive:[],mid:1,bud:2,tour:null};
+  ST={v:VER,seed,phase:'youth',season,yr0:season-8,W:{pl:[],free:[],clubs:[]},me,pend:null,hof:[],stat:{n:0,g:0,hw:0,dr:0},inbox:[],archive:[],mid:1,bud:2,tour:null,lv:1};
+  if(season<=LAST_HIST)ST.hs=1;   // rated on the scale of its season (valRating)
   refresh(me);genWorld();return ST;
 }
 function youthYear(){
