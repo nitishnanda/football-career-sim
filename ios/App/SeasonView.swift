@@ -16,7 +16,8 @@ struct SeasonView: View {
                     if engine.sheet == nil { NoteCard() }
                     if season.pending != nil { WaitingCard() }
                     if season.phase == "youth", season.pending == nil { ActionButton("Next year") { await engine.act("yr") } }
-                    if playing, season.pending == nil { NextMatch(next: season.next) }
+                    if playing, season.pending == nil { NextMatch(next: season.next); SimButtons() }
+                    if let sim = engine.sim { SimCard(sim: sim) }
                     if let last = season.last { ScoreCard(match: last, isLast: true) }
                     if let check = season.check { CheckIn(check: check, season: season) }
                     if !season.mail.isEmpty {
@@ -124,6 +125,41 @@ private struct NextMatch: View {
     private var detail: String {
         guard let next else { return "Play on to finish it" }
         return ((next.oppId == nil || next.neutral ? [] : [next.home ? "Home" : "Away"]) + [next.comp, next.date]).joined(separator: " · ")
+    }
+}
+
+/// Several matches one after another, until something needs him.
+private struct SimButtons: View {
+    @Environment(Engine.self) private var engine
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    var body: some View {
+        let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        layout {
+            ForEach([3, 10], id: \.self) { n in
+                ActionButton("Sim \(n)", quiet: true, spoken: "Sim \(n) matches") { await engine.act("sim", n) }
+            }
+        }
+    }
+}
+
+private struct SimCard: View {
+    let sim: Sim
+
+    var body: some View {
+        Card(title: "Played \(sim.played) of \(sim.asked)", inset: .rows) {
+            if let reason = sim.reason { Text(reason).font(.body.weight(.semibold)).padding(.vertical, 12).accessibilityIdentifier("sim-reason"); Line() }
+            ForEach(Array(sim.results.enumerated()), id: \.offset) { index, game in
+                if index > 0 { Line() }
+                LinkRow(page: .match(key: game.report), title: "\(game.home) \(game.hg)–\(game.ag) \(game.away)", note: ["W": "Won", "D": "Drew", "L": "Lost"][game.result] ?? game.result, first: true, identifier: "sim-match")
+            }
+            Line()
+            Row(label: "Minutes", value: "\(sim.minutes)", first: true)
+            Row(label: "Goals and assists", value: "\(sim.goals) and \(sim.assists)")
+            if let rating = sim.rating { Row(label: "Average rating", value: rating) }
+            if let move = sim.position { Row(label: "League position", value: "\(move.from) to \(move.to)") }
+            if let move = sim.ovr { Row(label: "Overall", value: "\(move.from) to \(move.to)") }
+        }
     }
 }
 
@@ -364,7 +400,9 @@ private struct SeasonTable: View {
 
 /// How fit he is and what he trains.
 private struct Training: View {
+    @Environment(Engine.self) private var engine
     let season: SeasonData
+    @State private var progress: SeasonData.Progress?
 
     var body: some View {
         Card(title: "Training", inset: .rows) {
@@ -373,6 +411,33 @@ private struct Training: View {
             FocusMenu(season: season, id: "focus") {
                 Pair { Text(season.focus?.label ?? "No focus yet").foregroundStyle(.white).multilineTextAlignment(.leading) } trailing: { Text("Change").fontWeight(.semibold).foregroundStyle(Theme.accent) }.contentShape(.rect)
             }
+            if let progress {
+                if let note = progress.note { Line(); Text(note).font(.footnote).foregroundStyle(Theme.secondary).padding(.vertical, 12) }
+                Changes(title: "Last month", span: progress.month)
+                Changes(title: "Since August", span: progress.season)
+            }
+        }
+        .task(id: engine.revision) { progress = try? await engine.view("progress") }
+    }
+
+}
+
+/// What moved over one span: the four biggest changes, or all of them.
+private struct Changes: View {
+    let title: String
+    let span: SeasonData.Progress.Span
+    @State private var all = false
+
+    var body: some View {
+        Line()
+        Text(([title] + [span.note ?? (span.rows.isEmpty ? "No changes." : nil)].compactMap(\.self)).joined(separator: ". "))
+            .font(.footnote.weight(.semibold)).foregroundStyle(Theme.secondary).padding(.vertical, 12).accessibilityIdentifier("progress")
+        ForEach(all ? span.rows : Array(span.rows.prefix(4)), id: \.label) { Row(label: $0.label, value: "\($0.from) to \($0.to) (\($0.change.formatted(.number.sign(strategy: .always()))))") }
+        if span.rows.count > 4 {
+            Line()
+            Button(all ? "Show fewer" : "Show all \(span.rows.count) changes") { all.toggle() }
+                .fontWeight(.semibold).foregroundStyle(Theme.accent).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                .accessibilityLabel((all ? "Show fewer" : "Show all \(span.rows.count) changes") + ", " + title.lowercased())
         }
     }
 }

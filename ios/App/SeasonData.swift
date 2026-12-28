@@ -41,6 +41,12 @@ struct SeasonData: Decodable, Sendable {
         struct Shot: Decodable, Sendable { var x: Double; var y: Double; var kind: String; var goal: Bool; var last: Bool }
         var groups: [Group]; var shots: [Shot]
     }
+    /// GAME.view('progress'): the attributes that moved.
+    struct Progress: Decodable, Sendable {
+        struct Change: Decodable, Sendable { var label: String; var from: Int; var to: Int; var change: Int }
+        struct Span: Decodable, Sendable { var rows: [Change]; var note: String? }
+        var month: Span; var season: Span; var note: String?
+    }
     struct Focus: Decodable, Sendable { var key: String; var label: String }
     struct FocusGroup: Decodable, Sendable { var name: String?; var options: [Focus] }
     struct Match: Decodable, Sendable { var opp: String; var gf: Int; var ga: Int; var result: String; var rating: Double?; var goals: Int; var assists: Int; var note: String; var report: String? }

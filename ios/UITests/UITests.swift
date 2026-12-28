@@ -43,6 +43,15 @@ final class UITests: XCTestCase {
         }
     }
 
+    @MainActor func testSimThreeShowsWhatWasPlayed() {
+        let app = demo()
+        XCTAssertTrue(app.buttons["next"].firstMatch.waitForExistence(timeout: 60))
+        let three = app.buttons["Sim 3"].firstMatch
+        reach(app, three)
+        three.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Played '")).firstMatch.waitForExistence(timeout: 60))
+    }
+
     @MainActor func testTheSeasonScreen() throws { try seasonScreen("season", size: "UICTContentSizeCategoryL") }
     @MainActor func testTheSeasonScreenAtTheLargestTextSize() throws { try seasonScreen("season-largest", size: "UICTContentSizeCategoryAccessibilityXXXL") }
 

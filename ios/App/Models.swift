@@ -9,6 +9,17 @@ struct GameState: Decodable, Sendable {
     var pending: String?
     /// What came of the action, ready to show.
     var note: String?
+    /// What Sim 3 or Sim 10 played.
+    var sim: Sim?
+}
+
+struct Sim: Decodable, Sendable {
+    struct Game: Decodable, Sendable { var result: String; var home: String; var away: String; var hg: Int; var ag: Int; var report: String }
+    struct Move<T: Decodable & Sendable>: Decodable, Sendable { var from: T; var to: T }
+    var asked: Int; var played: Int
+    /// Why it stopped early.
+    var reason: String?
+    var results: [Game]; var minutes: Int; var goals: Int; var assists: Int; var rating: String?; var position: Move<String>?; var ovr: Move<Int>?
 }
 
 struct Fixture: Decodable, Sendable {

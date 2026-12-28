@@ -90,8 +90,8 @@ import UIKit
         let engine = await opened()
         await engine.playDemo()
         let cups = try #require(try await engine.view("league", ["tab": "cups"]) as LeagueData?).cups
-        #expect(Set(cups.map(\.name)) == ["Champions League", "Europa League", "Conference League", "FA Cup", "League Cup", "EFL Trophy", "Community Shield", "UEFA Super Cup"])
-        for cup in cups where !cup.name.contains("League") || cup.name == "League Cup" { #expect(cup.draw?.ties.isEmpty == false && !cup.rows.isEmpty, "\(cup.name)") }
+        #expect(Set(cups.map(\.name)) == ["Champions League", "Europa League", "Conference League", "FA Cup", "Carabao Cup", "Jersey Mike's Trophy", "Community Shield", "UEFA Super Cup"])
+        for cup in cups where !cup.name.contains("League") { #expect(cup.draw?.ties.isEmpty == false && !cup.rows.isEmpty, "\(cup.name)") }
         #expect(cups.first { $0.name == "Community Shield" }?.draw?.ties.first?.played == true)
     }
 

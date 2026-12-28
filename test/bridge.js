@@ -552,11 +552,12 @@ const tests={
     const FROM={club:'Club',national:'National team',medical:'Medical staff',agent:'Your agent'},when=/^20\d\d\/\d\d( · Week [1-9]\d*)?$/,kinds=new Set(),news=new Set(),said=new Set(),counted=new Set(),MATTERS=['Your agent: transfer interest','Your agent: you are a free agent','Contract not renewed','Injury: ','Lasting damage: ','Senior call-up: ',': squad named',"You're in the first team",'New manager: ',' winners',' winners!'];let seasons=0,n=0,last=0;
     while(seasons<4){
       assert.ok(++n<900,'stuck');const s=G.view('season'),v=plain(G.view('inbox'),'inbox '+n);shape(v,SHAPE.inbox,'inbox');shape(s,SHAPE.season,'season');
-      assert.deepEqual(v.messages.map(m=>[m.id,m.title,m.text]),st().inbox.map(m=>[m.id,m.title,m.body]));assert.equal(v.unread,v.messages.filter(m=>m.unread).length);const matter=v.messages.filter(m=>m.unread&&MATTERS.some(t=>m.title.startsWith(t)||m.title.endsWith(t)));assert.equal(s.unread,matter.length,'the badge');assert.deepEqual(s.mail.map(m=>m.id),matter.slice(0,3).map(m=>m.id));
+      const cup=t=>t.replace(/League Cup/g,'Carabao Cup').replace(/EFL Trophy/g,"Jersey Mike's Trophy");   // shown by the season's name
+      assert.deepEqual(v.messages.map(m=>[m.id,m.title,m.text]),st().inbox.map(m=>[m.id,cup(m.title),cup(m.body)]));assert.equal(v.unread,v.messages.filter(m=>m.unread).length);const matter=v.messages.filter(m=>m.unread&&MATTERS.some(t=>m.title.startsWith(t)||m.title.endsWith(t)));assert.equal(s.unread,matter.length,'the badge');assert.deepEqual(s.mail.map(m=>m.id),matter.slice(0,3).map(m=>m.id));
       for(const m of v.messages){const t=MATTERS.find(t=>m.title.startsWith(t)||m.title.endsWith(t));counted.add(t||'not counted')}
       for(const m of v.messages){assert.equal(m.from,FROM[m.kind],m.kind);assert.match(m.when,when);assert.ok(!/potential|ceiling|wonderkid/i.test(m.title+m.text),m.text);kinds.add(m.kind);if(m.id>last)assert.ok(m.unread,'a new message is already read')}
       last=Math.max(last,...v.messages.map(m=>m.id));
-      assert.deepEqual(s.news.map(x=>x.text),st().news.map(x=>x.t));for(const x of s.news){assert.match(x.when,when);news.add(x.kind)}
+      assert.deepEqual(s.news.map(x=>x.text),st().news.map(x=>cup(x.t)));for(const x of s.news){assert.match(x.when,when);news.add(x.kind)}
       for(const d of v.decisions){assert.match(d.when,when);assert.ok(!d.text.includes('/wk'),d.text);said.add(d.text.split(' ')[0])}
       const p=G.view('pending');if(p){if(p.type==='offers'){seasons++;G.act('cons')}answer(G,p,stay)}else G.act(n%3?'next':'blk');
     }
@@ -990,9 +991,9 @@ const H=engine();assert.equal(H.load(unpack(good)),true,'the plain JSON file the
     while(G.view('season').player.role==='Youth team'){const p=G.view('pending');if(p)answer(G,p,stay);else G.act('ssn')}
     for(let seasons=0;seasons<3&&n<400;n++){
       const club=G.view('season').player.club,l=G.view('league',{tab:'cups'});
-      assert.deepEqual(l.cups.map(c=>c.name).sort(),['Champions League','Community Shield','Conference League','EFL Trophy','Europa League','FA Cup','League Cup','UEFA Super Cup']);
+      assert.deepEqual(l.cups.map(c=>c.name).sort(),['Carabao Cup','Champions League','Community Shield','Conference League','Europa League','FA Cup',"Jersey Mike's Trophy",'UEFA Super Cup']);
       assert.ok(l.cups.every(c=>c.rows.length&&(!c.draw||c.draw.name===c.name&&c.draw.ties.length)));
-      for(const name of['FA Cup','League Cup','EFL Trophy','Community Shield']){
+      for(const name of['FA Cup','Carabao Cup',"Jersey Mike's Trophy",'Community Shield']){
         const c=l.cups.find(c=>c.name===name),row=c.rows.find(x=>x.title===club)||c.rows.find(x=>x.title==='Winners'&&x.value===club&&(x.value='Winners'));
         if(name!=='Community Shield')assert.match(c.rows[0].value,/^\d of \d$/);assert.ok(row||name!=='FA Cup','every club of the country is in the FA Cup');if(!row)continue;
         assert.ok(!/the round \d/.test(row.value),row.value);assert.notEqual(row.value,'Not involved');cups.add(name+' '+row.value);if(/^0/.test(c.rows[0].value))assert.match(row.value,/^((Enters|Starts) in (the preliminary )?round( \d)?|Group \d+)$/);
@@ -1005,7 +1006,7 @@ const H=engine();assert.equal(H.load(unpack(good)),true,'the plain JSON file the
     }
     for(const t of['Home','Away','Winners','clubs in the top 8','clubs still in','mine League phase, n of n played'])assert.ok(said.has(t),t+' never shown: '+[...said].join(', '));
     for(const t of['After the first leg','On aggregate'])assert.ok(notes.has(t),[...notes].join(', '));
-    for(const t of[/^FA Cup Through to/,/^FA Cup Out in/,/^League Cup (Out in|Through to)/])assert.ok([...cups].some(x=>t.test(x)),[...cups].join(', '));
+    for(const t of[/^FA Cup Through to/,/^FA Cup Out in/,/^Carabao Cup (Out in|Through to)/])assert.ok([...cups].some(x=>t.test(x)),[...cups].join(', '));
     const es=G.view('league',{lg:1,tab:'cups'});assert.deepEqual(es.cups.map(c=>c.name),['Champions League','Copa del Rey','Supercopa de España','Europa League','Conference League','UEFA Super Cup']);assert.ok(es.cups[0].rows.some(x=>x.title.startsWith('Spanish clubs')));
     assert.deepEqual(G.view('league',{lg:101,tab:'cups'}).cups.map(c=>c.name),['Europa League','UEFA Super Cup']);
   },

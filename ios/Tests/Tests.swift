@@ -137,17 +137,22 @@ struct SaveStoreTests {
         let engine = Engine(store: SaveStore(folder: folder()))
         await engine.boot()
         await engine.playDemo()
-        let read = try await reading(SeasonView().environment(engine), largestText: largestText, until: ["Recent matches", "Around the leagues"])
+        let read = try await reading(SeasonView().environment(engine), largestText: largestText, until: ["Since August", "Recent matches", "Around the leagues"])
         for item in read { print("VOICEOVER \(largestText ? "largest" : "usual"): \(item)") }
         let season = try #require(engine.season), compare = try #require(season.compare), ratings = season.recent.prefix(10)
         let match = "(Won|Drew|Lost) \\d+ to \\d+ against .+\\. (Your rating [\\d.]+|No rating)"
         let place = "Number \\d+, .+, \\d+ points, goal difference [+-]?\\d+(\\. Your club)?"
-        let expected = ["20\\d\\d/\\d\\d · Matchday \\d+ of 38", "Test Kid, overall \\d+, Age \\d+, ST, .+, (Starter|Rotation|Squad player), .+ this season(, (Injured, .+ out|Suspended))?", "Play next match: .+", "Skip ahead", "Last match, .+\\. You .+\\. Match report"]
+        let progress = try #require(try await engine.view("progress") as SeasonData.Progress?)
+        let spans = [("Last month", progress.month), ("Since August", progress.season)].flatMap { title, span in
+            ["\(title).*"] + Array(repeating: ".+, \\d+ to \\d+ \\([+-]\\d+\\)", count: min(span.rows.count, 4)) + (span.rows.count > 4 ? ["Show all \\d+ changes, .+"] : [])
+        }
+        let training = (progress.note == nil ? [] : [".+"]) + spans
+        let expected = ["20\\d\\d/\\d\\d · Matchday \\d+ of 38", "Test Kid, overall \\d+, Age \\d+, ST, .+, (Starter|Rotation|Squad player), .+ this season(, (Injured, .+ out|Suspended))?", "Play next match: .+", "Skip ahead", "Sim 3 matches", "Sim 10 matches", "Last match, .+\\. You .+\\. Match report"]
             + (season.check == nil ? [] : ["Training check-in", "You have .+", "You are training .+", "Training focus"])
             + (season.mail.isEmpty ? [] : ["Messages"] + Array(repeating: ".+, (Club|National team|Medical staff|Your agent)", count: season.mail.count))
             + ["Your last \\d+ ratings"] + Array(repeating: ".+, (your rating [\\d.]+|no rating)", count: ratings.count)
             + ["This season", "\\d+ games?, \\d+ minutes(, average rating [\\d.]+)?"] + Array(repeating: ".+, \\d+ in total, [\\d.]+ per 90 minutes(\\. .+, [\\d.]+ per 90 minutes)?(\\. .+ (is|are) better)?", count: compare.rows.count)
-            + ["Premier League"] + Array(repeating: place, count: 3) + ["Training", "Fitness, .+", "Training focus", "Shot map", "All", "Box", "Outside", "Headers", "Drawing of your shots"]
+            + ["Premier League"] + Array(repeating: place, count: 3) + ["Training", "Fitness, .+", "Training focus"] + training + ["Shot map", "All", "Box", "Outside", "Headers", "Drawing of your shots"]
             + (largestText ? ["Shots, \\d+", "Goals, \\d+", "Scored, [\\d.]+%"] : ["Shots \\d+, Goals \\d+, Scored [\\d.]+%"]) + ["Recent matches"]
             + Array(repeating: match, count: 4) + ["Show the last \\d+"]
             + ["Around the leagues"] + Array(repeating: "\\S.+\\. 20\\d\\d/\\d\\d(, Week \\d+)?", count: 5) + ["Show the last \\d+"]
@@ -155,7 +160,7 @@ struct SaveStoreTests {
         let found = Array(read[start...].prefix(expected.count))
         try #require(found.count == expected.count, "\(read)")
         for (item, pattern) in zip(found, expected) { #expect(item.range(of: "^(\(pattern))$", options: .regularExpression) != nil, "\(item) is not \(pattern)") }
-        let bar = ["Season", engine.season.map { largestText ? "Inbox, \($0.unread) unread" : "Inbox" }, "Your player and settings"]   // the navigation bar, which comes before or after the rest
+        let bar = ["Season", engine.season.map { largestText ? "Inbox, \($0.unread) unread" : "Inbox" }, engine.season.map { "\($0.unread)" }, "Your player and settings"]   // the badge on the inbox is read by itself when the bar is up   // the navigation bar, which comes before or after the rest
         for item in read[..<start] + read[(start + expected.count)...] where !bar.contains(item) { Issue.record("one item too many: \(item)") }
     }
 }

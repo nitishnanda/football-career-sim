@@ -49,3 +49,18 @@ function subsMax(lg,s,w){
 }
 // Covid: the Champions League and Europa League of 2019/20 finished in August, from the quarter-finals as single matches
 const oneLeg=(s,rd)=>rd===4||s===2019&&rd>=2;
+
+/* What each competition was normally called, from the season given on. The game keeps one name of its own for each (so that a cabinet or a
+   list of winners does not split when a sponsor changes) and shows the season's */
+const NAMED={
+  'League Cup':[[2013,'Capital One Cup'],[2016,'EFL Cup'],[2017,'Carabao Cup']],
+  'EFL Trophy':[[2013,"Johnstone's Paint Trophy"],[2016,'Checkatrade Trophy'],[2019,'Leasing.com Trophy'],[2020,"Papa John's Trophy"],[2023,'Bristol Street Motors Trophy'],[2024,'Vertu Trophy'],[2026,"Jersey Mike's Trophy"]],
+  'Conference League':[[2013,'Europa Conference League'],[2024,'Conference League']],
+  'Ligue 3':[[2013,'Championnat National'],[2026,'Ligue 3']],
+  'Primera Federación':[[2013,'Segunda División B'],[2021,'Primera División RFEF'],[2022,'Primera Federación']]
+};
+const nameIn=(name,s)=>{const L=NAMED[name];return L?L.reduce((a,[y,n])=>y<=s?n:a,L[0][1]):name};
+// every such name in a text, as season s had it
+const namesIn=(text,s)=>text.replace(/\b(League Cup|EFL Trophy|Conference League|Ligue 3|Primera Federación)\b/g,m=>nameIn(m,s));
+// back to the game's own name, from any season's
+const ownName=text=>Object.keys(NAMED).find(k=>NAMED[k].some(x=>x[1]===text))||text;

@@ -24,8 +24,12 @@ struct LeagueData: Decodable, Sendable {
         var round: Int?; var name: String?
         var home: String; var homeId: Int?; var homeNo: Int; var away: String; var awayId: Int?; var awayNo: Int; var hg: Int?; var ag: Int?; var note: String?; var played: Bool; var me: Bool
     }
-    struct Leader: Decodable, Sendable { var id: Int?; var name: String; var club: String; var clubId: Int?; var value: Double; var me: Bool }
-    struct Leaders: Decodable, Sendable { var goals: [Leader]; var assists: [Leader]; var rating: [Leader] }
+    struct Leader: Decodable, Sendable { var rank: Int?; var id: Int?; var name: String; var club: String; var clubId: Int?; var value: Double; var me: Bool }
+    struct Leaders: Decodable, Sendable {
+        /// His own row, when he is below the first thirty.
+        struct Mine: Decodable, Sendable { var goals: Leader?; var assists: Leader? }
+        var goals: [Leader]; var assists: [Leader]; var rating: [Leader]; var mine: Mine?
+    }
     /// The first ones, whom the chances are shared between, and the player himself wherever he is. Without a pct he is not one of them.
     struct Runner: Decodable, Sendable { var rank: Int; var id: Int?; var name: String; var club: String; var clubId: Int?; var goals: Int; var assists: Int; var pct: Int?; var me: Bool }
     struct Club: Decodable, Sendable { var id: Int; var name: String }

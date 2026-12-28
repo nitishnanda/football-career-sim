@@ -710,7 +710,7 @@ const GAME=(()=>{
   function winnersView(o){
     const names=LGN.filter(l=>!l.eu).map(l=>l.n).concat(['Champions League','Europa League','Conference League'],Object.values(CUPS).map(c=>c.n),AWARD_NAMES);
     if(o.name==null)return{names:names.concat(LGN.filter(l=>!l.eu&&l.tier===1).map(l=>l.n+' top scorer')),rows:[]};
-    return{names:[],rows:pastWinners(String(o.name))};
+    return{names:[],rows:pastWinners(ownName(String(o.name)))};
   }
   // what he trains and which attributes moved: over the last month (the snapshot four weeks back) and since August
   function progress(){
@@ -726,7 +726,14 @@ const GAME=(()=>{
   const VIEWS={progress,about,season,match,inbox,message,team,league,career,stats,search,browse,place,player,club:clubView,pending,choices,winners:winnersView};
   function view(name,params){
     if(!Object.prototype.hasOwnProperty.call(VIEWS,name))throw new Error('Unknown view: '+name);
-    return ST||name==='choices'||name==='about'?VIEWS[name](params||{}):null;
+    return ST?renamed(VIEWS[name](params||{}),ST.season):name==='choices'||name==='about'?VIEWS[name](params||{}):null;
+  }
+  // competitions by the names of the season on show: a row of a past season uses that season's. Keys the app hands back stay as they are
+  function renamed(v,s){
+    if(typeof v==='string')return namesIn(v,s);
+    if(!v||typeof v!=='object')return v;
+    if(Array.isArray(v))return v.map(x=>renamed(x,s));
+    const own=/^(\d{4})\/\d\d/.exec(v.season||v.when||''),o={};for(const k in v)o[k]=k==='key'||k==='report'?v[k]:renamed(v[k],own?+own[1]:s);return o;
   }
   function start(o){note=null;newCareer(Object.assign({},o,{name:String((o&&o.name)||'').trim()||'Player'}));return state()}
   const save=()=>ST?packSave(JSON.stringify(ST,trimNum)):null;

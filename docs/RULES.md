@@ -55,7 +55,17 @@ Where the game differs: no play-off where there is no division below (Serie B's,
 ## Not by year (the game differs from real life)
 
 - **League sizes** are today's in every season. Real examples: Ligue 1 had 20 clubs to 2022/23, Ligue 2 had 20 to 2023/24, Serie B had 22 to 2018/19. The data holds only today's number of clubs for each country.
-- **Old names** are not used: Championnat National (now Ligue 3), Segunda División B (before 2021/22), UEFA Europa Conference League (2021/22 to 2023/24).
+- **Spain's third tier** is today's two groups of 20 in every season. Before 2021/22 it had four groups of 80 clubs, and 102 in 2020/21.
+
+## Names by season
+
+| Competition | Names, from the season beginning |
+|---|---|
+| League Cup | Capital One Cup 2013, EFL Cup 2016, Carabao Cup 2017 |
+| EFL Trophy | Johnstone's Paint Trophy 2013, Checkatrade Trophy 2016, Leasing.com Trophy 2019, Papa John's Trophy 2020, Bristol Street Motors Trophy 2023, Vertu Trophy 2024, Jersey Mike's Trophy 2026 |
+| Conference League | Europa Conference League 2013, Conference League 2024 |
+| Ligue 3 | Championnat National 2013, Ligue 3 2026 |
+| Primera Federación | Segunda División B 2013, Primera División RFEF 2021, Primera Federación 2022 |
 
 ## Less certain
 

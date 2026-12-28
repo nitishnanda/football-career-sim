@@ -433,9 +433,9 @@ private struct LeadersPart: View {
 
     var body: some View {
         let leaders = league.leaders
-        list("Goals", leaders.goals.prefix(5)) { "\(Int($0))" }
+        LongList(title: "Goals", men: leaders.goals, own: leaders.mine?.goals)
         // the game counts only goals in Europe, and has no ratings of the other U18 teams
-        if league.id < 100 || league.youth { list("Assists", leaders.assists.prefix(5)) { "\(Int($0))" } }
+        if league.id < 100 || league.youth { LongList(title: "Assists", men: leaders.assists, own: leaders.mine?.assists) }
         if league.id < 100 {
             list("Average rating", leaders.rating.prefix(3)) { $0.formatted(.number.precision(.fractionLength(2))) }
         }
@@ -463,6 +463,33 @@ private struct LeadersPart: View {
             if men.isEmpty { Text("Nothing yet").foregroundStyle(Theme.secondary).padding(.vertical, 12).frame(minHeight: 48) }
             ForEach(Array(men.enumerated()), id: \.offset) { LeaderRow(rank: $0 + 1, id: $1.id, name: $1.name, club: $1.club, clubId: $1.clubId, value: value($1.value), me: $1.me) }
         }
+    }
+}
+
+/// The first five, or all thirty, with his own row under them wherever he is.
+private struct LongList: View {
+    let title: String
+    let men: [LeagueData.Leader]
+    let own: LeagueData.Leader?
+    @State private var all = false
+
+    var body: some View {
+        let shown = men.prefix(all ? men.count : 5)
+        let pinned: (rank: Int, man: LeagueData.Leader)? = if let i = men.firstIndex(where: \.me) { i < shown.count ? nil : (i + 1, men[i]) } else { own.map { ($0.rank ?? 0, $0) } }
+        Card(title: title, inset: .rows) {
+            if men.isEmpty { Text("Nothing yet").foregroundStyle(Theme.secondary).padding(.vertical, 12).frame(minHeight: 48) }
+            ForEach(Array(shown.enumerated()), id: \.offset) { row($0 + 1, $1) }
+            if let pinned { row(pinned.rank, pinned.man) }
+            if men.count > 5 {
+                Line()
+                Button(all ? "Show the top 5" : "Show the top \(men.count)") { all.toggle() }
+                    .fontWeight(.semibold).foregroundStyle(Theme.accent).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).accessibilityIdentifier("all-\(title)")
+            }
+        }
+    }
+
+    private func row(_ rank: Int, _ man: LeagueData.Leader) -> some View {
+        LeaderRow(rank: rank, id: man.id, name: man.name, club: man.club, clubId: man.clubId, value: "\(Int(man.value))", me: man.me)
     }
 }
 
