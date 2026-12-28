@@ -380,9 +380,9 @@ Tick items off as they land. Each PR branches from the one before: `app-bugs`, `
 ## PR 8, all the domestic cups
 
 - [x] 30. Before writing code, look up the real rules for every season from 2013/14 and put them in a table here with sources: who enters and in which round, one or two legs, replays, extra time, the year it started or ended, and which European place the winner gets. Don't go from memory. After the last known season, keep the latest rules.
-- [ ] 31. Add the League Cup, Community Shield, EFL Trophy, Supercopa de España, DFL-Supercup, Supercoppa Italiana, Trophée des Champions, Coupe de la Ligue (until 2019/20) and UEFA Super Cup.
-- [ ] 32. Bring the five cups we already have in line with that table, including two-legged rounds and FA Cup replays in the seasons that had them.
-- [ ] 33. For the EFL Trophy, include the under-21 teams of the clubs that really send them.
+- [x] 31. Add the League Cup, Community Shield, EFL Trophy, Supercopa de España, DFL-Supercup, Supercoppa Italiana, Trophée des Champions, Coupe de la Ligue (until 2019/20) and UEFA Super Cup.
+- [x] 32. Bring the five cups we already have in line with that table, including two-legged rounds and FA Cup replays in the seasons that had them.
+- [x] 33. For the EFL Trophy, include the under-21 teams of the clubs that really send them.
 
 ### The rules (item 30)
 
@@ -425,13 +425,40 @@ Where the game has to differ: it has no non-league, regional or amateur clubs, s
 
 ## For PRs 7 and 8
 
-- [ ] 34. No club plays twice in the same midweek or weekend. Managers rest players in the smaller cups, so young and squad players get more minutes there.
-- [ ] 35. Add each competition everywhere the current cups appear: fixtures, League tab, match reports, career stats, records, inbox, news, awards and the trophy grid. Super cups count as trophies, but rank below the main cups.
+- [x] 34. No club plays twice in the same midweek or weekend. Managers rest players in the smaller cups, so young and squad players get more minutes there.
+- [x] 35. Add each competition everywhere the current cups appear: fixtures, League tab, match reports, career stats, records, inbox, news, awards and the trophy grid. Super cups count as trophies, but rank below the main cups.
 
 ## Final check
 
-- [ ] Test every competition in every era: team numbers, games per club, home and away split, legs, no banned ties, one winner, and that it only exists in the right years.
-- [ ] Simulate 20 careers from 2013 and show who won each competition, how many clubs each country had in Europe, how many games a top club plays in a season, and how many minutes a 17 to 19 year old gets.
+- [x] Test every competition in every era: team numbers, games per club, home and away split, legs, no banned ties, one winner, and that it only exists in the right years.
+- [x] Simulate 20 careers from 2013 and show who won each competition, how many clubs each country had in Europe, how many games a top club plays in a season, and how many minutes a 17 to 19 year old gets.
+
+### What the 20 careers showed (28 December 2026)
+
+20 careers from 2013, 16 seasons each, so 320 seasons. The most frequent winners, and how many clubs won it at all:
+
+| Competition | Winners |
+|---|---|
+| Champions League | Bayern 61, Real Madrid 48, Barcelona 46, Arsenal 44, PSG 26 (26 clubs) |
+| Europa League | Como 19, Chelsea 14, Atlético 13, Leverkusen 13, Roma 13 (81 clubs) |
+| Conference League | Nottingham Forest 8, Brentford 6, Roma 5, Chelsea 5 (83 clubs) |
+| FA Cup / League Cup | Arsenal 58, Man City 51, Liverpool 37 (37) / Arsenal 77, Man City 60, Liverpool 29 (32) |
+| EFL Trophy | Wycombe 16, Preston 13, Oxford 13, Leyton Orient 13 (69) |
+| Copa del Rey / DFB-Pokal | Barcelona 120, Real Madrid 92 (35) / Bayern 144, Dortmund 42 (37) |
+| Coppa Italia / Coupe de France | Inter 72, Como 62, Roma 40 (33) / PSG 99, Marseille 22 (43) |
+| Coupe de la Ligue, to 2019 | PSG 42, Paris FC 15, Marseille 11 (25) |
+
+Clubs a season in the Champions League / Europa League / Conference League:
+
+| Seasons | England | Spain | Germany | Italy | France |
+|---|---|---|---|---|---|
+| 2013 to 2020 | 4.1 / 2.4 | 4.1 / 2.8 | 3.9 / 2.5 | 3.0 / 2.9 | 2.5 / 2.6 |
+| 2021 to 2023 | 4.0 / 2.4 / 1.0 | 4.7 / 2.0 / 0.3 | 4.3 / 2.0 / 1.0 | 4.0 / 2.0 / 1.0 | 2.0 / 3.1 / 1.0 |
+| from 2024 | 5.0 / 2.2 / 0.9 | 4.8 / 2.0 / 1.0 | 4.2 / 2.1 / 1.0 | 4.2 / 2.0 / 1.0 | 3.2 / 2.8 / 0.8 |
+
+- A top-division club in Europe plays 51 games a season on average and 68 at most; one that is not plays 39, and 53 at most.
+- Players of 17, 18 and 19 at top-division clubs get 405, 475 and 592 minutes on average. About half never play, and 12, 15 and 20% get 900 or more.
+- It found one crash, now fixed: an outside club that won the Europa League and was not in the next season's data had no place to go in the UEFA Super Cup.
 
 ---
 
@@ -440,7 +467,7 @@ Where the game has to differ: it has no non-league, regional or amateur clubs, s
 Nitish's words, in order, without waiting for him. Nothing is merged and the app on his iPhone is not touched.
 
 - [ ] **Step 1, finish PR 7.** Let the full iPhone run finish. If something fails, fix it and re-run just those tests, or the full suite if the fix affects other screens. The game checks have passed on #31 at 2d3f3dd on another computer: don't repeat them unless `src/` or `data/` changes. Note the final commit in the PR.
-- [ ] **Step 2, PR 8, all the domestic cups.** On top of PR 7. Items 30 to 35 and the final check above.
+- [x] **Step 2, PR 8, all the domestic cups.** On top of PR 7. Items 30 to 35 and the final check above.
 
 **Step 3, match stats, retirement and offers.** A new PR on top of PR 8. Only show numbers the game really uses. Leave out anything the website makes up or adds randomness to, such as the match duel, progressive carries and final-third accuracy.
 
