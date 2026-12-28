@@ -160,8 +160,8 @@ const GAME=(()=>{
   // names a match in my history. Its place in the list would not do: that moves with every match
   const matchKey=l=>[l.c,l.wk,l.h,l.a,l.hg,l.ag].join('|');
   function scoreOut(l){
-    const id=n=>nation(l)?null:logo(n);
-    return{home:l.h,homeId:id(l.h),away:l.a,awayId:id(l.a),comp:comp(l.c),hg:l.hg,ag:l.ag,rating:l.st?l.st.rating:null,goals:l.st?l.st.g:0,assists:l.st?l.st.a:0,minutes:l.min,
+    const id=n=>nation(l)?null:logo(n),own=l.sd?l.a:l.h;
+    return{result:l.pen?l.wn===own?'W':'L':l.sd?wdl(l.ag,l.hg):wdl(l.hg,l.ag),home:l.h,homeId:id(l.h),away:l.a,awayId:id(l.a),comp:comp(l.c),hg:l.hg,ag:l.ag,rating:l.st?l.st.rating:null,goals:l.st?l.st.g:0,assists:l.st?l.st.a:0,minutes:l.min,
       title:natl(l.c)||league1(l.c),status:l.pen?l.wn+' won on penalties':l.et?'After extra time':'Full time',scorers:scorers(l),you:mySay(l),goalsAt:myMin(l,'me'),assistsAt:myMin(l,'am'),report:matchKey(l)};
   }
   // the season's club shots, in groups that do not overlap: with the foot from inside the box, from outside it, and headers. Null for a goalkeeper and before the first team
@@ -171,6 +171,20 @@ const GAME=(()=>{
     return{shots:L,groups:[['all','All'],['box','Box'],['out','Outside'],['head','Headers']].map(([key,label])=>{const a=key==='all'?L:L.filter(p=>p.kind===key),goals=a.filter(p=>p.goal).length;return{key,label,shots:a.length,goals,rate:a.length?(goals/a.length*100).toFixed(1)+'%':null}})};
   }
   const gain=()=>ST.phase==='play'&&ST.me.o0?ST.me.ovr-ST.me.o0:null;
+  // his season next to that of the player he competes with, in the numbers that matter in his position: his total, then both per 90 minutes. best is who has more per 90: 0 for him, 1 for the other.
+  // Only what the match engine counted: without minutes there is nothing per 90, and what neither has done is left out
+  const SEASON={sh:'Shots',kp:'Key passes',dr:'Dribbles',tk:'Tackles',ic:'Interceptions',duw:'Duels won',pc:'Passes',sv:'Saves',cs:'Clean sheets',g:'Goals',a:'Assists'};
+  const MATTER={GK:['sv','cs','pc'],CB:['tk','ic','duw','pc','g'],FB:['tk','ic','kp','dr','a'],DM:['tk','ic','duw','pc','a'],CM:['g','a','kp','pc','tk'],AM:['g','a','sh','kp','dr'],W:['g','a','sh','kp','dr'],ST:['g','a','sh','kp','dr']};
+  function compareOut(yth){
+    const me=ST.me;if(ST.phase!=='play'||!me.ss||me.cl<0)return null;
+    const c=club(me.cl),{man}=lineup(yth?u18Side(c.id):c,yth),mn=my('mn'),his=man&&man.mn||0,line=his&&XK.some(k=>xv(man,k));
+    const per=(v,m)=>v==null||!m?null:v/m*90,show=x=>x==null?null:x.toFixed(x<9.995?2:1);
+    const rows=!mn?[]:(MATTER[me.pos]||MATTER.CM).map(k=>{
+      const v=my(k),o=!his?null:XK.includes(k)?line?xv(man,k):null:man[k]|0,a=show(per(v,mn)),b=show(per(o,his));
+      return{label:SEASON[k],total:String(v),per:a,his:b,best:b==null||a===b?null:+a>+b?0:1,none:!v&&!o};
+    }).filter(x=>!x.none).map(({none,...x})=>x);
+    return{games:my('ap'),minutes:mn,avg:avg(my('rs'),my('rn')),rival:man&&his?{name:surname(man.n),full:man.n,minutes:his}:null,rows};
+  }
   // after a block of matches: how it is going, and a chance to train something else
   function checkCard(){
     if(ST.phase!=='play'||!ST.check)return null;
@@ -194,17 +208,20 @@ const GAME=(()=>{
       player:{name:me.name,club:clubName(),clubId:logo(clubName()),pos:plab(me),age:me.age,ovr:me.ovr,gain:gain(),role:ROLEN[me.role]},check:checkCard(),promotion:promotion(),legacy:legacy(),
       last:ST.last?scoreOut(ST.last):null,
       fitness:me.inj>0?'Injured, '+plural(me.inj,'matchday')+' out':me.sus>0?'Suspended':cond()+'%',
-      stats:{apps:my('ap'),goals:my('g'),assists:my('a'),avg:avg(my('rs'),my('rn'))},shots:shots(),
+      stats:{apps:my('ap'),goals:my('g'),assists:my('a'),avg:avg(my('rs'),my('rn'))},shots:shots(),compare:compareOut(me.role==='youth'),
       focus:me.focus?{key:me.focus,label:fLabel(me.focus)}:null,focuses:focuses(),
       recent:(ST.mineLog||[]).slice(-14).reverse().map((l,i)=>Object.assign(logRow(l),{goals:l.g||0,assists:l.a||0,note:short(l.c)+(HOW[l.m]?' · '+(l.m==='dnp'&&logKind(l)==='y'?'not in the squad':HOW[l.m]):''),report:H[i]&&H[i].c===l.c&&H[i].wk===l.wk?matchKey(H[i]):null})),   // both lists get every match; one from an old save can lack a report
       table:T.map((x,i)=>({pos:i+1,club:x.name,clubId:logo(x.name),p:played(x.t),gd:x.t.gf-x.t.ga,pts:x.t.p,me:x.id===me.cl})),
-      next:upcoming(1)[0]||null,ahead:[...new Set(upcoming(12).map(f=>f.oppId).filter(Boolean))],unread:unreadMail(),news:(ST.news||[]).map(x=>({kind:x.k,text:x.t,when:week(x.s)}))};
+      next:upcoming(1)[0]||null,ahead:[...new Set(upcoming(12).map(f=>f.oppId).filter(Boolean))],unread:urgent().length,mail:urgent().slice(0,3).map(m=>({id:m.id,title:m.title,from:FROM[m.t]||'Club'})),news:(ST.news||[]).map(x=>({kind:x.k,text:x.t,when:week(x.s)}))};
   }
 
   /* ---------- inbox ---------- */
   const FROM={national:'National team',medical:'Medical staff',agent:'Your agent'};
   const week=s=>s.replace(/ · wk (\d+)$/,(_,w)=>+w?' · Week '+w:'');   // stored as "2026/27 · wk 7". Week 0 is before the season
   const unreadMail=()=>ST.inbox.filter(m=>!m.seen).length;   // the website counts the offers too: here they are a decision, with a sheet of their own
+  // the unread ones worth a number on the tab: offers, injuries, call-ups, his place in the team, a new manager and trophies. The rest wait in the inbox. By title, so it holds for the messages of an old save
+  const MATTERS=/^(Your agent: (transfer interest|you are a free agent)|Contract not renewed|Injury: .+|Lasting damage: .+|Senior call-up: .+|.+: squad named|You're in the first team|New manager: .+|.+ winners!?)$/;
+  const urgent=()=>ST.inbox.filter(m=>!m.seen&&MATTERS.test(m.title));
   const mail=m=>({id:m.id,kind:m.t,from:FROM[m.t]||'Club',title:m.title,text:m.body,when:week(m.s),unread:!m.seen});
   const inbox=()=>({unread:unreadMail(),messages:ST.inbox.map(mail),decisions:(ST.archive||[]).slice(0,30).map(a=>({text:a.t.replace('k/wk','k a week'),when:a.s}))});
   function message(o){const m=ST.inbox.find(m=>m.id===+o.id);return m?mail(m):null}
@@ -335,7 +352,7 @@ const GAME=(()=>{
   const rowOut=(c,t,i,p,zone)=>({pos:i+1,club:c.name,clubId:logo(c.name),clubNo:c.id,p,w:t.w,d:t.d,l:t.l,gd:t.gf-t.ga,pts:t.p,me:c.id===ST.me.cl,group:null,zone:zone||null,form:null});
   // the last five results, oldest first. A club keeps its form over the summer, so only this season's games count
   const lastFive=(f,n)=>n?(f||'').slice(-Math.min(5,n)):'';
-  // where my club stands: the gap to the top and to the next place that matters, and the clubs around it. Null when it is not in this table, before the first match and once he has retired
+  // where my club stands: the gap to the top and to the next place that matters, and every club from the top down to three below it. Null when it is not in this table, before the first match and once he has retired
   function standing(table){
     const at=table.findIndex(x=>x.me);if(at<0||ST.phase==='retired')return null;
     const T=table.filter(x=>x.group===table[at].group),i=T.indexOf(table[at]),x=T[i],zone=j=>T[j].zone;if(!T.some(y=>y.p))return null;
@@ -349,8 +366,7 @@ const GAME=(()=>{
     }else if(zone(i)==='Relegation place'){let up=i;while(up>=0&&zone(up)===zone(i))up--;next=up>=0?points(up,'from safety','Level on points with safety'):null}
     else if(zone(i))next=zone(i)+' already won';
     else if(end)next=to(end-1);
-    const from=clamp(i-2,0,Math.max(0,T.length-5));
-    return{pos:x.pos,place:ordE(x.pos),of:T.length,pts:x.pts,top,next,near:T.slice(from,from+5).map(y=>({club:y.club,clubId:y.clubId,pos:y.pos,pts:y.pts,me:y.me}))};
+    return{pos:x.pos,place:ordE(x.pos),of:T.length,pts:x.pts,top,next,near:T.slice(0,i+4).map(y=>({club:y.club,clubId:y.clubId,pos:y.pos,pts:y.pts,me:y.me}))};
   }
   // what each place in a division leads to, by the rules of euroField and promoRel
   function places(lg){

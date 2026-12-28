@@ -13,7 +13,7 @@ const engine=()=>new Function(js+'\nreturn GAME')(),unpack=t=>new Function(js+'\
 /* ---------- what every view must look like ---------- */
 // field types: n number, s string, b boolean, ? may be null, [] list of
 const FIX={opp:'s',oppId:'n?',home:'b',neutral:'b',comp:'s',date:'s'};
-const SCORE={home:'s',homeId:'n?',away:'s',awayId:'n?',comp:'s',hg:'n',ag:'n',rating:'n?',goals:'n',assists:'n',minutes:'n',title:'s',status:'s',scorers:[{home:'b',text:'s'}],you:'s',goalsAt:'s?',assistsAt:'s?',report:'s'};
+const SCORE={result:'s',home:'s',homeId:'n?',away:'s',awayId:'n?',comp:'s',hg:'n',ag:'n',rating:'n?',goals:'n',assists:'n',minutes:'n',title:'s',status:'s',scorers:[{home:'b',text:'s'}],you:'s',goalsAt:'s?',assistsAt:'s?',report:'s'};
 const SPOT={x:'n',y:'n'},SHOTS={groups:[{key:'s',label:'s',shots:'n',goals:'n',rate:'s?'}],shots:[Object.assign({kind:'s',goal:'b',last:'b'},SPOT)]};
 const MAIL={id:'n',kind:'s',from:'s',title:'s',text:'s',when:'s',unread:'b'};
 const LINE={name:'s',apps:'n',goals:'n',assists:'n',cleanSheets:'n?',minutes:'n?',avg:'n?',won:'n?',drawn:'n?',lost:'n?'};
@@ -22,7 +22,7 @@ const SHAPE={
   inbox:{unread:'n',messages:[MAIL],decisions:[{text:'s',when:'s'}]},message:MAIL,
   match:{touches:['?',{side:'s?',touches:[SPOT],goals:[Object.assign({minute:'s'},SPOT)],assists:[Object.assign({minute:'s'},SPOT)],shots:[SPOT],facts:'K'}],score:SCORE,ticks:[{at:'n',label:'s'}],on:['?',{from:'n',to:'n'}],events:[{at:'n',minute:'s',kind:'s',home:'b?',title:'s',text:'s?',score:'s?',me:'b',assisted:'b'}],best:['?',{name:'s',rating:'n',me:'b'}],verdict:['?',{name:'s',text:'s'}],warnings:['s'],
     mine:['?',{top:'K',rest:'K'}],breakdown:['?',{rows:[{label:'s',score:'n',shown:'s',sum:'s',points:'s'}],extra:'s?',kept:'b',rating:'n'}],teams:[{name:'s',clubNo:'n?',clubId:'n?',home:'b',men:[{id:'n?',name:'s',pos:'s',job:'s',sub:'b',rating:'n',text:'s',did:'s?',me:'b'}]}],stats:[{label:'s',home:'s',away:'s',share:'n'}]},
-  season:{shots:['?',SHOTS],phase:'s',pending:'s?',when:'s',league:'s?',fitness:'s',focuses:[{name:'s?',options:[{key:'s',label:'s'}]}],player:{name:'s',club:'s',clubId:'n?',pos:'s',age:'n',ovr:'n',gain:'n?',role:'s'},check:['?',{text:'s'}],promotion:['?',{club:'s',clubId:'n?',age:'n',role:'s',ahead:[{name:'s',ovr:'n'}],first:['?',FIX],u18:{apps:'n',goals:'n',assists:'n'}}],legacy:['?',{tier:'s',score:'n',stats:'K',facts:'K',trophies:[{key:'s',name:'s',kind:'s',count:'n',won:[{league:'s?',seasons:['s']}]}]}],
+  season:{shots:['?',SHOTS],compare:['?',{games:'n',minutes:'n',avg:'n?',rival:['?',{name:'s',full:'s',minutes:'n'}],rows:[{label:'s',total:'s',per:'s',his:'s?',best:'n?'}]}],mail:[{id:'n',title:'s',from:'s'}],phase:'s',pending:'s?',when:'s',league:'s?',fitness:'s',focuses:[{name:'s?',options:[{key:'s',label:'s'}]}],player:{name:'s',club:'s',clubId:'n?',pos:'s',age:'n',ovr:'n',gain:'n?',role:'s'},check:['?',{text:'s'}],promotion:['?',{club:'s',clubId:'n?',age:'n',role:'s',ahead:[{name:'s',ovr:'n'}],first:['?',FIX],u18:{apps:'n',goals:'n',assists:'n'}}],legacy:['?',{tier:'s',score:'n',stats:'K',facts:'K',trophies:[{key:'s',name:'s',kind:'s',count:'n',won:[{league:'s?',seasons:['s']}]}]}],
     last:['?',SCORE],stats:{apps:'n',goals:'n',assists:'n',avg:'n?'},focus:['?',{key:'s',label:'s'}],
     recent:[{opp:'s',oppId:'n?',comp:'s',home:'b',neutral:'b',gf:'n',ga:'n',result:'s',rating:'n?',goals:'n',assists:'n',note:'s',report:'s?'}],table:[{pos:'n',club:'s',clubId:'n?',p:'n',gd:'n',pts:'n',me:'b'}],next:['?',FIX],ahead:['n'],unread:'n',news:[{kind:'s',text:'s',when:'s'}]},
   team:{youth:'b',inYouth:'b',club:'s',clubNo:'n?',clubId:'n?',summary:'s?',manager:'s?',board:'s?',ground:'s?',spot:['?',{verb:'s',men:[{id:'n?',name:'s',full:'s',me:'b'}],rows:[{label:'s',values:['s'],best:'n?'}]}],empty:'s?',idle:'s?',start:['?',{pct:'n',opp:'s',oppId:'n?',oppNo:'n?',place:'s',comp:'s?',status:'s'}],trust:['?',{value:'n',word:'s'}],target:['?',{goal:'s',ok:'b?',now:'s'}],
@@ -364,6 +364,7 @@ const tests={
       for(const e of m.events)assert.equal(e.assisted,e.text==='Assist: Report (you)',at);
       // my goals and assists, the same in the list and in the line-up
       assert.deepEqual([s.recent[0].goals,s.recent[0].assists],[l.goals,l.assists],at);if(l.goals||l.assists)saw.add(l.goals&&l.assists?'both':l.goals?'only goals':'only assists');
+      const own=st().hist[0].sd?[l.ag,l.hg]:[l.hg,l.ag];assert.equal(l.result,/ won on penalties$/.test(l.status)?l.status.startsWith((st().hist[0].sd?l.away:l.home)+' won')?'W':'L':own[0]>own[1]?'W':own[0]<own[1]?'L':'D',at);
       const did=[l.goals&&l.goals+(l.goals>1?' goals':' goal'),l.assists&&l.assists+(l.assists>1?' assists':' assist')].filter(Boolean).join(' · ')||null;
       for(const x of m.teams.flatMap(t=>t.men)){assert.equal(x.did,x.me?did:null,at);if(x.did)assert.ok(x.text.startsWith(x.did+' · '),x.text)}
       for(let i=0;i<m.events.length;i++){const e=m.events[i];assert.match(e.minute,/^\d+(\+\d+)?'$/);assert.ok(e.at>=0&&e.at<=1);if(i){assert.ok(e.at>=m.events[i-1].at,'out of order');assert.ok(clock(e.minute)>=clock(m.events[i-1].minute),at+' '+e.minute)}saw.add(e.kind+(e.kind==='off'?' '+e.title:''))}
@@ -527,13 +528,31 @@ const tests={
     const one=n=>T.find(t=>t.name===n).won;assert.deepEqual(one('Champions League'),[{league:null,seasons:['2030/31','2031/32','2034/35']}]);
     assert.deepEqual(one('Golden Boot'),[{league:'Premier League',seasons:['2029/30','2031/32']},{league:'Bundesliga',seasons:['2034/35']}]);assert.deepEqual(one('Player of the Season'),[{league:'Premier League',seasons:['2030/31']}]);
   },
+  'his season next to the player he competes with: totals, both per 90, nothing without a number'(){
+    const{G,st,xv}=new Function(js+'\nreturn{G:GAME,st:()=>ST,xv}')(),of={ST:['Goals','Assists','Shots','Key passes','Dribbles'],CB:['Tackles','Interceptions','Duels won','Passes','Goals'],GK:['Saves','Clean sheets','Passes']},K={Goals:'g',Assists:'a',Shots:'sh','Key passes':'kp',Dribbles:'dr',Tackles:'tk',Interceptions:'ic','Duels won':'duw',Passes:'pc',Saves:'sv','Clean sheets':'cs'};
+    for(const pos in of){
+      G.start({name:'Same',nat:'England',pos,tier:3,seed:'bridge'});assert.equal(G.view('season').compare,null,'a child');toPro(G);let n=0,saw=new Set();
+      while(n++<60){
+        const p=G.view('pending');if(p){answer(G,p,stay);continue}
+        const s=G.view('season'),c=s.compare,me=st().me,y=me.role==='youth',my=k=>y?me.ss.yth[k]||0:['lg','cup','eu'].reduce((t,x)=>t+(me.ss[x][k]||0),0),per=(v,m)=>{const x=v/m*90;return x.toFixed(x<9.995?2:1)};
+        assert.deepEqual([c.games,c.minutes],[my('ap'),my('mn')]);if(!c.minutes){assert.deepEqual(c.rows,[]);saw.add('none')}
+        const man=c.rival&&(y?st().u18.sq:st().W.clubs[me.cl].sq.map(i=>st().W.pl[i])).find(x=>x.n===c.rival.full);if(c.rival){assert.equal(man.mn,c.rival.minutes);assert.equal(man.pos,pos);saw.add('rival')}
+        assert.deepEqual(c.rows.map(r=>r.label),of[pos].filter(l=>c.rows.some(r=>r.label===l)));
+        for(const r of c.rows){const k=K[r.label];assert.equal(r.total,String(my(k)));assert.equal(r.per,per(my(k),c.minutes));if(r.his!=null)assert.equal(r.his,per(['g','a','cs'].includes(k)?man[k]:xv(man,k),man.mn));
+          assert.equal(r.best,r.his==null||r.his===r.per?null:+r.per>+r.his?0:1);assert.ok(+r.total||+r.his,'a row with nothing in it: '+r.label);saw.add(r.best)}
+        G.act('next');
+      }
+      for(const k of['none','rival',0,1])assert.ok(saw.has(k),pos+' never: '+k);
+    }
+  },
   'the inbox and the headlines: what the game wrote, how much of it is unread, and reading it'(){
     const{G,st}=new Function(js+'\nreturn{G:GAME,st:()=>ST}')();assert.equal(G.view('inbox'),null);G.act('read',{v:'all'});   // no career yet
     G.start({name:'Mail',nat:'England',pos:'W',side:'L',arch:'random',tier:3,seed:'bridge'});assert.deepEqual(G.view('inbox'),{unread:0,messages:[],decisions:[]});assert.deepEqual([G.view('season').unread,G.view('season').news],[0,[]]);toPro(G);
-    const FROM={club:'Club',national:'National team',medical:'Medical staff',agent:'Your agent'},when=/^20\d\d\/\d\d( · Week [1-9]\d*)?$/,kinds=new Set(),news=new Set(),said=new Set();let seasons=0,n=0,last=0;
+    const FROM={club:'Club',national:'National team',medical:'Medical staff',agent:'Your agent'},when=/^20\d\d\/\d\d( · Week [1-9]\d*)?$/,kinds=new Set(),news=new Set(),said=new Set(),counted=new Set(),MATTERS=['Your agent: transfer interest','Your agent: you are a free agent','Contract not renewed','Injury: ','Lasting damage: ','Senior call-up: ',': squad named',"You're in the first team",'New manager: ',' winners',' winners!'];let seasons=0,n=0,last=0;
     while(seasons<4){
       assert.ok(++n<900,'stuck');const s=G.view('season'),v=plain(G.view('inbox'),'inbox '+n);shape(v,SHAPE.inbox,'inbox');shape(s,SHAPE.season,'season');
-      assert.deepEqual(v.messages.map(m=>[m.id,m.title,m.text]),st().inbox.map(m=>[m.id,m.title,m.body]));assert.equal(v.unread,v.messages.filter(m=>m.unread).length);assert.equal(s.unread,v.unread,'the two counts differ');
+      assert.deepEqual(v.messages.map(m=>[m.id,m.title,m.text]),st().inbox.map(m=>[m.id,m.title,m.body]));assert.equal(v.unread,v.messages.filter(m=>m.unread).length);const matter=v.messages.filter(m=>m.unread&&MATTERS.some(t=>m.title.startsWith(t)||m.title.endsWith(t)));assert.equal(s.unread,matter.length,'the badge');assert.deepEqual(s.mail.map(m=>m.id),matter.slice(0,3).map(m=>m.id));
+      for(const m of v.messages){const t=MATTERS.find(t=>m.title.startsWith(t)||m.title.endsWith(t));counted.add(t||'not counted')}
       for(const m of v.messages){assert.equal(m.from,FROM[m.kind],m.kind);assert.match(m.when,when);assert.ok(!/potential|ceiling|wonderkid/i.test(m.title+m.text),m.text);kinds.add(m.kind);if(m.id>last)assert.ok(m.unread,'a new message is already read')}
       last=Math.max(last,...v.messages.map(m=>m.id));
       assert.deepEqual(s.news.map(x=>x.text),st().news.map(x=>x.t));for(const x of s.news){assert.match(x.when,when);news.add(x.kind)}
@@ -541,10 +560,11 @@ const tests={
       const p=G.view('pending');if(p){if(p.type==='offers'){seasons++;G.act('cons')}answer(G,p,stay)}else G.act(n%3?'next':'blk');
     }
     assert.deepEqual([...kinds].sort(),Object.keys(FROM).sort());for(const k of['hat','big','tr','mg'])assert.ok(news.has(k),k+' never seen: '+[...news]);assert.ok(said.has('Met')&&said.size>1,[...said].join(', '));
+    for(const k of['Your agent: transfer interest','Injury: ',"You're in the first team",'New manager: ','not counted'])assert.ok(counted.has(k),k+' never seen: '+[...counted].join(', '));
     // one by one, then all together; anything that is not a message changes nothing
     const v=G.view('inbox'),one=v.messages[2];assert.ok(v.unread>5);assert.deepEqual(plain(G.view('message',{id:String(one.id)}),'message'),one);
     assert.deepEqual(G.act('read',{v:one.id}),{phase:'play',pending:G.view('season').pending,note:null});
-    const w=G.view('inbox');assert.deepEqual(w.messages.filter((m,i)=>m.unread!==v.messages[i].unread).map(m=>m.id),[one.id]);assert.equal(G.view('season').unread,v.unread-1);
+    const w=G.view('inbox');assert.deepEqual(w.messages.filter((m,i)=>m.unread!==v.messages[i].unread).map(m=>m.id),[one.id]);assert.equal(w.unread,v.unread-1);
     const same=G.save();for(const x of[undefined,null,one.id,0,-1,1e6,'x','toString'])G.act('read',{v:x});assert.equal(G.save(),same);for(const o of[{},{id:1e6},{id:'x'}])assert.equal(G.view('message',o),null);
     const H=engine();assert.equal(H.load(same),true);assert.deepEqual(H.view('inbox'),w,'what was read is unread again after loading');
     G.act('read',{v:'all'});assert.equal(G.view('season').unread,0);assert.ok(G.view('inbox').messages.every(m=>!m.unread));
@@ -876,7 +896,7 @@ const H=engine();assert.equal(H.load(unpack(good)),true,'the plain JSON file the
       }
     }
   },
-  'the league screen: where his club stands, the clubs around it, the last five results and his own total'(){
+  'the league screen: where his club stands, the clubs from the top to three below it, the last five results and his own total'(){
     const{G,st}=new Function(js+'\nreturn{G:GAME,st:()=>ST}')(),saw=new Set(),pts=x=>x.pts;G.start({name:'Stand',nat:'England',pos:'ST',tier:3,seed:'bridge'});let l=G.view('league');assert.deepEqual([l.mine,l.you],[null,null]);toPro(G);
     const look=(q,cl)=>{
       l=G.view('league',q);const T=l.table,i=T.findIndex(x=>x.me),m=l.mine,at=l.name+' '+l.when+' '+cl+' ',eu=l.id>=100&&l.id<1000;
@@ -884,7 +904,7 @@ const H=engine();assert.equal(H.load(unpack(good)),true,'the plain JSON file the
       if(i<0||!T.some(x=>x.p)){assert.equal(m,null,at);saw.add(i<0?'elsewhere':'not started');return}
       const L=T.filter(x=>x.group===T[i].group),j=L.indexOf(T[i]),d=Math.abs(L[j].pts-L[j?0:1].pts),n=d+' point'+(d>1?'s':'');assert.deepEqual([m.pos,m.of,m.pts],[T[i].pos,L.length,T[i].pts]);
       assert.equal(m.top,j?d?n+' behind the top':'Level on points with the top':d?n+' clear at the top':'Level on points at the top',at);
-      assert.equal(m.near.length,Math.min(5,L.length));assert.ok(m.near.some(x=>x.me));assert.deepEqual(m.near.map(pts),m.near.map(pts).sort((a,b)=>b-a));
+      assert.equal(m.near.length,Math.min(j+4,L.length),at);assert.deepEqual(m.near.map(x=>x.club),L.slice(0,m.near.length).map(x=>x.club));assert.ok(m.near.some(x=>x.me));assert.deepEqual(m.near.map(pts),m.near.map(pts).sort((a,b)=>b-a));
       if(l.id>=1000)assert.equal(m.next,null);else if(m.next!==null){
         assert.match(m.next,/^(\d+ points? (from|inside) (the [A-Z].+ places|safety)|Level on points with (the [A-Z].+ places|safety)|In the [A-Z].+ places on goal difference|[A-Z].+ place already won)$/,at);
         const to=/ (?:from|with) (?:the (.+)s|safety)$/.exec(m.next);   // the gap is to a club above that has that place
