@@ -27,7 +27,7 @@ struct CareerContent: View {
                 .accessibilityIdentifier("overall")
                 if let year = career.seasons.first { SeasonCard(season: year, keeper: career.keeper) }
             } else {
-                Overall(season: line[shown], before: shown > 0 ? line[shown - 1] : nil, peak: career.peak)
+                Overall(season: line[shown], before: shown > 0 ? line[shown - 1] : nil, peak: career.peak, big: shown != line.count - 1)
                 CareerLine(seasons: line, shown: shown) { picked = line[$0].season }
                     .sensoryFeedback(.selection, trigger: picked) { $1 != nil }
                 SeasonCard(season: line[shown], keeper: career.keeper)
@@ -35,7 +35,8 @@ struct CareerContent: View {
             }
         }
         .onChange(of: career.seasons.first?.season) { picked = nil }
-        Chase(chase: career.chase)
+        Chase(title: "To chase", chase: career.chase.filter { !$0.broken })
+        Chase(title: "Records broken", chase: career.chase.filter(\.broken))
         Trophies(trophies: career.trophies)
         Attributes(attributes: career.attributes)
         AllTime(career: career)
@@ -95,11 +96,12 @@ private struct Player: View {
 
 /// What he is on the way to: real records as they stood that season, then round numbers. The ones he has passed are filled.
 private struct Chase: View {
+    let title: String
     let chase: [CareerData.Chase]
 
     var body: some View {
         if !chase.isEmpty {
-            Card(title: "To chase") {
+            Card(title: title) {
                 ForEach(Array(chase.enumerated()), id: \.offset) { at, one in
                     if at > 0 { Line() }
                     VStack(alignment: .leading, spacing: 6) {
@@ -126,25 +128,26 @@ private struct Overall: View {
     let season: CareerData.Season
     let before: CareerData.Season?
     let peak: Int
+    let big: Bool   // not for the newest season, whose number is on the card above
 
     var body: some View {
-        let big = textSize.isAccessibilitySize, ovr = season.ovr ?? 0
-        let beside = big ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
+        let huge = textSize.isAccessibilitySize, ovr = season.ovr ?? 0
+        let beside = huge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
         VStack(alignment: .leading, spacing: 2) {
-            beside {
+            if big { beside {
                 Text("\(ovr)").font(.system(size: size, weight: .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).rolls(with: ovr).padding(.vertical, -size * 0.1)   // the font leaves room for accents
                 Text("overall").font(.title2).foregroundStyle(Theme.secondary)
-            }
+            } }
             beside {
                 if let before {
                     let change = ovr - (before.ovr ?? 0)
-                    let after = big ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 6))
+                    let after = huge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 6))
                     after {
                         if change != 0 { HStack(spacing: 6) { Image(systemName: change > 0 ? "arrow.up" : "arrow.down"); Text("\(abs(change))").monospacedDigit().rolls(with: change) } }
                         Text((change == 0 ? "No change since " : "since ") + before.season).fontWeight(.regular).foregroundStyle(Theme.secondary)
                     }
                 } else { Text("First season").foregroundStyle(Theme.secondary) }
-                if !big { Spacer(minLength: 0) }
+                if !huge { Spacer(minLength: 0) }
                 HStack(spacing: 6) { Text("Peak so far").fontWeight(.regular).foregroundStyle(Theme.secondary); Text("\(peak)").monospacedDigit() }
             }
             .fontWeight(.semibold)

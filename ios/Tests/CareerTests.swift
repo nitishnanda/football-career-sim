@@ -22,6 +22,11 @@ import UIKit
         return (object as? UIView)?.subviews.flatMap(items) ?? []
     }
 
+    private func chase(_ career: CareerData, _ title: String, broken: Bool) -> [String] {
+        let rows = career.chase.filter { $0.broken == broken }.map { "\($0.title), \($0.mine) / \($0.target), .+" }
+        return rows.isEmpty ? [] : [title] + rows
+    }
+
     private func turnAccessibilityOn() throws {
         let path = "/usr/lib/libAccessibility.dylib", root = ProcessInfo.processInfo.environment["IPHONE_SIMULATOR_ROOT"] ?? ""
         let library = try #require(dlopen(root + path, RTLD_NOW) ?? dlopen(path, RTLD_NOW))
@@ -64,7 +69,7 @@ import UIKit
             + line.map { "\($0.season), age \($0.age), overall \($0.ovr ?? 0)" }
             + ["\(now.season), age \(now.age), .+, \(counted), (rating [\\d.]+|no rating)(\\. Won .+)?", "Season by season", "(Show, )?Appearances"]
             + line.map { "\($0.season): \\d+ Appearances" }
-            + ["To chase"] + career.chase.map { "\($0.title), \($0.mine) / \($0.target), .+" }
+            + chase(career, "To chase", broken: false) + chase(career, "Records broken", broken: true)
             + ["Trophies"] + (grid.isEmpty ? ["Nothing won yet"] : grid)
             + ["Your game", "When you peak"] + career.attributes.map { "\($0.label): \\d+" + ($0.parts.isEmpty ? "" : ", collapsed") }
             + ["All time", "Club", "Country"] + (largestText ? tiles.map { "\($0), [\\d.,]+" } : [tiles.map { "\($0) [\\d.,]+" }.joined(separator: ", ")])

@@ -32,6 +32,9 @@ function tourOf(s){
 const tourRounds=t=>t.name==='World Cup'&&t.y>=2026?8:7;
 // the Nations League began in 2018
 const breakName=(i,s)=>['Qualifier','Friendly','Qualifier',s>=2018?'Nations League':'Friendly'][i];
+// the same with the tournament a qualifier is for: the next one, past the Covid season's own summer and a winter World Cup already being played
+const intName=(i,s)=>{const n=breakName(i,s);if(n==='Friendly')return'International friendly';if(n!=='Qualifier')return n;
+  let x=s===2020||s===2022?s+1:s;while(!tourOf(x))x++;return(tourOf(x).name==='World Cup'?'World Cup':'Euro')+' qualifier'};
 // weeks a season stood still: Covid stopped play from March to June 2020, and the World Cup split 2022/23
 const gapWeeks=(s,w)=>s===2019&&w>=31?13:s===2022&&w>=15?6:0;
 // leagues ended early in 2020, after this many matches, and were settled on points a game

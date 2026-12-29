@@ -134,7 +134,7 @@ const GAME=(()=>{
     const lg=club(me.cl).lg,add=(k,comp,w,o,home,name,f)=>out.push({k,rest:!!(f&&f.rest),f:{opp:name||(o!=null?club(o).name:'Opponent TBC'),oppId:o!=null?logo(club(o).name):null,home,comp,date:matchDate(w,o!=null&&!home?o:me.cl,!!f),neutral:!!(f&&f.neutral)}});
     for(let i=ST.si;i<ST.slots.length&&out.length<n;i++){
       const s=ST.slots[i];
-      if(s.t==='int'){if(me.nr){add('nat',me.nat+' · International break',s.w,null,true,'International break');const f=out[out.length-1].f;f.oppId=logo(me.nat);f.neutral=true;out[out.length-1].on=intOpp(s.w);out[out.length-1].comp=breakName(INTW.indexOf(s.w),ST.season)}continue}
+      if(s.t==='int'){if(me.nr){add('nat',me.nat+' · International break',s.w,null,true,'International break');const f=out[out.length-1].f;f.oppId=logo(me.nat);f.neutral=true;out[out.length-1].on=intOpp(s.w);out[out.length-1].comp=intName(INTW.indexOf(s.w),ST.season)}continue}
       if(s.t==='tour'){if(me.nr&&!(ST.tour&&!ST.tour.alive)){const nm=tourOf(ST.season).name;add('nat',me.nat+' · '+nm,s.w,null,true,'International break');const f=out[out.length-1].f;f.oppId=logo(me.nat);f.neutral=true;out[out.length-1].round=tourRound(s.r,ST.slots.filter(x=>x.t==='tour').length);out[out.length-1].on=tourOpp(s,R(ST.seed+'|L|tour|'+tourOf(ST.season).y+'|'+s.r))}continue}
       if(yth){const f=s.t==='yth'&&u18Match(s);if(f)add('yth','U18 League · Match '+f.n,s.w,f.o,f.h,f.o!=null?club(f.o).name+' U18':null);continue}
       if(s.t==='lg'&&s.w<=LGN[lg].md&&s.w<=leagueStop(lg)){const f=fixtures(lg)[s.w-1].find(x=>x[0]===me.cl||x[1]===me.cl),h=f[0]===me.cl;add('lg',LGN[lg].n+' · Matchday '+s.w,s.w,h?f[1]:f[0],h)}
@@ -165,7 +165,7 @@ const GAME=(()=>{
 
   /* ---------- season ---------- */
   // "Premier League", "England qualifier", "FA Cup · Round of 32": the competition in as few words as it needs
-  const league1=c=>comp(c).replace(/ · Matchday \d+$/,''),natl=c=>{const[n,k]=c.split(' · ');return n===ST.me.nat&&k?n+' '+(k==='Nations League'?k:k.toLowerCase()):null};
+  const league1=c=>comp(c).replace(/ · Matchday \d+$/,''),natl=c=>{const[n,k]=c.split(' · ');return n===ST.me.nat&&k?n+' '+(k==='International friendly'?'friendly':/^(Qualifier|Friendly)$/.test(k)?k.toLowerCase():k):null};
   const short=c=>natl(c)||comp(c).split(' · ')[0];
   const HOW={start:'started',sub:'sub',dnp:'not used',out:'missed'};
   // "Saka", "van Dijk", "Mac Allister", "João Pedro": the name a scoreboard would show
@@ -313,7 +313,7 @@ const GAME=(()=>{
       best:l.motm?{name:you(l.motm.n,l.motm.me),rating:l.motm.r,me:!!l.motm.me}:null,
       verdict:s&&boss?{name:boss,text:R('vd|'+l.c+l.wk+l.hg+l.ag).pick(verdicts(s.rating))}:null,   // the same words as on the website
       warnings:[l.inj&&'Injury: '+l.inj.t+', about '+plural(l.inj.w,'week')+'.',l.red&&'Sent off. You miss the next match.'].filter(Boolean),
-      mine:s?mineOut(pos,l,iv):null,breakdown:s?ratingOut(pos,s):null,touches:s?touchesOut(l):null,teams:[side(0),side(1)],
+      mine:s?mineOut(pos,l,iv):null,breakdown:s?ratingOut(pos,s):null,touches:s?touchesOut(l):null,teams:[side(0),side(1)],my:l.sd||0,
       stats:t?[stat('Possession',t.poss[0],t.poss[1],v=>v+'%'),stat('Shots',t.h.sh,t.a.sh),stat('Shots on target',t.h.sot,t.a.sot),stat('Expected goals',t.h.xg,t.a.xg,v=>v.toFixed(2)),stat('Corners',t.h.cor,t.a.cor),stat('Fouls',t.h.fls,t.a.fls),stat('Yellow cards',t.h.yc,t.a.yc)]:[]};
   }
 
@@ -574,7 +574,7 @@ const GAME=(()=>{
   }
 
   /* ---------- career stats, from the totals of src/41-career-stats.js ---------- */
-  const NATC={Qualifier:'Qualifiers',Friendly:'Friendlies'},zero=()=>[0,0,0,0,0,0,0,0,0,0],plus=(a,b)=>a.map((x,i)=>x+b[i]),total=o=>Object.values(o).reduce(plus,zero());
+  const NATC={Qualifier:'Qualifiers','World Cup qualifier':'Qualifiers','Euro qualifier':'Qualifiers',Friendly:'Friendlies','International friendly':'Friendlies'},zero=()=>[0,0,0,0,0,0,0,0,0,0],plus=(a,b)=>a.map((x,i)=>x+b[i]),total=o=>Object.values(o).reduce(plus,zero());
   // x is a line. Without the detail (a season from before it was saved) only matches, goals, assists and the rating are known
   const lineOut=(name,x,detail=true)=>{const d=i=>detail?x[i]:null;return{name,apps:x[0],goals:x[2],assists:x[3],cleanSheets:keeper()?d(4):null,minutes:d(5),avg:avg(x[6],x[0]),won:d(7),drawn:d(8),lost:d(9)}};
   const most=(a,b)=>b[1][0]-a[1][0]||(a[0]<b[0]?-1:1),linesOf=(o,sort=most)=>Object.entries(o).sort(sort).map(([k,x])=>lineOut(k,x));
@@ -638,14 +638,14 @@ const GAME=(()=>{
     if(on&&me.ss.by)lists.push(me.ss.by);   // once the offers are in the season has its row, and a loaded save holds that row apart from me.ss
     const goals=(comp,ls=lists)=>ls.reduce((t,b)=>t+(b.c[comp]?b.c[comp][2]:0),0),now=on&&me.ss.by?[me.ss.by]:[];
     const record=(key,title,mine)=>{const r=recordAt(key,ST.season);if(!r)return;const[,n,who]=r,past=ST.season>2026?' in 2026':'';
-      out.push({title,detail:mine>n?'Yours: you passed '+who+', '+n:mine===n?'Level with '+who:who+', '+n+past,mine,target:n})};
+      out.push({title,broken:mine>n,detail:mine>n?'Yours: you passed '+who+', '+n:mine===n?'Level with '+who:who+', '+n+past,mine,target:n})};
     if(!keeper()){
       const lg=me.cl>=0?LGN[club(me.cl).lg].n:null;
       if(lg){record(lg,lg+' all-time goals',goals(lg));if(on)record(lg+' season',lg+' goals in a season',goals(lg,now))}
       if(goals('Champions League')){record('ucl','Champions League all-time goals',goals('Champions League'));if(on)record('uclSeason','Champions League goals in a season',goals('Champions League',now))}
       if(me.nat==='England'&&me.caps)record('England','England all-time goals',me.ig);
     }
-    const mark=(kind,mine,word)=>{const n=MARKS[kind].find(x=>x>mine);if(n)out.push({title:n===1?'First '+word[0]:n+' '+word[1],detail:(n-mine)+' to go',mine,target:n})};
+    const mark=(kind,mine,word)=>{const n=MARKS[kind].find(x=>x>mine);if(n)out.push({broken:false,title:n===1?'First '+word[0]:n+' '+word[1],detail:(n-mine)+' to go',mine,target:n})};
     mark('apps',tot.apps,['club appearance','club appearances']);
     if(keeper())mark('sheets',tot.cleanSheets||0,['clean sheet','clean sheets']);
     else{mark('goals',tot.goals,['club goal','club goals']);mark('assists',tot.assists,['club assist','club assists'])}

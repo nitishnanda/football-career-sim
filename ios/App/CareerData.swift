@@ -11,7 +11,7 @@ struct CareerData: Decodable, Sendable {
         var free: Bool
     }
     /// A record or a round number he is on the way to, or has passed.
-    struct Chase: Decodable, Sendable { var title: String; var detail: String; var mine: Int; var target: Int }
+    struct Chase: Decodable, Sendable { var broken: Bool; var title: String; var detail: String; var mine: Int; var target: Int }
     struct Move: Decodable, Sendable {
         var season: String; var from: String; var to: String
         /// "transfer", "loan", or "return" from one.

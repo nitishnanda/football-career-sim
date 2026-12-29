@@ -74,7 +74,7 @@ struct MatchdayView: View {
         }
         .frame(maxWidth: .infinity)
         .multilineTextAlignment(.center)
-        ForEach(match.teams.filter { !$0.men.isEmpty }, id: \.home) { team in
+        ForEach(([match.teams[match.my]] + match.teams.enumerated().filter { $0.offset != match.my }.map(\.element)).filter { !$0.men.isEmpty }, id: \.home) { team in
             Card(title: team.name) {
                 let starters = team.men.filter { !$0.sub }, bench = team.men.filter(\.sub)
                 ForEach(Array(starters.enumerated()), id: \.offset) { row($1) }

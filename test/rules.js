@@ -17,6 +17,7 @@ assert.equal(names(2022,true),'Golden Boy 20');
 // tournaments: none in the summer of 2020, a winter World Cup in 2022/23
 const tour=s=>{const t=ev('tourOf')(s);return t?t.y+' '+t.name+(t.winter?' winter':''):null};
 assert.deepEqual([2013,2014,2015,2018,2019,2020,2021,2022,2023,2025].map(tour),['2014 World Cup',null,'2016 European Championship',null,null,'2021 European Championship',null,'2022 World Cup winter','2024 European Championship','2026 World Cup']);
+assert.deepEqual([2013,2015,2018,2019,2020,2022,2024].map(s=>ev('intName')(0,s)),['World Cup qualifier','Euro qualifier','Euro qualifier','Euro qualifier','World Cup qualifier','Euro qualifier','World Cup qualifier']);
 assert.equal(ev('breakName')(3,2017),'Friendly');assert.equal(ev('breakName')(3,2018),'Nations League');
 // substitutes: three until the Covid restart; the Premier League and the EFL went back to three
 const lg=n=>ev('LGN').findIndex(l=>l.n===n),subs=(n,s,w=1)=>ev('subsMax')(lg(n),s,w);
