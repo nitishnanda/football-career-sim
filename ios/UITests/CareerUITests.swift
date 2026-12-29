@@ -138,6 +138,7 @@ final class CareerUITests: XCTestCase {
             }
             XCTAssertEqual(trophies[0].value as? String, "collapsed", "two trophies are open")
             try picture(name + "-trophies")
+            reach(app, trophies[1])   // opening it can leave it above the top when the text is large
             trophies[1].tap()
             XCTAssertTrue(all("trophy-seasons").firstMatch.waitForNonExistence(timeout: 5))
         }
