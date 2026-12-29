@@ -289,6 +289,8 @@ const GAME=(()=>{
     const sub=l.mp==='sub',off=s&&!sub&&iv[1]<T-.5,you=(n,x)=>n+(x?' (you)':''),line=((l.lu||[])[l.sd]||[]).find(x=>x.me),pos=line?line.pos:me.pos;   // he may have changed position since
     const evs=(l.evs||[]).map(e=>({t:e.t!=null?e.t:e.m,e}));if(s&&sub)evs.push({t:iv[0],kind:'on',title:'You come on'});
     if(off)evs.push({t:iv[1],kind:'off',title:l.red?'You are sent off':l.inj?'You go off injured':'You are taken off'});
+    // the match engine says he was booked, not when: a minute of his own time on the pitch, the same every time the report is opened
+    if(s&&s.yc>0)evs.push({t:iv[0]+1+Math.floor(R('yc|'+l.c+l.wk+l.hg+l.ag).r()*Math.max(1,iv[1]-iv[0]-1)),kind:'yellow',title:'You are booked'});
     let h=0,a=0;
     const events=evs.sort((x,y)=>x.t-y.t).map(({t,e,kind,title})=>{
       if(!e)return{at:at(t),minute:min(t),kind,home:null,title,text:null,score:null,me:true,assisted:false};

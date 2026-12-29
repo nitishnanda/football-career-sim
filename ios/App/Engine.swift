@@ -32,6 +32,8 @@ final class Engine: NSObject {
     private(set) var note: String?
     /// Set for a moment when the next match is in another competition than the one before.
     var moment: Moment?
+    /// The match just played, while it is being told.
+    var matchday: MatchData?
     /// The competition of the last next match that was seen.
     @ObservationIgnored private var competition: Moment.Competition?
     /// The full-screen moments, which the screenshot demo and the UI tests leave out unless they ask for them.
@@ -182,6 +184,7 @@ final class Engine: NSObject {
             try await self.changed()
             guard ["next", "blk", "sim"].contains(name), let last = self.season?.last, last.report != before else { return }
             self.finished = Finished(count: self.finished.count + 1, shone: name == "next" && last.goals + last.assists > 0)
+            if name == "next", self.moments { self.matchday = try await self.view("match", ["key": last.report]) }
         }
     }
 

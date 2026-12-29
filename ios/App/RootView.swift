@@ -60,15 +60,20 @@ struct RootView: View {
         }
         .tint(Theme.accent)
         .preferredColorScheme(.dark)
-        .fullScreenCover(isPresented: Binding { !covered && engine.sheet == .promotion } set: { _ in }) { if let promotion = engine.season?.promotion { FirstTeamView(promotion: promotion) } }
-        .sheet(item: Binding { engine.sheet == .promotion || (covered && engine.sheet != .create) ? nil : engine.sheet } set: { engine.sheet = $0 }) { sheet in
+        .fullScreenCover(isPresented: Binding { !covered && engine.matchday == nil && engine.sheet == .promotion } set: { _ in }) { if let promotion = engine.season?.promotion { FirstTeamView(promotion: promotion) } }
+        .sheet(item: Binding { engine.sheet == .promotion || engine.matchday != nil || (covered && engine.sheet != .create) ? nil : engine.sheet } set: { engine.sheet = $0 }) { sheet in
             Group { switch sheet { case .create: CreateSheet { landing = false }.modifier(FadeIn(on: landing)); case .decision: DecisionSheet(); case .club: StatsSheet(title: "Club career", of: "club"); case .country: StatsSheet(title: "My country", of: "country"); case .about: AboutSheet(); case .promotion: EmptyView() } }.tint(Theme.accent).preferredColorScheme(.dark)
         }
         .modifier(Messages(active: engine.sheet == nil || (covered && engine.sheet != .create)))
         .task(id: engine.season?.ahead) { await Badges.shared.load(ahead: engine.season?.ahead ?? []) }
         .sensoryFeedback(trigger: engine.finished) { $1.shone ? .success : .impact(weight: .light) }
-        .overlay { if let moment = engine.moment { CompetitionMoment(moment: moment).transition(.opacity) } }
+        // the match first, then what comes after it
+        .overlay {
+            if let match = engine.matchday { MatchdayView(match: match).id(match.score.report).transition(.opacity) }
+            else if let moment = engine.moment { CompetitionMoment(moment: moment).transition(.opacity) }
+        }
         .animation(.easeInOut(duration: 0.3), value: engine.moment)
+        .animation(.easeInOut(duration: 0.3), value: engine.matchday == nil)
         .environment(\.look, look)
     }
 }

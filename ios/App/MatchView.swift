@@ -104,7 +104,7 @@ private struct Timeline: View {
         if let home = event.home {
             ClubBadge(name: home ? match.score.home : match.score.away, clubId: home ? match.score.homeId : match.score.awayId, size: 28)
         } else {
-            Image(systemName: event.kind == "on" ? "arrow.up" : "arrow.down").font(.system(size: 13, weight: .bold)).frame(width: 28, height: 28).background(Theme.fill, in: .circle)
+            EventMark(event: event)
         }
     }
 
