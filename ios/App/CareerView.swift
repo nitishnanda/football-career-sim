@@ -20,7 +20,7 @@ struct CareerContent: View {
             Player(career: career).padding(.top, 6)
             if line.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("No overall yet").font(.title2.bold())
+                    Text("No overall yet").display(28, .title2)
                     Text("You get one with the U18s, at 15.").foregroundStyle(Theme.secondary)
                 }
                 .accessibilityElement(children: .combine)
@@ -136,7 +136,7 @@ private struct Overall: View {
         let beside = huge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
         VStack(alignment: .leading, spacing: 2) {
             if big { beside {
-                Text("\(ovr)").font(.system(size: size, weight: .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).rolls(with: ovr).padding(.vertical, -size * 0.1)   // the font leaves room for accents
+                Text("\(ovr)").display(size * 1.15, .largeTitle).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).rolls(with: ovr).padding(.vertical, -size * 0.1)   // the font leaves room for accents
                 Text("overall").font(.title2).foregroundStyle(Theme.secondary)
             } }
             beside {
@@ -337,7 +337,7 @@ private struct Attributes: View {
 
     private func number(_ group: CareerData.Attribute, _ isOpen: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("\(group.value)").font(.system(.largeTitle, weight: .bold)).monospacedDigit().foregroundStyle(isOpen ? Theme.accent : .white)
+            Text("\(group.value)").display(40, .largeTitle).monospacedDigit().foregroundStyle(isOpen ? Theme.accent : .white)
             HStack(spacing: 5) {
                 Text(group.label).font(.subheadline).foregroundStyle(Theme.secondary)
                 if !group.parts.isEmpty { Image(systemName: "chevron.down").font(.caption2.weight(.bold)).foregroundStyle(Theme.accent).rotationEffect(.degrees(isOpen ? 180 : 0)) }

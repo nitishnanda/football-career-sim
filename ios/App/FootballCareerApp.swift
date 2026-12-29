@@ -2,6 +2,16 @@ import SwiftUI
 
 @main
 struct FootballCareerApp: App {
+    /// The navigation titles in the headline face, like every other title.
+    init() {
+        // shortcut: read once, so after a change of look the titles follow at the next launch
+        guard UserDefaults.standard.string(forKey: "look") != Look.clean.rawValue else { return }
+        let bar = UINavigationBar.appearance()
+        func face(_ size: CGFloat, _ style: UIFont.TextStyle) -> [NSAttributedString.Key: Any] { [.font: UIFontMetrics(forTextStyle: style).scaledFont(for: .systemFont(ofSize: size, weight: .black, width: .compressed))] }
+        bar.largeTitleTextAttributes = face(42, .largeTitle)
+        bar.titleTextAttributes = face(22, .headline)
+    }
+
     @State private var engine = Engine(store: Launch.demo ? SaveStore(folder: .temporaryDirectory.appending(path: "Demo")) : SaveStore())
 
     var body: some Scene {

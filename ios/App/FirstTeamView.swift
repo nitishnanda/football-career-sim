@@ -11,7 +11,7 @@ struct FirstTeamView: View {
             VStack(alignment: .leading, spacing: 28) {
                 VStack(alignment: .leading, spacing: 16) {
                     ClubBadge(name: promotion.club, clubId: promotion.clubId, size: 96)
-                    Text("You're in the first team").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader).accessibilityIdentifier("first-team")
+                    Text("You're in the first team").display(44, .largeTitle).accessibilityAddTraits(.isHeader).accessibilityIdentifier("first-team")
                     Text("\(promotion.club) have moved you up at \(promotion.age).").foregroundStyle(Theme.secondary)
                 }
                 Card(inset: .rows) {

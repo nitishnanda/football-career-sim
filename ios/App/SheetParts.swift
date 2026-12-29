@@ -23,7 +23,7 @@ struct SheetFrame<Content: View>: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 28) {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(title).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader).accessibilityIdentifier("sheet-title")
+                            Text(title).display(40, .largeTitle).accessibilityAddTraits(.isHeader).accessibilityIdentifier("sheet-title")
                             if let intro { Text(intro.stacked(textSize)).foregroundStyle(Theme.secondary).accessibilityLabel(intro) }
                         }
                         .id("top")

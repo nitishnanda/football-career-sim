@@ -119,7 +119,7 @@ struct MatchdayView: View {
             Text(match.score.title).font(.headline).foregroundStyle(Theme.secondary)
             Text("\(minute)'").display(64, .largeTitle).monospacedDigit().foregroundStyle(Theme.accent)
             Text("\(match.score.home) \(shown.last { $0.score != nil }?.score ?? "0–0") \(match.score.away)")
-                .font(.title.bold()).monospacedDigit().contentTransition(.numericText())
+                .display(48, .largeTitle).monospacedDigit().contentTransition(.numericText())
         }
         .frame(maxWidth: .infinity)
         .multilineTextAlignment(.center)

@@ -79,7 +79,7 @@ private struct TitleMenu: View {
     var body: some View {
         Menu { competitions } label: {
             HStack(spacing: 10) {
-                Text(league.name).font(.largeTitle.bold()).foregroundStyle(.white).multilineTextAlignment(.leading).lineLimit(textSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.6)
+                Text(league.name).display(42, .largeTitle).foregroundStyle(.white).multilineTextAlignment(.leading).lineLimit(textSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.6)
                 Image(systemName: "chevron.down").font(.subheadline.bold()).foregroundStyle(Theme.accent).frame(width: circle, height: circle).background(Theme.fill, in: .circle)
             }
             .frame(width: width, alignment: .leading).frame(minHeight: Theme.tap).contentShape(.rect)
@@ -220,8 +220,8 @@ private struct Standing: View {
         VStack(alignment: .leading, spacing: 2) {
             beside {
                 HStack(alignment: .firstTextBaseline, spacing: 2) {
-                    Text(mine.place.filter(\.isNumber)).font(.system(size: size, weight: .bold)).rolls(with: mine.place)
-                    Text(mine.place.filter(\.isLetter)).font(.system(size: size * 0.4, weight: .bold))
+                    Text(mine.place.filter(\.isNumber)).display(size * 1.15, .largeTitle).rolls(with: mine.place)
+                    Text(mine.place.filter(\.isLetter)).display(size * 0.46, .largeTitle)
                 }
                 .lineLimit(1).minimumScaleFactor(0.5).padding(.vertical, -size * 0.1)   // the font leaves room for accents
                 Text("of \(mine.of)" + (mine.`where`.map { " " + $0 } ?? "")).font(.title2).foregroundStyle(Theme.secondary)
