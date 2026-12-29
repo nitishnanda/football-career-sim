@@ -49,7 +49,7 @@ console.log('starts from 2013 to 2025: real clubs, real divisions, levels like 2
 console.log('greats at their peak, and an old save on the scale of its season');
 
 // Covid: no internationals once football stopped in March 2020
-assert.ok(start(2019,'covid').slots.filter(s=>s.t==='int').every(s=>s.w<31));assert.equal(start(2018,'covid').slots.filter(s=>s.t==='int').length,4);
+{const ints=y=>{const ST=start(y,'covid');ST.me.cl=0;ev('setupSeason()');return ST.slots.filter(s=>s.t==='int')};assert.ok(ints(2019).length&&ints(2019).every(s=>s.w<31));assert.equal(ints(2018).length,4)}
 // a career from before this: today's divisions and strengths, and the old rating scale
 {const ST=start(2013,'old');delete ST.hs;delete ST.lv;const RC=REAL.clubs,g=ev('R')('old');
   ST.W.clubs.forEach((c,i)=>{c.lg=ev('DIVI')[RC[i].div];if(!REAL.hist[2013][i]){c.base=c.b0=c.lg<5?77:68;for(const p of c.sq.map(x=>ST.W.pl[x])){p.ovr=Math.round(c.base+g.norm(0,3));p.pa=p.ovr+1}c._bp=null}});
