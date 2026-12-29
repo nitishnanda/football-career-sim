@@ -288,7 +288,7 @@ function closePend(){
 // Weights fitted (scratch fit over 84 simulated seasons) so the positions of winners and top-3 finishers match the real
 // Ballon d'Or 1995-2025: winners ~38 percent strikers, 30 wingers, 14 attacking mids, 9 central/holding mids, 7 centre-backs.
 // Ratings count against the player's own position's average, and voters give some positions extra credit (BDOPB).
-const BDOPB={"ST": 2.5, "W": -1.2, "AM": -0.06, "CM": 2.97, "DM": 0.12, "FB": -7.03, "CB": 4.96, "GK": 11},BDOW={"wr": 17.498, "wa": 0.382, "wt": 1.463, "wo": 0.33, "csw": 0.35};
+const BDOPB={"ST": 2.5, "W": -1.2, "AM": -0.06, "CM": 2.97, "DM": 0.12, "FB": -7.03, "CB": 4.96, "GK": 11},BDOW={"wr": 17.498, "wa": 0.382, "wt": 1.25, "wo": 0.33, "csw": 0.35};
 function pscore(pos,ap,g,a,avg,eg,cs,tb,ovr,vis){
   const mu=(RM&&RM.real[pos]?RM.real[pos].mean:RAVG);
   const b=BDOW.wr*(avg-mu)+(g+eg*.8)*PGV[pos]+a*BDOW.wa+((pos==='GK'||pos==='CB')?cs*BDOW.csw:0);
@@ -323,12 +323,14 @@ function cands(byYear,min,sc){
   add('me',{n:me.name,cl:me.cl,pos:me.pos,sd:me.sd,age:me.age,ovr:me.ovr},myLine(),1);
   return rows;
 }
+// team-mates share the voters: each one behind a club's best loses a little more. Keeps a shortlist as mixed as the real ones (3 to 5 from a club at most)
+function splitVote(rows){const n={};rows.sort((a,b)=>b.sc-a.sc);for(const r of rows){const k=n[r.c]||0;r.sc-=k*2.5;n[r.c]=k+1}return rows.sort((a,b)=>b.sc-a.sc)}
 function race(){
   const byYear=bdoByYear(),pg=seasonProg(),mn=Math.max(4,Math.floor(38*(byYear&&ST.nyDone===ST.season?Math.max(0,pg-.5):pg)*.5));
   const live=(pos,ovr,eu,sc)=>{const w=Math.pow(pg,.7);return w*sc+(1-w)*repScore(pos,ovr,eu)};
   const rows=cands(byYear,mn,(p,ap,g,a,avg,eg,cs)=>{const e=eurPts(p.cl);return live(p.pos,p.ovr,e.eu,pscore(p.pos,ap,g,a,avg,eg,cs,e.pts,p.ovr,e.eu?1:.75))});
   for(const r of rows)r.sc=bdoAdj(r.sc,r.me,r.n);
-  return rows.sort((a,b)=>b.sc-a.sc);
+  return splitVote(rows);
 }
 /* The vote for the awards of the New Year or of the season's end. Returns my awards, the Ballon d'Or list when there was one, and my place on it
    (0: not on the shortlist). ST.won keeps every winner, for the history pages */
@@ -340,7 +342,7 @@ function giveAwards(newYear){
     :(ST.champ.includes(id)?4:0)+eurPts(id).pts+Object.keys(ST.cups).reduce((t,k)=>t+(ST.cups[k].win===id?[1.5,0,.6,0,.2][CUPS[k].t||0]:0),0);
   const rows=cands(newYear,12,(p,ap,g,a,avg,eg,cs)=>pscore(p.pos,ap,g,a,avg,eg,cs,won(p.cl),p.ovr,eurPts(p.cl).eu?1:.75));
   const gn=R(ST.seed+'|L|bdo|'+ST.season+(newYear?'|ny':''));for(const r of rows)r.sc=bdoAdj(r.sc,r.me,r.n)*(1+gn.norm(0,.04));
-  rows.sort((a,b)=>b.sc-a.sc);
+  splitVote(rows);
   ST.won=ST.won||[];
   for(const A of list){
     const short=rows.filter(r=>(!A.age||r.age<=A.age)&&(!A.gk||r.pos==='GK')&&(!A.once||!ST.won.some(w=>w.k===A.k&&w.n===r.n))).slice(0,A.size);
