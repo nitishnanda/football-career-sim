@@ -73,6 +73,9 @@ struct SeasonData: Decodable, Sendable {
     var league: String?
     var player: Player
     var check: CheckIn?
+    /// A question for me, which can be left unanswered.
+    struct Ask: Decodable, Sendable { struct Option: Decodable, Sendable { var index: Int; var title: String; var text: String }; var title: String; var text: String; var options: [Option] }
+    var ask: Ask?
     var promotion: Promotion?
     var legacy: Legacy?
     var last: Last?

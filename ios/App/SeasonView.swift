@@ -21,6 +21,7 @@ struct SeasonView: View {
                     if playing, let line = season.callUp { Text(line).font(.subheadline).foregroundStyle(Theme.secondary).accessibilityIdentifier("call-up") }
                     if let sim = engine.sim { SimCard(sim: sim) }
                     if let last = season.last { ScoreCard(match: last, isLast: true) }
+                    if let ask = season.ask { Question(ask: ask) }
                     if let check = season.check { CheckIn(check: check, season: season) }
                     if !season.mail.isEmpty {
                         Card(title: "Messages", inset: .rows) {
@@ -38,7 +39,7 @@ struct SeasonView: View {
             }
             .environment(\.flat, true)
             // what comes and goes with the state of the season fades, and the rest moves up for it
-            .animation(still ? nil : .easeInOut(duration: 0.3), value: [engine.season?.phase, engine.season?.pending, engine.season?.callUp, engine.season?.last?.title, engine.season?.check?.text, engine.season?.injury?.id, engine.note, engine.sim == nil ? nil : "sim"])
+            .animation(still ? nil : .easeInOut(duration: 0.3), value: [engine.season?.phase, engine.season?.pending, engine.season?.callUp, engine.season?.last?.title, engine.season?.check?.text, engine.season?.ask?.title, engine.season?.injury?.id, engine.note, engine.sim == nil ? nil : "sim"])
         }
     }
 }
@@ -166,6 +167,26 @@ private struct SimCard: View {
             if let rating = sim.rating { Row(label: "Average rating", value: rating) }
             if let move = sim.position { Row(label: "League position", value: "\(move.from) to \(move.to)") }
             if let move = sim.ovr { Row(label: "Overall", value: "\(move.from) to \(move.to)") }
+        }
+    }
+}
+
+/// Someone wants an answer. Playing on leaves it unanswered.
+private struct Question: View {
+    @Environment(Engine.self) private var engine
+    let ask: SeasonData.Ask
+
+    var body: some View {
+        Card(title: ask.title) {
+            VStack(alignment: .leading, spacing: 14) {
+                Text(ask.text).accessibilityIdentifier("question")
+                ForEach(ask.options, id: \.index) { option in
+                    VStack(alignment: .leading, spacing: 4) {
+                        ActionButton(option.title, quiet: true, id: "say-\(option.index)") { await engine.act("say", option.index) }
+                        Text(option.text).font(.footnote).foregroundStyle(Theme.secondary)
+                    }
+                }
+            }
         }
     }
 }

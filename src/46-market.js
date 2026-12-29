@@ -53,7 +53,7 @@ function sellP(o){
   const key=stand==='starter'?.22:stand==='rotation'?.05:-.12,prem=(o.fee||0)/v-1,left=me.ct?me.ct.exp-(ST.season+1):2;
   const rep=clamp((8-gap)*.025,-.15,.15),exp=left<=0?.25:left===1?.1:0;
   const big=.15*clamp((o.fee||0)/clubMeans(cur)-.6,0,1);   // a fee bigger than the seller could ever pay itself is hard to turn down
-  const p=clamp(.5+prem*1.5-key+rep+exp+big,.02,.97);
+  const p=clamp(.5+prem*1.5-key+rep+exp+big+(me.stir===ST.season?.15:0),.02,.97);
   return stand==='bench'||stand==='youth'?Math.max(p,.7):p;   // a club does not hold on to a player it has no plans for
 }
 const sellStatus=p=>p>=.62?'ok':p>=.3?'ask':'block';

@@ -56,7 +56,39 @@ const GAME=(()=>{
   function checkIn(was){
     if(!ST||!ST.pend||ST.pend.t!=='block')return;
     const old=was||ST.me.role,n=ST.pend.n;closePend();ST.check=n;if(ST.me.role!==old&&!promotion())note=roleNote(old);
+    wonder(n);
   }
+  /* Choices that matter: now and then someone asks him something. At most two a season, never answered for him, and the answer says what it changed. */
+  const trustBy=d=>{const me=ST.me,was=Math.round(me.trust||60);me.trust=clamp((me.trust||60)+d,5,99);const now=Math.round(me.trust);return now===was?'':' Your manager’s trust in you '+(now>was?'rose':'fell')+' ('+was+' → '+now+' out of 99).'};
+  const ASKS={
+    contract:{can:me=>me.role!=='youth'&&me.parent<0&&me.ct&&me.ct.exp<=ST.season+1&&me.age>=17,title:'Contract talks',
+      text:()=>'Your contract ends this summer. '+clubName()+' want to settle it now.',
+      opts:[['Sign a new deal now','15% more, three more years. You will not be a free agent this summer.',me=>{me.ct.w=Math.round(me.ct.w*11.5)/10;me.ct.exp=ST.season+4;return'You signed: €'+me.ct.w+'k a week until '+me.ct.exp+'.'+trustBy(4)}],
+        ['Wait until the summer','You can leave for free, but the club may not offer again.',()=>'You will decide in the summer.'+trustBy(-4)]]},
+    minutes:{can:me=>me.role==='bench'||me.role==='rotation',title:'A word with the manager',
+      text:()=>'The manager asks how you feel about your playing time.',
+      opts:[['Ask for more minutes','Good recent ratings win him over. Poor ones will not.',me=>{const f=me.form.slice(-5),good=f.length>2&&f.reduce((a,x)=>a+x,0)/f.length>=RAVG;return(good?'He agrees you have earned a chance.':'He points at your recent ratings and is not impressed.')+trustBy(good?8:-6)}],
+        ['Say you will be patient','A small, safe step.',()=>'He likes the answer.'+trustBy(3)]]},
+    training:{can:me=>me.role!=='youth'&&!(me.inj>0),title:'Extra training',
+      text:()=>'The coaches offer extra sessions after training.',
+      opts:[['Do the extra work','Improves one skill. One time in eight you pick up a knock.',me=>{const g=R(ST.seed+'|P|extra|'+ST.season+'|'+ST.ask.n),k=g.pick(focusKeys()),was=Math.round(trainVals(me)[k]);trainBoost(me,k,2);refresh(me);
+          const up=fLabel(k)+' '+was+' → '+Math.round(trainVals(me)[k])+'.';if(!g.chance(.125))return up;me.inj=2;me.hurt='Muscle fatigue';return up+' You overdid it: muscle fatigue, out for a match.'}],
+        ['Rest instead','No risk, and fresh legs please the manager.',()=>'You rested.'+trustBy(2)]]},
+    press:{can:me=>me.role!=='youth'&&me.age>=18,title:'Press question',
+      text:()=>'A reporter asks whether you see your future at '+clubName()+'.',
+      opts:[['I want to win things here','The manager will like it.',()=>'The club welcomes your words.'+trustBy(4)],
+        ['I would like a bigger challenge one day','Your club is likelier to sell this summer. The manager will not like it.',me=>{me.stir=ST.season;return'Other clubs took note: yours is likelier to sell this summer.'+trustBy(-5)}]]}
+  };
+  function wonder(n){
+    const me=ST.me;if(ST.ask&&ST.ask.s===ST.season&&ST.ask.open)return;
+    const done=ST.ask&&ST.ask.s===ST.season?ST.ask.done:[];if(done.length>=2||me.cl<0||ST.phase!=='play')return;
+    const g=R(ST.seed+'|P|ask|'+ST.season+'|'+n);if(!g.chance(.45))return;
+    const can=Object.keys(ASKS).filter(k=>!done.includes(k)&&ASKS[k].can(me));if(!can.length)return;
+    const k=can.includes('contract')?'contract':g.pick(can);
+    ST.ask={s:ST.season,n,k,open:1,done:done.concat(k)};
+  }
+  const asking=()=>ST.ask&&ST.ask.open&&ST.ask.s===ST.season&&ST.phase==='play'&&!ST.pend&&ASKS[ST.ask.k].can(ST.me)?ASKS[ST.ask.k]:null;
+  function say(v){const a=asking(),o=a&&v!=null&&a.opts[+v];if(o){note=o[2](ST.me);ST.ask.open=0}}
   const seen=()=>{if(ST.check)ST.check=null};
   const roleNote=old=>ST.me.role==='youth'?'You are back in the U18s at '+clubName()+' for now. Play well there to return to the first team.':'Your squad role changed from '+ROLEN[old]+' to '+ROLEN[ST.me.role]+'.';
   /* Sim 3 and Sim 10: the same single matches as "next", one after another, until something needs him */
@@ -87,6 +119,7 @@ const GAME=(()=>{
     blk:()=>{if(free()){const was=ST.me.role;seen();simTo(false);checkIn(was)}},
     ssn:()=>{if(free()){seen();simTo(true)}},
     cont:carryOn,
+    say,
     promo:()=>{if(ST&&ST.promo!=null)ST.promo=null},   // he has seen that he is in the first team
     acad:v=>{if(pend()==='academy'&&v!=null&&ST.pend.opts[+v]!=null)ST.pend.sel=+v},
     sign:()=>{if(pend()==='academy'){pickAcademy(ST.pend.sel||0);note='You joined '+clubName()+' Academy.'}},
@@ -251,7 +284,7 @@ const GAME=(()=>{
   function season(){
     const me=ST.me,c=mine(),H=ST.hist||[],y=in18(),T=!c?[]:y?u18Table(c.lg).map(x=>({id:x.id,name:club(x.id).name,t:x.t})):table(c.lg);
     return{phase:ST.phase,pending:pend(),when:when(),seasonLabel:label(ST.season),league:c?y?u18Name(c.lg):LGN[c.lg].n:null,
-      player:{name:me.name,club:clubName(),clubId:logo(clubName()),pos:plab(me),age:me.age,ovr:me.ovr,gain:gain(),role:ROLEN[me.role]},check:checkCard(),promotion:promotion(),legacy:legacy(),
+      player:{name:me.name,club:clubName(),clubId:logo(clubName()),pos:plab(me),age:me.age,ovr:me.ovr,gain:gain(),role:ROLEN[me.role]},check:checkCard(),ask:asking()&&{title:asking().title,text:asking().text(),options:asking().opts.map((o,index)=>({index,title:o[0],text:o[1]}))},promotion:promotion(),legacy:legacy(),
       last:ST.last?scoreOut(ST.last):null,
       fitness:me.inj>0?'Injured, '+plural(me.inj,'matchday')+' out':me.sus>0?'Suspended':cond()+'%',
       stats:{apps:my('ap'),goals:my('g'),assists:my('a'),avg:avg(my('rs'),my('rn'))},shots:shots(),compare:compareOut(me.role==='youth'),
