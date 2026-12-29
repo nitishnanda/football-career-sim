@@ -20,28 +20,44 @@ struct CareerContent: View {
             Player(career: career).padding(.top, 6)
             if line.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("No overall yet").font(.title2.bold())
+                    Text("No overall yet").display(28, .title2)
                     Text("You get one with the U18s, at 15.").foregroundStyle(Theme.secondary)
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("overall")
                 if let year = career.seasons.first { SeasonCard(season: year, keeper: career.keeper) }
             } else {
-                Overall(season: line[shown], before: shown > 0 ? line[shown - 1] : nil, peak: career.peak)
+                Overall(season: line[shown], before: shown > 0 ? line[shown - 1] : nil, peak: career.peak, big: shown != line.count - 1)
                 CareerLine(seasons: line, shown: shown) { picked = line[$0].season }
                     .sensoryFeedback(.selection, trigger: picked) { $1 != nil }
                 SeasonCard(season: line[shown], keeper: career.keeper)
+                CareerBars(seasons: line, shown: shown, keeper: career.keeper)
             }
         }
         .onChange(of: career.seasons.first?.season) { picked = nil }
+        if !career.rivals.isEmpty {
+            Card(title: "Rivals", inset: .rows) {
+                ForEach(Array(career.rivals.enumerated()), id: \.element.id) { at, rival in
+                    LinkRow(page: .player(id: rival.id, name: rival.name), title: rival.name, note: "\(rival.club) · \(rival.age) · \(rival.goals) goal\(rival.goals == 1 ? "" : "s"), \(rival.assists) assist\(rival.assists == 1 ? "" : "s") this season",
+                            value: "\(rival.ovr)", first: at == 0, spoken: "\(rival.name), \(rival.club), age \(rival.age), overall \(rival.ovr)", identifier: "rival") {
+                        ClubBadge(name: rival.club, clubId: rival.clubId, size: 40)
+                    }
+                }
+            }
+        }
+        Chase(title: "To chase", chase: career.chase.filter { !$0.broken })
+        Chase(title: "Records broken", chase: career.chase.filter(\.broken))
         Trophies(trophies: career.trophies)
         Attributes(attributes: career.attributes)
         AllTime(career: career)
         LinkRow(page: .contract, title: "Contract and transfers", first: false)
+        LinkRow(page: .matches, title: "Matches and head-to-head", first: false)
+        if career.seasons.count > 1 { LinkRow(page: .compare, title: "Compare seasons", first: false) }
     }
 }
 
-/// Who he is, with how he is today when that is out of the ordinary.
+/// His card: who he is and what he is rated, with how he is today when that is out of the ordinary.
+/// Before the U18s he has no rating, so it is only his name and position.
 private struct Player: View {
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(Engine.self) private var engine
@@ -49,14 +65,71 @@ private struct Player: View {
 
     var body: some View {
         let about = career.position + " · " + career.country.name, today = career.injured ?? (engine.season?.phase == "retired" ? career.when : nil)
-        VStack(alignment: .leading, spacing: 2) {
-            Text(career.name).font(.title2.bold())
-            Text(about.stacked(textSize)).foregroundStyle(Theme.secondary)
-            if let today { Label(today, systemImage: career.injured == nil ? "flag.checkered" : "cross.case.fill").font(.subheadline.weight(.semibold)).padding(.top, 6) }
+        let latest = career.seasons.first { $0.ovr != nil }, big = textSize.isAccessibilitySize
+        VStack(alignment: .leading, spacing: 12) {
+            if let latest {
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(alignment: .leading, spacing: -6) {
+                        Text("\(career.ovr)").display(80, .largeTitle).monospacedDigit().foregroundStyle(Theme.accent)
+                        Text("overall").font(.footnote.weight(.semibold)).foregroundStyle(Theme.secondary)
+                    }
+                    Spacer(minLength: 0)
+                    if !big {
+                        ClubBadge(name: career.country.name, clubId: career.country.badge, size: 48)
+                        ClubBadge(name: latest.club, clubId: latest.clubId, size: 48)
+                    }
+                }
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(career.name).display(name: career.name, 40)
+                Text((latest == nil ? about : [career.about, latest?.club ?? ""].joined(separator: " · ")).stacked(textSize)).font(.subheadline).foregroundStyle(Theme.secondary)
+            }
+            if latest != nil {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .leading), count: big ? 2 : 3), alignment: .leading, spacing: 8) {
+                    ForEach(career.attributes, id: \.key) { group in
+                        HStack(spacing: 6) {
+                            Text("\(group.value)").font(.title3.weight(.bold)).monospacedDigit()
+                            Text(group.label).font(.footnote).foregroundStyle(Theme.secondary)
+                        }
+                    }
+                }
+            }
+            if let today { Label(today, systemImage: career.injured == nil ? "flag.checkered" : "cross.case.fill").font(.subheadline.weight(.semibold)) }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Theme.padding)
+        .background(Theme.card, in: .rect(cornerRadius: Theme.radius))
+        .overlay { RoundedRectangle(cornerRadius: Theme.radius).strokeBorder(Theme.accent, lineWidth: 1.5) }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([career.name, career.position, career.country.name, today].compactMap(\.self).joined(separator: ", "))
+        .accessibilityLabel(([career.name, career.position, career.country.name, today].compactMap(\.self) + (latest.map { _ in ["overall \(career.ovr)"] + career.attributes.map { "\($0.label) \($0.value)" } } ?? [])).joined(separator: ", "))
         .accessibilityIdentifier("player")
+    }
+}
+
+/// What he is on the way to: real records as they stood that season, then round numbers. The ones he has passed are filled.
+private struct Chase: View {
+    let title: String
+    let chase: [CareerData.Chase]
+
+    var body: some View {
+        if !chase.isEmpty {
+            Card(title: title) {
+                ForEach(Array(chase.enumerated()), id: \.offset) { at, one in
+                    if at > 0 { Line() }
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(alignment: .firstTextBaseline, spacing: 12) {
+                            Text(one.title).fontWeight(.semibold).frame(maxWidth: .infinity, alignment: .leading)
+                            Text("\(one.mine) / \(one.target)").monospacedDigit().foregroundStyle(Theme.secondary)
+                        }
+                        ProgressView(value: Double(min(one.mine, one.target)), total: Double(max(one.target, 1))).tint(Theme.accent).accessibilityHidden(true)   // the numbers above say it
+                        Text(one.detail).font(.footnote).foregroundStyle(Theme.secondary)
+                    }
+                    .padding(.vertical, 10)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("chase")
+                }
+            }
+        }
     }
 }
 
@@ -67,25 +140,26 @@ private struct Overall: View {
     let season: CareerData.Season
     let before: CareerData.Season?
     let peak: Int
+    let big: Bool   // not for the newest season, whose number is on the card above
 
     var body: some View {
-        let big = textSize.isAccessibilitySize, ovr = season.ovr ?? 0
-        let beside = big ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
+        let huge = textSize.isAccessibilitySize, ovr = season.ovr ?? 0
+        let beside = huge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
         VStack(alignment: .leading, spacing: 2) {
-            beside {
-                Text("\(ovr)").font(.system(size: size, weight: .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).rolls(with: ovr).padding(.vertical, -size * 0.1)   // the font leaves room for accents
+            if big { beside {
+                Text("\(ovr)").display(size * 1.15, .largeTitle).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).rolls(with: ovr).padding(.vertical, -size * 0.1)   // the font leaves room for accents
                 Text("overall").font(.title2).foregroundStyle(Theme.secondary)
-            }
+            } }
             beside {
                 if let before {
                     let change = ovr - (before.ovr ?? 0)
-                    let after = big ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 6))
+                    let after = huge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 6))
                     after {
                         if change != 0 { HStack(spacing: 6) { Image(systemName: change > 0 ? "arrow.up" : "arrow.down"); Text("\(abs(change))").monospacedDigit().rolls(with: change) } }
                         Text((change == 0 ? "No change since " : "since ") + before.season).fontWeight(.regular).foregroundStyle(Theme.secondary)
                     }
                 } else { Text("First season").foregroundStyle(Theme.secondary) }
-                if !big { Spacer(minLength: 0) }
+                if !huge { Spacer(minLength: 0) }
                 HStack(spacing: 6) { Text("Peak so far").fontWeight(.regular).foregroundStyle(Theme.secondary); Text("\(peak)").monospacedDigit() }
             }
             .fontWeight(.semibold)
@@ -274,7 +348,7 @@ private struct Attributes: View {
 
     private func number(_ group: CareerData.Attribute, _ isOpen: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("\(group.value)").font(.system(.largeTitle, weight: .bold)).monospacedDigit().foregroundStyle(isOpen ? Theme.accent : .white)
+            Text("\(group.value)").display(40, .largeTitle).monospacedDigit().foregroundStyle(isOpen ? Theme.accent : .white)
             HStack(spacing: 5) {
                 Text(group.label).font(.subheadline).foregroundStyle(Theme.secondary)
                 if !group.parts.isEmpty { Image(systemName: "chevron.down").font(.caption2.weight(.bold)).foregroundStyle(Theme.accent).rotationEffect(.degrees(isOpen ? 180 : 0)) }
@@ -295,9 +369,8 @@ private struct AllTime: View {
         let club = career.club, country = career.country, home = part == .country, apps = home ? country.caps : club.apps, since = home ? country.since : club.since
         let total = home ? StatLine(name: "", apps: country.caps, goals: country.goals, assists: country.assists, cleanSheets: country.cleanSheets, avg: country.avg)
             : StatLine(name: "", apps: club.apps, goals: club.goals, assists: club.assists, cleanSheets: club.cleanSheets, avg: club.avg)
-        VStack(alignment: .leading, spacing: 0) {
-            Heading("All time").padding(.bottom, 14)
-            Picker("Show", selection: $part) { ForEach(Part.allCases, id: \.self) { Text($0.rawValue) } }.pickerStyle(.segmented).controlSize(.large)
+        Card(title: "All time", inset: EdgeInsets(top: Theme.padding, leading: Theme.padding, bottom: apps > 0 ? 0 : Theme.padding, trailing: Theme.padding)) {
+            Picker("Show", selection: $part.animation(.easeInOut(duration: 0.2))) { ForEach(Part.allCases, id: \.self) { Text($0.rawValue) } }.pickerStyle(.segmented).controlSize(.large)
             if apps == 0 { Text(home ? "No matches for \(country.name) yet" : "No club matches yet").foregroundStyle(Theme.secondary).padding(.vertical, 16) } else {
                 Tiles(facts: total.facts(keeper: career.keeper, apps: home ? "Caps" : "Apps"))
                 if career.keeper, let since { Text("Clean sheets count from \(since).").font(.footnote).foregroundStyle(Theme.secondary).padding(.bottom, 12) }

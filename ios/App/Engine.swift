@@ -30,6 +30,23 @@ final class Engine: NSObject {
     private(set) var progress: Double?
     /// What came of the last action, in the engine's words. Shown until the next one.
     private(set) var note: String?
+    /// Set for a moment when the next match is in another competition than the one before.
+    var moment: Moment?
+    /// The match just played, while it is being told.
+    var matchday: MatchData?
+    /// The match is on its way to the screen, and what comes after it waits.
+    private(set) var telling = false
+    /// Debuts, trophies and awards that have just come, while they are on screen.
+    var feats: [SeasonData.Feat] = []
+    /// Those the career already had. Nil until it has been looked at, so that opening a career celebrates nothing.
+    @ObservationIgnored private var had: Set<String>?
+    @ObservationIgnored private var hurt: String?
+    /// The competition of the last next match that was seen.
+    @ObservationIgnored private var competition: Moment.Competition?
+    /// The full-screen moments, which the screenshot demo and the UI tests leave out unless they ask for them.
+    @ObservationIgnored var moments = !Launch.demo || Launch.moments
+    /// What the last Sim 3 or Sim 10 played.
+    private(set) var sim: Sim?
     /// Goes up once when play, skip or a whole season is done, for the tap that is felt. Shone is a match on its own that I scored or assisted in.
     private(set) var finished = Finished()
     struct Finished: Equatable { var count = 0; var shone = false }
@@ -125,7 +142,11 @@ final class Engine: NSObject {
                 var opened = saves.isEmpty
                 for text in saves where !opened { opened = try await call("load", ["text": text]) }
                 if !opened { message = "Your saved career could not be opened." }
+                competition = nil
+                had = nil
+                hurt = nil
                 try await refresh()
+                announce()
                 status = .ready
                 return
             } catch { problem = error.localizedDescription }
@@ -157,6 +178,9 @@ final class Engine: NSObject {
         await work {
             let _: GameState = try await self.call("start", player)
             self.sheet = nil
+            self.competition = nil
+            self.had = nil
+            self.hurt = nil
             try await self.changed()
             onStarted()
         }
@@ -165,10 +189,15 @@ final class Engine: NSObject {
     func act(_ name: String, _ value: Any? = nil) async {
         await work {
             let before = self.season?.last?.report
-            self.note = try await self.send(name, value).note
+            self.telling = name == "next" && self.moments
+            defer { self.telling = false }
+            let state = try await self.send(name, value)
+            self.note = state.note
+            self.sim = state.sim
             try await self.changed()
-            guard ["next", "blk"].contains(name), let last = self.season?.last, last.report != before else { return }
+            guard ["next", "blk", "sim"].contains(name), let last = self.season?.last, last.report != before else { return }
             self.finished = Finished(count: self.finished.count + 1, shone: name == "next" && last.goals + last.assists > 0)
+            if name == "next", self.moments { self.matchday = try await self.view("match", ["key": last.report]) }
         }
     }
 
@@ -205,7 +234,7 @@ final class Engine: NSObject {
     func importCareer(_ text: String) async {
         await work {
             let ok: Bool = try await self.call("load", ["text": text])
-            if ok { try await self.changed() } else { self.message = "That file is not a career save." }
+            if ok { self.competition = nil; self.had = nil; self.hurt = nil; try await self.changed() } else { self.message = "That file is not a career save." }
         }
     }
 
@@ -215,6 +244,7 @@ final class Engine: NSObject {
         guard status == .ready, !busy else { return }
         busy = true
         note = nil
+        sim = nil
         defer { busy = false; progress = nil }
         do { try await body() } catch {
             // after a crash the delegate below brings back the last save. Any other failure may have stopped the engine halfway, so do the same
@@ -235,7 +265,30 @@ final class Engine: NSObject {
     private func changed() async throws {
         let before = season?.pending
         try await refresh()
+        announce()
         keep(before)
+    }
+
+    /// Looks at the competition of the next match, and says so when it is not the one before. Not while a decision is waiting: it covers what comes after.
+    private func announce() {
+        if let season {
+            let known = had != nil
+            let new = season.feats.filter { had?.contains($0.id) == false }
+            if moments, !new.isEmpty { feats += new }
+            had = Set(season.feats.map(\.id))
+            // the injury screen: when he gets hurt, when the date he is due back moves, and when he is fit again. Out of season it waits
+            if season.phase == "play" {
+                if moments, known {
+                    // only the latest word on his fitness: a date that moved, or a return, replaces what has not been read yet
+                    let news = season.injury.map { $0.id == hurt ? [] : [$0] } ?? (hurt == nil ? [] : [.fit])
+                    if !news.isEmpty { feats = feats.filter { $0.kind != "injury" && $0.kind != "fit" } + news }
+                }
+                hurt = season.injury?.id
+            }
+        }
+        guard let season, season.pending == nil, season.promotion == nil, let next = season.next, let now = Moment.Competition(next) else { return }
+        if moments, let competition, competition != now { moment = Moment(next: next, to: now, from: competition, club: season.player) }
+        competition = now
     }
 
     // MARK: - Saving

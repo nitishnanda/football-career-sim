@@ -18,8 +18,15 @@ enum Page: Hashable {
     case season(String)
     case peaks
     case contract
+    case compare
     /// Everybody in his team. first is the first team while he is in the U18s.
     case squad(first: Bool)
+    /// A competition or a prize: its current round if it is a cup, and its winners by season.
+    case history(String)
+    case awards
+    /// Every match I have had, and my record against each club.
+    case matches
+    case versus(String)
 }
 
 struct PageView: View {
@@ -48,10 +55,20 @@ struct PageView: View {
                     Loaded(name: "career") { SeasonPage(career: $0, name: name) }
                 case .peaks:
                     Loaded(name: "career") { (career: CareerData) in PeaksPage(peaks: career.peaks) }
+                case .compare:
+                    Loaded(name: "career") { ComparePage(career: $0) }
                 case .contract:
                     Loaded(name: "career") { ContractPage(career: $0) }
                 case .squad(let first):
                     Loaded(name: "team", params: first ? ["side": "first"] : [:]) { SquadPage(team: $0) }
+                case .history(let name):
+                    Loaded(name: "winners", params: ["name": name]) { HistoryPage(name: name, history: $0) }
+                case .matches:
+                    Loaded(name: "matches") { MatchesPage(history: $0) }
+                case .versus(let name):
+                    Loaded(name: "matches") { VersusPage(history: $0, name: name) }
+                case .awards:
+                    Loaded(name: "winners") { AwardsPage(winners: $0) }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -71,7 +88,7 @@ struct PageView: View {
         }
     }
 
-    private var title: String { switch page { case .player(_, let name), .club(_, let name), .place(_, let name): name; case .match: "Match report"; case .inbox: "Inbox"; case .message: "Message"; case .season(let name): name; case .peaks: "When you peak"; case .contract: "Contract and transfers"; case .squad: "Full squad" } }
+    private var title: String { switch page { case .player(_, let name), .club(_, let name), .place(_, let name): name; case .match: "Match report"; case .inbox: "Inbox"; case .message: "Message"; case .season(let name): name; case .peaks: "When you peak"; case .contract: "Contract and transfers"; case .compare: "Compare seasons"; case .squad: "Full squad"; case .history(let name): name; case .awards: "Awards"; case .matches: "Matches"; case .versus(let name): name } }
 }
 
 // MARK: - The pages. Every text comes ready-made from GAME.view('player'), 'club' and 'place'

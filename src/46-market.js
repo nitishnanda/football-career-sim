@@ -1,4 +1,6 @@
-const fmtM=v=>v>=1?'€'+(v>=10?Math.round(v):v.toFixed(1))+'M':'€'+Math.round(v*1000)+'k';
+// valueFor() is fitted to 2024-25 prices. What was paid in an earlier summer was lower: values and fees are shown at that year's level. Only the shown number: the market itself is unchanged
+const ERAV={2013:.6,2014:.65,2015:.7,2016:.8,2017:.9,2020:.9},eraM=(v,y)=>v*(ERAV[y]??1);
+const fmtM=(x,y=ST&&ST.season)=>{const v=eraM(x,y);return v>=1?'€'+(v>=10?Math.round(v):v.toFixed(1))+'M':'€'+Math.round(v*1000)+'k'};
 /* Transfer market: clubs bid within their means, the selling club decides, wages follow what each club can pay. */
 // Biggest fee a club can pay (EUR m): fitted on the largest fee each real club paid in 2021-26 (Transfermarkt transfers),
 // against club strength, per division tier, with some headroom; capped near the world record.
@@ -24,7 +26,7 @@ const lgBase=lg=>{const L=ST.W.clubs.filter(x=>x.lg===lg);return L.reduce((a,x)=
 function wageFormula(c,v){const l=LGN[c.lg],pl=!!anch(l)||(l.country==='England'&&l.tier===1),k=pl?.138:.12,e=pl?.715:.8,avg=((LWAGE[l.country]||[20,5,2])[l.tier-1]||1.5)*Math.exp(k*(c.base-lgBase(c.lg)));return Math.round(clamp(Math.min(avg*Math.pow(Math.max(.05,v)/Math.max(.2,clubAvgV(c)),e),avg*2.03),.5,620)*10)/10}
 function wageFor(c,v){
   const l=LGN[c.lg],f=wageFormula(c,v);
-  return anch(l)?curveWage(c.lg,f):f;
+  return Math.round(eraM(anch(l)?curveWage(c.lg,f):f,ST&&ST.season)*10)/10;   // in the money of the year
 }
 // Pay by rank for the leagues with real wage data (Capology 2026-27: Premier League, Bundesliga, La Liga, Serie A).
 // The formula decides who out-earns whom; the league's real curve decides what each place in the order is paid.
@@ -47,25 +49,27 @@ function curveWage(lg,f){
 function wageCap(c){return wageFor(c,205)}
 function sellP(o){
   const me=ST.me,cur=club(me.parent>=0?me.parent:me.cl),L=byPos(cur)[me.pos]||[],k=NSL[me.pos],v=Math.max(.2,mval());
-  const rank=L.filter(p=>p.ovr>me.ovr).length+1,alt=L.filter(p=>p.ovr<=me.ovr&&p.id!==(me.p&&me.p.id)).sort((a,b)=>b.ovr-a.ovr)[0],gap=alt?me.ovr-alt.ovr:12;
-  const key=rank<=k?(rank===1?.28:.2):rank<=k+1?.05:-.12,prem=(o.fee||0)/v-1,left=me.ct?me.ct.exp-(ST.season+1):2;
+  const stand=calcRole(cur.id,true),alt=L.filter(p=>p.ovr<=me.ovr&&p.id!==(me.p&&me.p.id)).sort((a,b)=>b.ovr-a.ovr)[0],gap=alt?me.ovr-alt.ovr:12;
+  const key=stand==='starter'?.22:stand==='rotation'?.05:-.12,prem=(o.fee||0)/v-1,left=me.ct?me.ct.exp-(ST.season+1):2;
   const rep=clamp((8-gap)*.025,-.15,.15),exp=left<=0?.25:left===1?.1:0;
   const big=.15*clamp((o.fee||0)/clubMeans(cur)-.6,0,1);   // a fee bigger than the seller could ever pay itself is hard to turn down
-  return clamp(.5+prem*1.5-key+rep+exp+big,.02,.97);
+  const p=clamp(.5+prem*1.5-key+rep+exp+big+(me.stir===ST.season?.15:0),.02,.97);
+  return stand==='bench'||stand==='youth'?Math.max(p,.7):p;   // a club does not hold on to a player it has no plans for
 }
 const sellStatus=p=>p>=.62?'ok':p>=.3?'ask':'block';
 // val (optional): the market value to judge the fee against. The iPhone app passes the one it shows, which leaves out hidden potential
 function sellWhy(o,val){
-  const me=ST.me,cur=club(me.parent>=0?me.parent:me.cl),v=Math.max(.2,val==null?mval():val),L=byPos(cur)[me.pos]||[],rank=L.filter(p=>p.ovr>me.ovr).length+1,k=NSL[me.pos];
+  const me=ST.me,cur=club(me.parent>=0?me.parent:me.cl),v=Math.max(.2,val==null?mval():val),stand=calcRole(cur.id,true);
   const prem=Math.round(((o.fee||0)/v-1)*100),bits=[];
   bits.push(prem>=15?'the fee is a healthy profit':prem>=0?'the fee is around your market value':'the fee is below your value');
-  bits.push(rank<=k?'you are a key player for them':rank<=k+1?'you are a rotation option':'you are not in their plans');
+  bits.push(stand==='starter'?'you are a key player for them':stand==='rotation'?'you are a rotation option':'you are not in their plans');
   return bits.join(', ');
 }
 function makeOffers(avg){
   const me=ST.me,g=R(ST.seed+'|P|offers|'+ST.season),W=ST.W,home=me.parent>=0?me.parent:me.cl,cur=club(home);
   const D=me.ovr+(me.age<24?(me.pa-me.ovr)*.2:0)+(avg-RAVG)*3,k=NSL[me.pos],v=mval(),opts=[];
-  const rm=role=>role==='starter'?1.1:role==='rotation'?1:.85;
+  const games=me.rows.reduce((a,r)=>a+(r.youth?0:r.ap),0),untried=me.age<21?clamp(.25+games/80,.25,1):1;
+  const rm=role=>(role==='starter'?1.1:role==='rotation'?1:role==='youth'?.4:.85)*untried;
   const wv=wageVal(me.ovr,me.age,me.pa,cur,me.peak);
   const offerW=(c,role)=>Math.round(Math.min(wageCap(c)*1.05,wageFor(c,wv)*rm(role)*(.92+g.r()*.2))*10)/10;   // what this club pays a player of your value, by role
   const stay=(kind,c,role)=>({k:kind,c:c.id,role,y:g.int(1,5),w:Math.min(wageCap(c),Math.max(Math.round(wageFor(c,wv)*rm(role)*10)/10,me.ct&&c.id===home?Math.round(me.ct.w*(me.age>=30?VCUT(me.age):1)*10)/10:.5)),fee:0});   // over 30, your club's renewal comes in lower, more so with age
@@ -116,6 +120,10 @@ function makeOffers(avg){
     g.shuffle(lc).slice(0,2).forEach(c=>{const r=roleD(c);opts.push({k:'transfer',free:1,c:c.id,role:r,y:g.int(1,3),w:offerW(c,r),fee:0,sell:'ok'})});
   }
   for(const o of opts)o.role=calcRole(o.c,true);   // the role he will really have there, which newSeason keeps to. The one above only sets the wage
+  for(const o of opts){
+    if(o.fee&&o.role==='youth')o.role='bench';   // nobody pays a fee to put a player in the youth team
+    if(o.role==='youth'&&!o.cur)o.w=Math.min(o.w,Math.round(eraM(10,ST.season)*10)/10);   // academy terms
+  }
   if(me.age>=34)opts.push({k:'retire'});
   if(!opts.length||me.age>=43)return[{k:'retire'}];
   if(free&&me.age>=16)addMsg('agent','Your agent: you are a free agent',`Your contract with ${cur.name} has expired, so any club can sign you without a fee. ${interest.length?interest.map(o=>club(o.c).name).join(', ')+' want to talk.':'Interest is thin, but a few clubs have called.'}`);
@@ -146,7 +154,7 @@ function seedWages(){
   const W=ST.W;
   for(const c of W.clubs){const A=anch(LGN[c.lg]);for(const id of c.sq){const p=W.pl[id];if(!p)continue;
     const real=A&&A.wages?A.wages[p.n]:null;
-    p.wg=real?Math.round(real*A.fx*10)/10:wageFor(c,wageVal(p.ovr,p.age,p.pa,c,p.pk))}}
+    p.wg=real?Math.round(eraM(real*A.fx,ST&&ST.season)*10)/10:wageFor(c,wageVal(p.ovr,p.age,p.pa,c,p.pk))}}
 }
 function rollWages(g){
   const W=ST.W;

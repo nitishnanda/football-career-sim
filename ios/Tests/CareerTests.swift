@@ -22,6 +22,11 @@ import UIKit
         return (object as? UIView)?.subviews.flatMap(items) ?? []
     }
 
+    private func chase(_ career: CareerData, _ title: String, broken: Bool) -> [String] {
+        let rows = career.chase.filter { $0.broken == broken }.map { "\($0.title), \($0.mine) / \($0.target), .+" }
+        return rows.isEmpty ? [] : [title] + rows
+    }
+
     private func turnAccessibilityOn() throws {
         let path = "/usr/lib/libAccessibility.dylib", root = ProcessInfo.processInfo.environment["IPHONE_SIMULATOR_ROOT"] ?? ""
         let library = try #require(dlopen(root + path, RTLD_NOW) ?? dlopen(path, RTLD_NOW))
@@ -60,12 +65,16 @@ import UIKit
             if !won.isEmpty { grid.append("\(title), \(won.reduce(0) { $0 + $1.count }) in all") }
             grid += won.map { "\($0.name), won (once|\\d+ times): collapsed" }
         }
-        let expected = ["Test Kid, \(career.position), England(, Injured, \\d+ matchdays? out)?", "Overall \(now.ovr ?? 0) in \(now.season), ((up|down) \\d+|no change) since 20\\d\\d/\\d\\d\\. Peak so far \(career.peak)"]
+        let expected = ["Test Kid, \(career.position), England(, Injured, \\d+ matchdays? out)?, overall \(career.ovr)" + career.attributes.map { ", \($0.label) \($0.value)" }.joined(), "Overall \(now.ovr ?? 0) in \(now.season), ((up|down) \\d+|no change) since 20\\d\\d/\\d\\d\\. Peak so far \(career.peak)"]
             + line.map { "\($0.season), age \($0.age), overall \($0.ovr ?? 0)" }
-            + ["\(now.season), age \(now.age), .+, \(counted), (rating [\\d.]+|no rating)(\\. Won .+)?", "Trophies"] + (grid.isEmpty ? ["Nothing won yet"] : grid)
+            + ["\(now.season), age \(now.age), .+, \(counted), (rating [\\d.]+|no rating)(\\. Won .+)?", "Season by season", "(Show, )?Appearances"]
+            + line.map { "\($0.season): \\d+ Appearances" }
+            + (career.rivals.isEmpty ? [] : ["Rivals"] + career.rivals.map { "\($0.name), \($0.club), age \($0.age), overall \($0.ovr)" })
+            + chase(career, "To chase", broken: false) + chase(career, "Records broken", broken: true)
+            + ["Trophies"] + (grid.isEmpty ? ["Nothing won yet"] : grid)
             + ["Your game", "When you peak"] + career.attributes.map { "\($0.label): \\d+" + ($0.parts.isEmpty ? "" : ", collapsed") }
             + ["All time", "Club", "Country"] + (largestText ? tiles.map { "\($0), [\\d.,]+" } : [tiles.map { "\($0) [\\d.,]+" }.joined(separator: ", ")])
-            + (who.keeper && career.club.since != nil ? ["Clean sheets count from .+"] : []) + ["Full club stats", "Contract and transfers"]
+            + (who.keeper && career.club.since != nil ? ["Clean sheets count from .+"] : []) + ["Full club stats", "Contract and transfers", "Matches and head-to-head"] + (career.seasons.count > 1 ? ["Compare seasons"] : [])
         let start = try #require(read.firstIndex { $0.hasPrefix("Test Kid, ") }, "\(read)"), found = Array(read[start...].prefix(expected.count))
         try #require(found.count == expected.count, "\(read)")
         for (item, pattern) in zip(found, expected) { #expect(item.range(of: "^(\(pattern))$", options: .regularExpression) != nil, "\(item) is not \(pattern)") }
@@ -79,6 +88,7 @@ import UIKit
         let engine = try await engine(), real = try #require(try await engine.view("career") as CareerData?)
         var child = real, first = real, hurt = real
         child.seasons = real.seasons.filter { $0.ovr == nil }
+        child.rivals = []   // the game gives him none before the first team
         var read = try await reading(engine, child, largestText: largestText)
         #expect(read.contains("No overall yet, You get one with the U18s, at 15."), "\(read)")
         #expect(!read.contains { $0.contains(", overall ") }, "a child has no line")
@@ -96,7 +106,7 @@ import UIKit
         hurt.club.apps = 0
         hurt.contract = .init(until: nil, wage: nil, free: false)
         read = try await reading(engine, hurt, largestText: largestText)
-        #expect(read.contains { $0.hasSuffix("England, Injured, 3 matchdays out") } && read.contains("Nothing won yet") && read.contains("No club matches yet"), "\(read)")
+        #expect(read.contains { $0.contains("England, Injured, 3 matchdays out") } && read.contains("Nothing won yet") && read.contains("No club matches yet"), "\(read)")
     }
 
     /// Every kind of move, and a contract that has run out.
@@ -104,6 +114,7 @@ import UIKit
         try turnAccessibilityOn()
         let engine = try await engine()
         var career = try #require(try await engine.view("career") as CareerData?)
+        career.values = []   // the value line has its own test in the game
         career.contract = .init(until: 2036, wage: 85.5, free: true)
         career.moves = [.init(season: "2033/34", from: "Everton", to: "Chelsea", kind: "transfer", fee: "€45M"), .init(season: "2032/33", from: "Arsenal", to: "Everton", kind: "transfer", fee: "Free"),
                         .init(season: "2030/31", from: "Everton", to: "Arsenal", kind: "return", fee: nil), .init(season: "2029/30", from: "Arsenal", to: "Everton", kind: "loan", fee: nil)]

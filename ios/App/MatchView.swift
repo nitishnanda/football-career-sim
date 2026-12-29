@@ -13,7 +13,7 @@ struct MatchPage: View {
     @ViewBuilder private var parts: some View {
         PageTitle(title: "Match report")
         ScoreCard(match: match.score)
-        Picker("Show", selection: $part) { ForEach(Part.allCases, id: \.self) { Text($0.rawValue) } }
+        Picker("Show", selection: $part.animation(.easeInOut(duration: 0.2))) { ForEach(Part.allCases, id: \.self) { Text($0.rawValue) } }
             .pickerStyle(.segmented)
             .controlSize(.large)
         switch part {
@@ -104,7 +104,7 @@ private struct Timeline: View {
         if let home = event.home {
             ClubBadge(name: home ? match.score.home : match.score.away, clubId: home ? match.score.homeId : match.score.awayId, size: 28)
         } else {
-            Image(systemName: event.kind == "on" ? "arrow.up" : "arrow.down").font(.system(size: 13, weight: .bold)).frame(width: 28, height: 28).background(Theme.fill, in: .circle)
+            EventMark(event: event)
         }
     }
 

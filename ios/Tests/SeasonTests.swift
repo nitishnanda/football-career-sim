@@ -81,3 +81,21 @@ import UIKit
         #expect(await site.asked == 2)
     }
 }
+
+/// The screen for another competition.
+@Suite struct MomentTests {
+    private func next(_ name: String, nat: Bool = false) -> Fixture {
+        Fixture(opp: "Everton", oppId: 45, home: true, neutral: false, comp: name, name: name, round: "Round 1", badge: nat ? nil : 39, date: "",
+                intl: nat ? .init(nat: "England", natId: 10, opp: "France", oppId: 2, comp: name) : nil)
+    }
+
+    @Test func leadsWithWhereHeIsGoing() {
+        let player = SeasonData.Player(name: "A", club: "Arsenal", clubId: 42, pos: "ST", age: 20, ovr: 70, role: "Starter")
+        let league = Moment.Competition(next("Premier League"))!, cup = next("FA Cup"), country = next("Qualifier", nat: true)
+        #expect(league != Moment.Competition(cup))
+        #expect(Moment(next: cup, to: Moment.Competition(cup)!, from: league, club: player).lead == "Next competition")
+        let away = Moment(next: country, to: Moment.Competition(country)!, from: league, club: player)
+        #expect(away.lead == "International duty" && away.match == "England v France" && away.badge == 10 && !away.league)
+        #expect(Moment(next: cup, to: Moment.Competition(cup)!, from: Moment.Competition(country)!, club: player).lead == "Back to Arsenal")
+    }
+}

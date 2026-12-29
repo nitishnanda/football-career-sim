@@ -1,7 +1,7 @@
 // Every European competition in every season, in the format it really had: how many clubs, who meets whom, home and away, who goes through, one winner.
 // Loads the engine files with no DOM, like bridge.js. Usage: node test/formats.js [seeds]
 const fs=require('fs'),path=require('path'),assert=require('assert/strict'),root=path.join(__dirname,'..'),rd=f=>fs.readFileSync(path.join(root,f),'utf8');
-const REAL=JSON.parse(rd('data/world.json'));for(const[k,f]of[['rating','rating'],['wages','wages'],['logos','logos'],['hist','historical'],['euro','euro']])REAL[k]=JSON.parse(rd('data/'+f+'.json'));
+const REAL=JSON.parse(rd('data/world.json'));for(const[k,f]of[['rating','rating'],['wages','wages'],['logos','logos'],['hist','historical'],['euro','euro'],['winners','winners'],['managers','managers']])REAL[k]=JSON.parse(rd('data/'+f+'.json'));
 const js='const REAL='+JSON.stringify(REAL)+';\n'+fs.readdirSync(path.join(root,'src')).filter(f=>/^([0-4]\d-.*|54-pack|55-migrate|56-bridge)\.js$/.test(f)).sort().map(f=>rd('src/'+f)).join('\n');
 const engine=()=>new Function(js+'\nreturn{G:GAME,st:()=>ST,ev:s=>eval(s)}')(),N=+process.argv[2]||2,uniq=a=>new Set(a).size;
 // what each competition was: [clubs, groups, games, ties by knockout round], and the seasons it had it
@@ -35,7 +35,7 @@ for(let n=0;n<N;n++){
       e.rounds.forEach((r,i)=>{
         assert.equal(uniq(r.flatMap(t=>[t.h,t.a])),2*r.length);
         for(const t of r){
-          assert.ok(t.w===t.h||t.w===t.a);if(i<4)assert.deepEqual([t.l1.length,t.l2.length],[2,2],at(k)+'two legs');else assert.equal(t.l1,undefined,at(k)+'a single final');
+          assert.ok(t.w===t.h||t.w===t.a);if(i<4&&!(ev('ST').season===2019&&i>=2))assert.deepEqual([t.l1.length,t.l2.length],[2,2],at(k)+'two legs');else assert.equal(t.l1,undefined,at(k)+'a single final');
           if(groups&&i<2)assert.notEqual(land(t.h),land(t.a),at(k)+'two clubs of a country meet in round '+i);
           if(groups&&i===first)assert.ok(group(t.h)<0||group(t.h)!==group(t.a),at(k)+'two clubs of a group meet');
         }
@@ -64,6 +64,12 @@ for(let n=0;n<N;n++){
   }
   assert.ok(sent>6);
 }
+// so few countries to fill from that one of them would pass eight in the Europa Conference League. Eight groups keep a country apart, so it must not
+{
+  const{ev,st}=engine();ev(`newCareer({name:'A',pos:'ST',nat:'England',seed:'apart0',startYear:2022});ST.me.cl=0;setupSeason()`);
+  ev(`for(const c of xClubs())if(c.lg==='Portugal')c.lg='Turkey'`);ev('setupSeason()');
+  for(const k in st().eu){const c={};for(const id of st().eu[k].teams){const n=ev(`club(${id}).lg`);c[n]=(c[n]||0)+1}assert.ok(Math.max(...Object.values(c))<=st().eu[k].grp.length,k+' '+JSON.stringify(c))}
+}
 // what the app and the website show in the years of the groups: a table each, who goes through, and his own club wherever it is
 {
   const{G,ev,st}=engine();G.start({name:'Groups',nat:'England',pos:'ST',tier:3,seed:'shown2',startYear:2013});const said=new Set(),notes=new Set();let n=0,down=0;
@@ -71,17 +77,17 @@ for(let n=0;n<N;n++){
   while(G.view('season').phase==='youth')step();
   for(;st().season<2023&&n<3500;n++){
     step();if(n%3||st().phase!=='play'||G.view('pending'))continue;const y=st().season;
-    const menu=G.view('league').leagues.filter(l=>l.country==='Europe').map(l=>l.name);assert.deepEqual(menu,['Champions League','Europa League'].concat(y<2021?[]:['Conference League']),y+': the menu');assert.equal(G.view('browse').europe.length,menu.length);
+    const menu=G.view('league').leagues.filter(l=>l.country==='Europe').map(l=>l.name);assert.deepEqual(menu,['Champions League','Europa League'].concat(y<2021?[]:['Europa Conference League']),y+': the menu');assert.equal(G.view('browse').europe.length,menu.length);
     for(const[id,k]of[[100,'ucl'],[101,'uel'],[102,'uecl']].slice(0,menu.length)){
       const v=G.view('league',{lg:id}),e=st().eu[k],by={};for(const r of v.table)(by[r.group]=by[r.group]||[]).push(r);
-      assert.deepEqual(Object.keys(by),e.grp.map((_,i)=>'Group '+String.fromCharCode(65+i)));for(const g in by){assert.deepEqual(by[g].map(r=>r.pos),[1,2,3,4]);assert.deepEqual(by[g].map(r=>r.zone),k==='ucl'?['Round of 16 place','Round of 16 place','Europa League place',null]:y<2021?['Round of 32 place','Round of 32 place',null,null]:['Round of 16 place','Play-off place',k==='uel'?'Conference League place':null,null])}
+      assert.deepEqual(Object.keys(by),e.grp.map((_,i)=>'Group '+String.fromCharCode(65+i)));for(const g in by){assert.deepEqual(by[g].map(r=>r.pos),[1,2,3,4]);assert.deepEqual(by[g].map(r=>r.zone),k==='ucl'?['Round of 16 place','Round of 16 place','Europa League place',null]:y<2021?['Round of 32 place','Round of 32 place',null,null]:['Round of 16 place','Play-off place',k==='uel'?'Europa Conference League place':null,null])}
       notes.add(v.tableNote);for(const r of v.rounds)assert.ok(G.view('league',{lg:id,tab:'matches',round:r.round}).matches.length,r.name);assert.ok(v.matches.length&&v.matches.every(m=>v.rounds[m.round-1].name===m.name));
       assert.equal(v.leaders.goals.every((x,i,a)=>!i||a[i-1].value>=x.value),true);
       if((e.drop||[]).includes(st().me.cl)){down++;const c=G.view('league',{lg:0,tab:'cups'}).cups;if(ev('LGN[club(ST.me.cl).lg].country')==='England')assert.equal(c[0].name,'Europa League','the cup he is still in comes first')}
     }
     for(const c of G.view('league',{lg:G.view('league').id%1000,tab:'cups'}).cups)for(const r of c.rows){said.add(r.title.replace(/^\S+ clubs/,'clubs')+(r.text?' / '+r.text.replace(/\d+/g,'n').replace(/Group [A-L]/,'Group x'):''))}
   }
-  assert.ok([...said].some(t=>/Group x, n of n played/.test(t)),[...said].join('\n'));assert.ok(said.has('clubs in the top two')||said.has('clubs still in'));
+  assert.ok([...said].some(t=>/n points? after n games?/.test(t))&&[...said].some(t=>/of n in Group x/.test(t)),[...said].join('\n'));assert.ok(said.has('clubs in the top two')||said.has('clubs still in'));
   assert.ok(down,'his club never came down from the Champions League');console.log([...notes].join('\n'));
 }
 console.log(games+' group and league games checked, the slowest summer took '+slow+' ms\nFORMATS OK');

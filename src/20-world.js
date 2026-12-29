@@ -171,7 +171,7 @@ const canSwitch=(x,pos)=>{if(x.pos==='CM'&&(pos==='AM'||pos==='DM'))return true;
 /* What a market value (EUR m) says about a rating. Values were much lower in the past: in 2013 the tenth most valuable player was worth 45, in 2026 130. So in a season
    with real squads a player gets the rating that his place among the players of the five top divisions has in a 2026 start (TOPR: place, rating).
    Careers from before this (no ST.hs) keep the old scale, or his own overall would fall behind everyone else's. */
-const TOPR=[[1,91],[3,89],[10,86],[20,84],[50,82],[100,79.5],[200,77],[300,75],[500,73],[800,70],[1200,66.3],[1600,63.3],[2000,61]];
+const TOPR=[[1,92],[3,89],[10,86],[20,84],[50,82],[100,79.5],[200,77],[300,75],[500,73],[800,70],[1200,66.3],[1600,63.3],[2000,61]];
 const rawRating=(v,age,pos)=>65+.9*Math.log(Math.max(v,.05)/5)/.155-Math.max(0,24-age)*.9+(pos==='GK'?3:0);
 const _VS={};
 function valScale(y){
@@ -179,11 +179,31 @@ function valScale(y){
   const a=Object.values(REAL.hist[y]).flatMap(c=>c.p.filter(p=>p[4]>0).map(p=>rawRating(p[4],y-p[2],p[1]))).sort((x,z)=>z-x);
   return _VS[y]=TOPR.filter(([r])=>r<=a.length).map(([r,t])=>[a[r-1],t]);
 }
-function valRating(v,age,pos,y=ST.season){
-  const r=rawRating(v,age,pos);if(!ST.hs||!REAL.hist||!REAL.hist[y])return r;
+// a rating on the old scale (raw value) on the scale of season y
+function eraRating(r,y){
   const S=valScale(y),i=S.findIndex(([a])=>r>=a);
   if(i<=0){const[a,t]=S[i?S.length-1:0];return t+r-a}
   const[a,ta]=S[i-1],[b,tb]=S[i];return tb+(ta-tb)*(r-b)/(a-b||1);
+}
+function valRating(v,age,pos,y=ST.season){
+  const r=rawRating(v,age,pos);return ST.hs&&REAL.hist&&REAL.hist[y]?eraRating(r,y):r;
+}
+// the all-time greats in their great years: never rated below this, whatever their price that summer. Nobody else is lifted
+const GREATS={'Lionel Messi':[2013,2019,94],'Cristiano Ronaldo':[2013,2018,93]};
+const greatOvr=(n,y=ST.season)=>{const g=GREATS[n];return g&&y>=g[0]&&y<=g[1]?g[2]:0};
+/* A career from the past saved before ratings followed their season (no ST.hs): everybody, me included, moves to that scale by the same rule, so who is above whom stays.
+   What is already history (my season rows) is left as it was. */
+function toEraScale(){
+  const S=ST,me=S.me;if(S.hs||S.yr0+8>LAST_HIST||!REAL.hist)return false;
+  const y=Math.min(S.season,LAST_HIST),to=v=>clamp(Math.round(eraRating(v,y)),25,97);
+  for(const p of S.W.pl){
+    if(!p)continue;const o=Math.max(to(p.ovr),greatOvr(p.n)),d=o-p.ovr;
+    p.pa+=d/fOf(p,p.age);p.ovr=o;if(p.pk!=null)p.pk=Math.max(o,p.pk+d);if(p.o0!=null)p.o0+=d;p.ovf=null;
+  }
+  for(const c of S.W.clubs.concat(S.X?S.X.clubs.filter(Boolean):[])){for(const k of['base','b0','bs'])if(c[k]!=null)c[k]=eraRating(c[k],y);c._bp=null;c._av=null}
+  const d=to(me.ovr)-me.ovr;me.pa+=d/fOf(me,me.age);me.base+=d;for(const k in me.amax||{})me.amax[k]=Math.min(99,me.amax[k]+d);
+  S.hs=1;S.W.q0=S.W._q=topDist();S.W._qs=S.season;
+  return true;
 }
 // the level of a real squad of the past: its best 14 by value
 const realBase=(L,y=ST.season)=>avgOf(L.map(([,pos,by,,v])=>valRating(v,y-by,pos,y)).sort((a,b)=>b-a).slice(0,14));
@@ -209,7 +229,7 @@ function addReal(g,c,list){
       if(x.v>0)ovr=clamp(valRating(x.v,x.age,pos),c.base-14,c.base+14);
       // recent real performance (average match rating against his position, shrunk by minutes) moves the rating
       if(x.pf!=null)ovr=clamp(ovr+clamp(x.pf,-3,3)*2.2,c.base-16,c.base+16);
-      ovr=Math.round(clamp(ovr,38,95));
+      ovr=Math.max(Math.round(clamp(ovr,38,95)),ST.hs?greatOvr(x.n):0);
       // potential: young players only keep the nominal growth if their real performances back it up
       let pa,gm;
       if(x.age<24){const rel=x.evm/(x.evm+600);gm=clamp(.8+.3*(x.pf||0)*rel-(x.evm<300?.1:0),.3,1.2);pa=Math.min(96,ovr/fAge(x.age,pos,null,[pkShiftOf(x.n),tkShiftOf(x.n),iqShiftOf(x.n)]))}
@@ -227,8 +247,17 @@ function addReal(g,c,list){
 // when no real data exists for that club that season (lower divisions, or a club outside the top flight that year).
 function histDataFor(cid,fallback){
   const H=REAL.hist&&REAL.hist[String(ST.season)]&&REAL.hist[String(ST.season)][String(cid)];
-  if(!H)return fallback;
-  return{players:H.p.map(([n,pos,by,nat,v,mn])=>[n,'',pos,by,nat,0,0,v,mn,0,null,null,null,0]),ground:H.gd||fallback.ground,manager:H.mgr||fallback.manager};
+  const manager=(H&&H.mgr)||mgrThen(ST.season,cid)||fallback.manager;
+  if(!H)return Object.assign({},fallback,{manager});
+  return{players:H.p.map(([n,pos,by,nat,v,mn])=>[n,'',pos,by,nat,0,0,v,mn,0,null,null,null,0]),ground:H.gd||fallback.ground,manager};
+}
+// who really managed the club that August, for the clubs whose squad data does not say
+const mgrThen=(s,cid)=>(REAL.managers&&REAL.managers[s]&&REAL.managers[s][cid])||null;
+// a manager who arrives in the summer of a past season
+function arrives(c,name){
+  if(!name||mgr(c)===name){if(name)c.mgr=name;return}
+  if(c.id===ST.me.cl||c.id===ST.me.parent){newEyes();addMsg('club','New manager: '+name,name+' takes over from '+mgr(c)+' for the new season. Everyone starts again in his eyes.')}
+  c.mgr=name;
 }
 // Summer transfer window for the historic era: swap a top-flight club's whole squad for the real one, where we have
 // it, instead of the usual procedural ageing/retirement/AI-transfer machinery. Runs after rollWorld's own summer
@@ -243,6 +272,7 @@ function realSquads(){
 }
 function applyHistoricSeason(g){
   const H=REAL.hist&&REAL.hist[String(ST.season)];if(!H)return;
+  for(const c of ST.W.clubs)if(!H[c.id])arrives(c,mgrThen(ST.season,c.id));
   const names=realSquads().names;
   for(const c of ST.W.clubs)if(!H[c.id]){   // nobody is at two clubs
     const out=c.sq.filter(id=>names.has(ST.W.pl[id].n));if(!out.length)continue;
@@ -254,8 +284,7 @@ function applyHistoricSeason(g){
     for(const id of c.sq){ST.W.pl[id].cl=-1;ST.W.free.push(id)}
     c.sq=[];c._bp=null;c._av=null;
     const hd=histDataFor(+cid,{ground:c.gd,manager:c.mgr});
-    if(c.id===ST.me.cl&&mgr(c)!==hd.manager)addMsg('club','New manager: '+hd.manager,hd.manager+' takes over from '+mgr(c)+' for the new season.');
-    c.gd=hd.ground;c.mgr=hd.manager;
+    arrives(c,hd.manager);c.gd=hd.ground;
     c.base=realBase(H[cid].p);addReal(g,c,hd.players);
     fillSquad(g,c);c.base=c.b0=xLevel(c);
   }
@@ -294,9 +323,10 @@ function genWorld(){
   RC.forEach((rc,i)=>{
     const lg=hs?hs.lg[i]:DIVI[rc.div],l=LGN[lg],z=hs?hs.z[i]:clamp((sc[i]-ms[lg][0])/ms[lg][1],-2.2,1.7);
     const base=H&&H[i]?realBase(H[i].p):(H?divMid(lg):TM[l.tier]+(l.tier===1?CADJ[l.country]:0))+TS[l.tier]*z;
-    const hd=histDataFor(i,{players:rc.players,ground:rc.ground,manager:rc.manager});
+    // a past season never borrows today's manager: the real one of that August, or else a made-up one
+    const hd=histDataFor(i,{players:rc.players,ground:rc.ground,manager:ST.season<=LAST_HIST?null:rc.manager});
     const c={id:i,lg,name:rc.name,gd:hd.ground,mgr:hd.manager,base,b0:base,sq:[],t:{p:0,w:0,d:0,l:0,gf:0,ga:0}};
-    ST.W.clubs.push(c);addReal(g,c,hd.players);
+    if(!c.mgr)c.mgr=genMgr(c);ST.W.clubs.push(c);addReal(g,c,hd.players);
     const bp=byPos(c),used={};let tot=0;
     for(const pos of SLOTS){const k=used[pos]=used[pos]||0;used[pos]++;tot+=((bp[pos]||[])[k]||{ovr:c.base}).ovr}
     c.base=c.b0=tot/11;
@@ -369,6 +399,8 @@ function ageClub(g,c){
     p.ovr=p.gm!=null&&p.age<=25&&nom>o0?Math.round(o0+p.gm*(nom-o0)):nom;p.o0=p.ovr;p.ovf=null;p.pk=Math.max(p.pk||p.ovr,p.ovr);
     if(p.age>=43||(p.age>=34&&g.chance((p.age-33)*.17))){p.cl=-1;W.free.push(id);c.sq=c.sq.filter(x=>x!==id)}
   }
+  // what a club is pulled back to moves over the years, loosely tied to where it began (bs): no club stays the best for good
+  if(c.lg<NTOP){c.bs=c.bs==null?c.b0:c.bs;c.b0+=g.norm(0,1.8)+.05*(c.bs-c.b0)}
   c.base=clamp(c.b0+.8*(c.base-c.b0)+g.norm(0,1.2),c.b0-7,c.b0+7);
 }
 /* Careers that began in the past before the clubs without a real squad got a level of their own (no ST.lv): they had today's strength, and the best of them were above

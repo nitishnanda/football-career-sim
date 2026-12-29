@@ -17,7 +17,7 @@ struct InboxPage: View {
         if inbox.messages.isEmpty {
             Card { Text("No messages yet. Offers arrive at the end of each season.").foregroundStyle(Theme.secondary) }
         } else {
-            Picker("Show", selection: $part) { ForEach(Part.allCases, id: \.self) { Text($0.rawValue) } }
+            Picker("Show", selection: $part.animation(.easeInOut(duration: 0.2))) { ForEach(Part.allCases, id: \.self) { Text($0.rawValue) } }
                 .pickerStyle(.segmented)
                 .controlSize(.large)
             let shown = inbox.messages.filter { part == .all || $0.kind == part.rawValue.lowercased() }

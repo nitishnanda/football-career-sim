@@ -11,7 +11,11 @@ struct CareerLanding: View {
     @State private var exporting = false
     @State private var skipping = false
     @State private var elapsed: Double = 0
-    let resume: () -> Void
+    @State private var ball = BallHandle()
+    /// New Career has been chosen and the create sheet is not up yet. Nothing else can start in between.
+    @State private var leaving = false
+    @State private var faded = false
+    let resume: (BallPose?) -> Void
 
     private static let lime = Color(red: 198/255, green: 241/255, blue: 53/255)
     private var active: Bool {
@@ -30,7 +34,7 @@ struct CareerLanding: View {
                     LandingLayout(height: bounds.size.height) {
                         title(width: bounds.size.width)
                             .opacity(ramp(time, 1.36, 1.72))
-                        LandingArena(active: active, reduced: reduced, skipping: skipping) { elapsed = $0 }
+                        LandingArena(handle: ball, active: active, reduced: reduced, skipping: skipping) { elapsed = $0 }
                             .clipped()
                             .onScrollVisibilityChange(threshold: 0.01) { courtVisible = $0 }
                         controls
@@ -42,6 +46,12 @@ struct CareerLanding: View {
                 .scrollIndicators(.hidden)
                 .allowsHitTesting(time >= 2)
                 .accessibilityHidden(time < 2)
+                .opacity(faded ? 0 : 1)
+                if leaving {
+                    Color.clear.contentShape(Rectangle()).ignoresSafeArea()
+                        .onTapGesture { present(animated: false) }
+                        .accessibilityHidden(true)
+                }
                 if time < 2 {
                     Button {
                         skipping = true
@@ -58,7 +68,37 @@ struct CareerLanding: View {
         .background(Color.black.ignoresSafeArea())
         .foregroundStyle(.white)
         .onChange(of: reduced, initial: true) { if reduced { elapsed = 2 } }
-        .modifier(KeepingTheCareer(asking: $asking, exporting: $exporting))
+        .modifier(KeepingTheCareer(asking: $asking, exporting: $exporting, create: create))
+        .onChange(of: engine.sheet) { old, new in
+            guard old == .create, new != .create else { return }
+            ball.court?.comeBack(rolling: !reduced)
+            withAnimation(.easeOut(duration: 0.25)) { faded = false }
+        }
+    }
+
+    private func create() {
+        guard !leaving, engine.sheet != .create else { return }
+        leaving = true
+        if reduced { withAnimation(.easeIn(duration: 0.25)) { faded = true } }
+        else { ball.court?.rollOff() }
+        Task {
+            try? await Task.sleep(for: .milliseconds(180))
+            present(animated: !reduced)
+        }
+    }
+
+    /// The end of the way out to Create your player. A tap comes here early.
+    private func present(animated: Bool) {
+        guard leaving else { return }
+        leaving = false
+        var transaction = Transaction()
+        transaction.disablesAnimations = !animated
+        withTransaction(transaction) { engine.sheet = .create }
+    }
+
+    private func leave() {
+        guard !leaving else { return }
+        resume(reduced ? nil : ball.court?.kickAway())
     }
 
     private func title(width: CGFloat) -> some View {
@@ -84,17 +124,17 @@ struct CareerLanding: View {
     private var controls: some View {
         VStack(spacing: 10) {
             if let season = engine.season {
-                Button(action: resume) {
+                Button(action: leave) {
                     card(season)
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("active-save")
                 .padding(.bottom, 2)
-                action("Continue Career", symbol: "play.fill", primary: true, perform: resume)
+                action("Continue Career", symbol: "play.fill", primary: true, perform: leave)
                     .accessibilityIdentifier("resume")
             }
             action("New Career", symbol: "plus", primary: false) {
-                if engine.season == nil { engine.sheet = .create }
+                if engine.season == nil { create() }
                 else { asking = true }
             }
             .accessibilityIdentifier("new")

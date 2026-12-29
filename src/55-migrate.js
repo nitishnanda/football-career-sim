@@ -56,7 +56,22 @@ function upgradeSave(){
     setupSeason();S.me.role=calcRole();S.pend={t:'train'};
     notes.push('the new cup and European formats (this season restarts from matchday 1)');
   }
+  // the summer tournament follows the real calendar. A save from before that can hold one its season never had (Euro 2020 was played in 2021),
+  // lack one it did (that Euro, the winter World Cup) or be a round short of the 2026 World Cup. One already under way or over is left as it is
+  if(S.phase==='play'&&S.slots){
+    const T=tourOf(S.season);
+    if(!T)S.slots=S.slots.filter((s,i)=>s.t!=='tour'||i<S.si);
+    else if(!(S.pend&&S.pend.t==='season')&&!S.slots.slice(0,S.si).some(s=>s.t==='tour')){
+      const L=S.slots.filter(s=>s.t!=='tour'),at=T.winter?L.findIndex(s=>s.w>14):L.length;
+      if(at>=S.si){L.splice(at,0,...Array.from({length:tourRounds(T)},(_,r)=>({t:'tour',r,w:T.winter?14:47+r})));S.slots=L}
+    }
+  }
+  if(toEraScale())notes.push('ratings now follow the season being played');
   if(me.first==null&&(me.rows.some(r=>r.ap)||S.phase==='play'&&me.role!=='youth'))me.first=S.season;   // in the first team before this was kept
+  if(!me.log){   // before every match was kept: only this season's are still here
+    me.log=[];me.logFrom=label(S.season);
+    for(const l of S.mineLog){const r=(S.hist||[]).find(x=>x.c===l.c&&x.wk===l.wk);keepMatch(l,r?matchKey(r):null)}
+  }
   refresh(me);if(!me.s0)me.s0=Object.assign({},me.sub||{});   // builds the sub-attributes for saves from before they existed
   if(S._from&&S._from<VER||notes.length)addMsg('club','Game updated',notes.length?'Your save was brought up to date: '+notes.join(', ')+'. Your career history is unchanged.':'Your save was brought up to date. Nothing in your career changed.');
   delete S._from;

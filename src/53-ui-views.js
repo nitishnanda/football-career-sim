@@ -131,7 +131,7 @@ function vLeague(){
   let body='';
   if(LT==='table'){
     const gap=t[0].t.p-t[1].t.p,tot=t[0].t.p+t[1].t.p||1,proj=t.map(c=>({c,p:c.t.p/Math.max(1,c.t.w+c.t.d+c.t.l)*md})).sort((a,b)=>b.p-a.p),pf=proj.findIndex(x=>x.c.id===me.cl)+1;
-    body=G('pad s12',`<div class="row sp wr"><b>Title race</b>${kk('matchday '+played+' of '+md)}</div><div class="row sp mono sm mt"><b>${clink(t[0])} ${t[0].t.p}</b><b>${t[1].t.p} ${clink(t[1])}</b></div><div class="bar" style="margin-top:8px;height:10px"><i style="width:${t[0].t.p/tot*100}%"></i></div><div class="row sp mt">${kk(gap+' pts gap · '+(md-played)+' matches left')}<button class="btn alt sm ${COMPACT?'on':''}" data-a="compact">${COMPACT?'☰ compact':'▦ full'}</button></div>`)
+    body=G('pad s12',`<div class="row sp wr"><b>Title race</b>${kk('matchday '+played+' of '+md)}</div><div class="row sp mono sm mt"><b>${clink(t[0])} ${t[0].t.p}</b><b>${t[1].t.p} ${clink(t[1])}</b></div><div class="bar" style="margin-top:8px;height:10px"><i style="width:${t[0].t.p/tot*100}%"></i></div><div class="row sp mt">${kk(gap+' pts gap · '+(md-played)+(md-played===1?' match':' matches')+' left')}<button class="btn alt sm ${COMPACT?'on':''}" data-a="compact">${COMPACT?'☰ compact':'▦ full'}</button></div>`)
       +G('pad s12',`<h2>${esc(LGN[lg].n)}</h2>${vTableL(lg,me.cl)}${mlg?`<div class="row sp mono sm mt"><span class="m">${esc(club(me.cl).name)}</span><b>Projected finish: ${proj[pf-1].p.toFixed(1)} pts (${ord(pf)})</b></div>`:''}`);
   }else if(LT==='res'){
     const w=RMD==null?Math.max(1,played):clamp(RMD,1,md),ms=leagueRes(lg,w),fx=fixtures(lg)[w-1]||[];
@@ -179,7 +179,7 @@ let AWK='bdo';
 function vAwards(lg,ps){
   const me=ST.me;let rows=[],title='',unit='';
   if(AWK==='bdo'){const r=race().slice(0,8),od=bdoOdds(r,8);rows=r.map((x,i)=>({n:x.n,c:x.c,me:x.me,w:od[i],line:x.g+' G · '+x.a+' A',id:x.id}));title="Ballon d'Or race";unit='across the top five leagues'}
-  else if(AWK==='gb'){const r=ps.slice().sort((a,b)=>b.g-a.g||b.a-a.a).slice(0,8),top=r[0]?r[0].g:0;rows=r.map(p=>({n:p.n,c:p.cl,me:p.me,w:Math.exp((p.g-top)/2.2),line:p.g+' goals · '+p.ap+' apps',p}));title='Golden Boot race';unit=LGN[lg].n}
+  else if(AWK==='gb'){const r=ps.slice().sort((a,b)=>b.g-a.g||b.a-a.a).slice(0,8),top=r[0]?r[0].g:0;rows=r.map(p=>({n:p.n,c:p.cl,me:p.me,w:Math.exp((p.g-top)/2.2),line:plural(p.g,'goal')+' · '+plural(p.ap,'app'),p}));title='Golden Boot race';unit=LGN[lg].n}
   else{const r=youngRace(),od=youngOdds(r);rows=od.map((w,i)=>({n:r[i].n,c:r[i].c,me:r[i].me,w,line:r[i].g+' G · '+r[i].a+' A',p:r[i].p}));title='Young player race';unit='under 21, top five leagues'}
   const tot=rows.reduce((s,r)=>s+r.w,0)||1;
   return G('pad s12',`${ico('🏆',title,unit)}<div style="margin-bottom:14px">${seg([['bdo',"Ballon d'Or"],['gb','Golden Boot'],['yp','Young player']],AWK,'awk')}</div>

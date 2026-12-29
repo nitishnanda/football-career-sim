@@ -29,6 +29,8 @@ final class UITests: XCTestCase {
         while played < 10 {
             presses += 1
             XCTAssertLessThan(presses, 20, "stuck after \(played) matches")
+            // the international break covers the screen for a moment, and a tap on it only closes it
+            XCTAssertTrue(app.descendants(matching: .any)["competition-moment"].firstMatch.waitForNonExistence(timeout: 10))
             if canPlay(app) {
                 let match = next()
                 XCTAssertTrue(match.hasPrefix("Play next match: "), match)
@@ -43,6 +45,15 @@ final class UITests: XCTestCase {
         }
     }
 
+    @MainActor func testSimThreeShowsWhatWasPlayed() {
+        let app = demo()
+        XCTAssertTrue(app.buttons["next"].firstMatch.waitForExistence(timeout: 60))
+        let three = app.buttons["Sim 3"].firstMatch
+        reach(app, three)
+        three.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Played '")).firstMatch.waitForExistence(timeout: 60))
+    }
+
     @MainActor func testTheSeasonScreen() throws { try seasonScreen("season", size: "UICTContentSizeCategoryL") }
     @MainActor func testTheSeasonScreenAtTheLargestTextSize() throws { try seasonScreen("season-largest", size: "UICTContentSizeCategoryAccessibilityXXXL") }
 
@@ -55,7 +66,7 @@ final class UITests: XCTestCase {
         func rows(_ id: String) -> [XCUIElement] { app.descendants(matching: .any).matching(identifier: id).allElementsBoundByIndex }
 
         let expected = [("last-match", 1, "^Last match, .+, .+\\. .+ \\d+, .+ \\d+"), ("recent-match", 4, "^(Won|Drew|Lost) \\d+ to \\d+ against .+\\. .+\\. (Your rating [\\d.]+|No rating)$"),
-                        ("table-row", 3, "^Number \\d+, .+, \\d+ points, goal difference [+-]?\\d+(\\. Your club)?$")]
+                        ("table-row", 3, "^Number \\d+, .+, \\d+ points, played \\d+, goal difference [+-]?\\d+(\\. Your club)?$")]
         for (id, count, pattern) in expected {
             let found = rows(id)
             XCTAssertEqual(found.count, count, id)
@@ -305,6 +316,7 @@ final class UITests: XCTestCase {
                 toTop(app)
             }
             try shoot(app, name)
+            if what == "offers" { toOffers(app); try shoot(app, name + "-offers") }
 
             toTop(app)
             let top = app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.08))
@@ -327,9 +339,18 @@ final class UITests: XCTestCase {
         }
     }
 
+    /// Past the pages about the season, to what needs an answer.
+    @MainActor private func toOffers(_ app: XCUIApplication) {
+        let skip = app.buttons["skip-recap"].firstMatch
+        XCTAssertTrue(skip.waitForExistence(timeout: 10))
+        skip.tap()
+        XCTAssertTrue(skip.waitForNonExistence(timeout: 10))
+    }
+
     /// Presses the real buttons: advice, a counter, a rejection, then a move, with the outcome shown each time.
     @MainActor func testTheOffersSayWhatHappened() throws {
         let app = launch(["-until", "offers"], waitFor: "Decide later"), note = any(app, "note")
+        toOffers(app)
         func press(_ action: String) -> XCUIElement {
             let button = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", action)).firstMatch
             reach(app, button)
@@ -340,8 +361,17 @@ final class UITests: XCTestCase {
             wait(for: [expectation(for: NSPredicate(format: "exists == true AND label MATCHES %@", pattern), evaluatedWith: note)], timeout: 10)
             XCTAssertTrue(note.isHittable, "the outcome is out of sight")
         }
+        func openDetails() {   // the other choices are inside each offer
+            for index in 0..<8 {
+                let more = app.descendants(matching: .any)["more-\(index)"].firstMatch
+                guard more.exists else { continue }
+                reach(app, more)
+                more.tap()
+            }
+        }
         _ = press("cons")
         said(".+ sees you as .+")
+        openDetails()
         _ = press("ctr-")
         said(".+ (withdrew their offer|refused to improve their terms|agreed to pay more: .+)\\.")
         XCTAssertFalse(app.buttons["cons"].exists, "there are no decisions left")
@@ -367,6 +397,7 @@ final class UITests: XCTestCase {
     /// Then the career is on one page, which is there again after the app was closed.
     @MainActor private func retiring(_ name: String, size: String) throws {
         let app = launch(["-until", "retire"], size: size, waitFor: "Decide later"), retire = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Retire'")).firstMatch
+        toOffers(app)
         reach(app, retire)
         retire.tap()
         XCTAssertTrue(app.alerts["Retire from football?"].waitForExistence(timeout: 5))
@@ -422,6 +453,7 @@ final class UITests: XCTestCase {
     @MainActor func testMoreAboutAnOffer() throws {
         for (name, size) in [("offer", Self.usual), ("offer-largest", Self.largest)] {
             let app = launch(["-until", "offers"], size: size, waitFor: "Decide later")
+            toOffers(app)
             let bid = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'more-' AND label CONTAINS 'Transfer to'")).firstMatch
             reach(app, bid)
             bid.tap()
@@ -445,6 +477,7 @@ final class UITests: XCTestCase {
 
     @MainActor func testClosingTheAppInTheMiddleOfADecision() {
         let app = launch(["-until", "offers"], waitFor: "Decide later")
+        toOffers(app)
         let advice = app.buttons["cons"].firstMatch
         reach(app, advice)
         advice.tap()
@@ -454,6 +487,7 @@ final class UITests: XCTestCase {
         app.terminate()
         let again = launch(["-career", "saved"], waitFor: "Decide later")
         XCTAssertTrue(again.staticTexts["2026/27 season review"].waitForExistence(timeout: 10))
+        toOffers(again)
         XCTAssertTrue(any(again, "decisions-left").waitForExistence(timeout: 10))
         XCTAssertEqual(any(again, "decisions-left").label, "Decisions left, 1")
     }

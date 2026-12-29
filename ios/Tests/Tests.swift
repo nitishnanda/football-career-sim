@@ -42,7 +42,7 @@ struct SaveStoreTests {
 
     @Test func theTableShowsThreePlacesWithThePlayersClubInThem() {
         for (mine, first) in [(1, 1), (2, 1), (3, 2), (12, 11), (19, 18), (20, 18)] {
-            let table = (1...20).map { SeasonData.Place(pos: $0, club: "Club \($0)", gd: 0, pts: 0, me: $0 == mine) }
+            let table = (1...20).map { SeasonData.Place(pos: $0, club: "Club \($0)", p: 0, gd: 0, pts: 0, me: $0 == mine) }
             #expect(SeasonData.near(table).map(\.pos) == Array(first..<first + 3), "place \(mine)")
         }
     }
@@ -51,6 +51,7 @@ struct SaveStoreTests {
 /// What VoiceOver stops at on the Season screen, in its order. The UI tests cannot tell: they also see the parts inside an item.
 @MainActor struct VoiceOverTests {
     private func items(_ object: NSObject) -> [String] {
+        if let dots = object as? UIPageControl { return [dots.accessibilityValue ?? ""] }   // the system's page dots say "page 1 of 7" and have no label
         if object.isAccessibilityElement { return [object.accessibilityLabel ?? ""] }
         if object.accessibilityElementsHidden || (object as? UIView)?.isHidden == true { return [] }
         if let inside = object.accessibilityElements { return inside.compactMap { $0 as? NSObject }.flatMap(items) }
@@ -65,6 +66,48 @@ struct SaveStoreTests {
         let library = try #require(dlopen(root + path, RTLD_NOW) ?? dlopen(path, RTLD_NOW))
         let set = try #require(dlsym(library, "_AXSSetAutomationEnabled"))
         unsafeBitCast(set, to: (@convention(c) (Int32) -> Void).self)(1)
+    }
+
+    private func find(_ object: NSObject, _ label: String) -> NSObject? {
+        if object.isAccessibilityElement { return object.accessibilityLabel == label ? object : nil }
+        if object.accessibilityElementsHidden || (object as? UIView)?.isHidden == true { return nil }
+        var inside = object.accessibilityElements?.compactMap { $0 as? NSObject } ?? []
+        if object.accessibilityElements == nil {
+            let count = object.accessibilityElementCount()
+            if count != NSNotFound, count > 0 { inside = (0..<count).compactMap { object.accessibilityElement(at: $0) as? NSObject } }
+            else { inside = (object as? UIView)?.subviews ?? [] }
+        }
+        return inside.lazy.compactMap { find($0, label) }.first
+    }
+
+    /// The season review as VoiceOver goes through it: each page read, "Next" pressed, and on the offers every "Details and other options" opened.
+    func readingTheReview(_ view: some View, largestText: Bool, choice: PendingData) async throws -> (pages: [String], offers: [String]) {
+        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene), window = UIWindow(windowScene: scene)
+        window.traitOverrides.preferredContentSizeCategory = largestText ? .accessibilityExtraExtraExtraLarge : .large
+        window.rootViewController = UIHostingController(rootView: view)
+        window.isHidden = false
+        defer { window.isHidden = true }
+        func wait(_ done: ([String]) -> Bool) async throws -> [String] {
+            var read = items(window)
+            for _ in 0..<50 where !done(read) { try await Task.sleep(for: .milliseconds(100)); read = items(window) }
+            return read
+        }
+        var pages = try await wait { $0.contains(choice.title) && $0.contains("Next") }
+        for _ in 0..<10 {
+            guard let next = find(window, "Next") else { break }
+            #expect(next.accessibilityActivate(), "Next does nothing")
+            try await Task.sleep(for: .seconds(1))
+            pages += items(window)
+        }
+        var offers = try await wait { $0.contains(choice.text) && !$0.contains("Next") }
+        for offer in choice.options {
+            let label = "Details and other options: " + offer.title
+            guard offers.contains(label), let more = find(window, label) else { continue }
+            #expect(more.accessibilityActivate(), "\(label) does not open")
+            try await Task.sleep(for: .milliseconds(700))
+            offers = items(window)
+        }
+        return (pages, offers)
     }
 
     /// Puts a screen in a window of its own and lists what VoiceOver stops at, once all the texts given are there. The bars can come later than the rest.
@@ -100,32 +143,43 @@ struct SaveStoreTests {
     }
 
     /// The sheets: the title, then each choice as one item, and buttons that say which offer they belong to.
-    @Test(arguments: ["academy", "training", "offers", "reinvention", "create"], [false, true]) func readsTheSheets(what: String, largestText: Bool) async throws {
+    @Test(arguments: ["academy", "training", "offers", "ask", "reinvention", "create"], [false, true]) func readsTheSheets(what: String, largestText: Bool) async throws {
         try turnAccessibilityOn()
         let engine = Engine(store: SaveStore(folder: folder()))
         await engine.boot()
-        let read: [String]
+        var read: [String]
         if what == "create" {
             read = try await reading(CreateSheet().environment(engine), largestText: largestText, until: ["Era", "Height", "Start career"])
             for item in ["Create your player", "Name", "Nationality", "Position", "Foot", "Height", "Build", "Start career"] { #expect(read.contains(item), "\(item) is missing from \(read)") }
             #expect(read.contains { $0.hasPrefix("Surprise me, A hidden style") })
-        } else {
+        } else if what == "academy" || what == "training" {
             await engine.playDemo(until: what)
             let choice = try #require(try await engine.view("pending") as PendingData?)
-            let last = what == "academy" ? choice.options.last!.title : what == "training" ? "Physical" : "Ballon d'Or"
+            let last = what == "academy" ? choice.options.last!.title : "Physical"
             read = try await reading(DecisionSheet().environment(engine), largestText: largestText, until: [last, "Decide later"])
             #expect(read.contains(choice.title))
             #expect(read.contains(choice.text))
             #expect(read.contains("Decide later"))
             if what == "academy" { for option in choice.options { #expect(read.contains("\(option.title), \(option.text)")) } }
             for stat in choice.stats ?? [] { #expect(read.contains("\(stat.label), \(stat.value)")) }
-            if choice.type == "offers" {
-                for offer in choice.options {
-                    #expect(read.contains("More about this offer: " + offer.title) == (offer.more?.isEmpty == false))
-                    #expect(read.filter { $0.hasPrefix(offer.title) && $0.hasSuffix(offer.text) }.count == 1, "\(offer.title) is not one item")
-                    #expect(read.contains("Reject: " + offer.title) == (offer.canReject == true))
-                    #expect(read.contains("Push the bid: " + offer.title) == (offer.canPush == true))
-                }
+        } else {
+            await engine.playDemo(until: what)
+            let choice = try #require(try await engine.view("pending") as PendingData?)
+            let (pages, offers) = try await readingTheReview(DecisionSheet().environment(engine), largestText: largestText, choice: choice)
+            read = pages + offers
+            #expect(pages.contains(choice.title))
+            #expect(pages.contains("Decide later") && offers.contains("Decide later"))
+            #expect(offers.contains("What next") && offers.contains(choice.text))
+            // the season's numbers, on its first page
+            for stat in choice.stats ?? [] { let label = stat.label == "Rating" ? "Average rating" : stat.label; #expect(pages.contains { $0 == "\(label), \(stat.value)" || $0.hasPrefix("\(label), \(stat.value), ") }, "\(label) \(stat.value)") }
+            for offer in choice.options {
+                let item = [offer.title, offer.league, offer.text].compactMap(\.self).joined(separator: ", ")
+                #expect(offers.filter { $0 == item }.count == 1, "\(offer.title) is not one item")
+                if offer.canAccept == true { #expect(offers.contains((offer.kind == "retire" ? "Retire: " : "Accept: ") + offer.title)) }
+                #expect(offers.contains("Reject · free: " + offer.title) == (offer.canReject == true))
+                #expect(offers.contains("Push the bid · 1 decision: " + offer.title) == (offer.canPush == true))
+                #expect(offers.contains("Ask to leave · 1 decision: " + offer.title) == (offer.canAsk == true))
+                #expect(offers.contains("Counter on wages · 1 decision: " + offer.title) == (offer.canCounter == true))
             }
         }
         for item in read { print("VOICEOVER \(what) \(largestText ? "largest" : "usual"): \(item)") }
@@ -137,17 +191,22 @@ struct SaveStoreTests {
         let engine = Engine(store: SaveStore(folder: folder()))
         await engine.boot()
         await engine.playDemo()
-        let read = try await reading(SeasonView().environment(engine), largestText: largestText, until: ["Recent matches", "Around the leagues"])
+        let read = try await reading(SeasonView().environment(engine), largestText: largestText, until: ["Since August", "Recent matches", "Around the leagues"])
         for item in read { print("VOICEOVER \(largestText ? "largest" : "usual"): \(item)") }
         let season = try #require(engine.season), compare = try #require(season.compare), ratings = season.recent.prefix(10)
         let match = "(Won|Drew|Lost) \\d+ to \\d+ against .+\\. (Your rating [\\d.]+|No rating)"
-        let place = "Number \\d+, .+, \\d+ points, goal difference [+-]?\\d+(\\. Your club)?"
-        let expected = ["20\\d\\d/\\d\\d · Matchday \\d+ of 38", "Test Kid, overall \\d+, Age \\d+, ST, .+, (Starter|Rotation|Squad player), .+ this season(, (Injured, .+ out|Suspended))?", "Play next match: .+", "Skip ahead", "Last match, .+\\. You .+\\. Match report"]
+        let place = "Number \\d+, .+, \\d+ points, played \\d+, goal difference [+-]?\\d+(\\. Your club)?"
+        let progress = try #require(try await engine.view("progress") as SeasonData.Progress?)
+        let spans = [("Last month", progress.month), ("Since August", progress.season)].flatMap { title, span in
+            ["\(title).*"] + Array(repeating: ".+, \\d+ to \\d+ \\([+-]\\d+\\)", count: min(span.rows.count, 4)) + (span.rows.count > 4 ? ["Show all \\d+ changes, .+"] : [])
+        }
+        let training = (progress.note == nil ? [] : [".+"]) + spans
+        let expected = ["20\\d\\d/\\d\\d · Matchday \\d+ of 38", "Test Kid, overall \\d+, Age \\d+, ST, .+, (Starter|Rotation|Squad player), .+ this season(, (Injured, .+ out|Suspended))?", "Play next match: .+", "Skip ahead", "Sim 3 matches", "Sim 10 matches", "Last match, .+\\. You .+\\. Match report"]
             + (season.check == nil ? [] : ["Training check-in", "You have .+", "You are training .+", "Training focus"])
             + (season.mail.isEmpty ? [] : ["Messages"] + Array(repeating: ".+, (Club|National team|Medical staff|Your agent)", count: season.mail.count))
             + ["Your last \\d+ ratings"] + Array(repeating: ".+, (your rating [\\d.]+|no rating)", count: ratings.count)
             + ["This season", "\\d+ games?, \\d+ minutes(, average rating [\\d.]+)?"] + Array(repeating: ".+, \\d+ in total, [\\d.]+ per 90 minutes(\\. .+, [\\d.]+ per 90 minutes)?(\\. .+ (is|are) better)?", count: compare.rows.count)
-            + ["Premier League"] + Array(repeating: place, count: 3) + ["Training", "Fitness, .+", "Training focus", "Shot map", "All", "Box", "Outside", "Headers", "Drawing of your shots"]
+            + ["Premier League"] + Array(repeating: place, count: 3) + ["Training", "Fitness, .+", "Training focus"] + training + ["Shot map", "All", "Box", "Outside", "Headers", "Drawing of your shots"]
             + (largestText ? ["Shots, \\d+", "Goals, \\d+", "Scored, [\\d.]+%"] : ["Shots \\d+, Goals \\d+, Scored [\\d.]+%"]) + ["Recent matches"]
             + Array(repeating: match, count: 4) + ["Show the last \\d+"]
             + ["Around the leagues"] + Array(repeating: "\\S.+\\. 20\\d\\d/\\d\\d(, Week \\d+)?", count: 5) + ["Show the last \\d+"]
@@ -155,7 +214,7 @@ struct SaveStoreTests {
         let found = Array(read[start...].prefix(expected.count))
         try #require(found.count == expected.count, "\(read)")
         for (item, pattern) in zip(found, expected) { #expect(item.range(of: "^(\(pattern))$", options: .regularExpression) != nil, "\(item) is not \(pattern)") }
-        let bar = ["Season", engine.season.map { largestText ? "Inbox, \($0.unread) unread" : "Inbox" }, "Your player and settings"]   // the navigation bar, which comes before or after the rest
+        let bar = ["Season", engine.season.map { largestText ? "Inbox, \($0.unread) unread" : "Inbox" }, engine.season.map { "\($0.unread)" }, "Your player and settings"]   // the badge on the inbox is read by itself when the bar is up   // the navigation bar, which comes before or after the rest
         for item in read[..<start] + read[(start + expected.count)...] where !bar.contains(item) { Issue.record("one item too many: \(item)") }
     }
 }
@@ -399,7 +458,12 @@ struct SaveStoreTests {
     }
 
     @Test(arguments: ["push", "ask", "ctr", "rej", "cons"]) func eachOfferActionSaysWhatHappened(action: String) async throws {
-        let (engine, before) = try await stopped(at: action == "ask" ? "retire" : "offers")   // his first offers have no club left to ask
+        let (engine, before) = try await stopped(at: action == "ask" ? "ask" : "offers")   // his first offers have no club left to ask
+        if action == "ask" {
+            #expect(engine.season?.player.role != "Youth team")
+            let reluctant = try #require(before.options.first { $0.canAsk == true })
+            #expect(reluctant.canAccept == false && reluctant.blocked?.contains("must agree to sell") == true, "\(reluctant.title): \(reluctant.stance ?? "")")
+        }
         #expect(before.decisionsLeft == 2)
         let allowed: [String: KeyPath<PendingData.Option, Bool?>] = ["push": \.canPush, "ask": \.canAsk, "ctr": \.canCounter, "rej": \.canReject]
         let index = try allowed[action].map { can in try #require(before.options.first { $0[keyPath: can] == true }?.index) }
@@ -420,7 +484,10 @@ struct SaveStoreTests {
         #expect(engine.note?.hasPrefix("You joined \(move.club ?? "?").") == true)
         #expect(engine.season?.player.club == move.club)
         #expect(engine.season?.pending == "training")
+        #expect(engine.sheet == .promotion && engine.season?.promotion != nil, "his first place in a first team is shown first")
+        await engine.act("promo")   // "Let's go" on that screen
         #expect(engine.sheet == .decision, "the sheet goes on to the training choice")
+        #expect(try await pending(engine)?.type == "training")
     }
 
     @Test func retiringEndsTheCareer() async throws {

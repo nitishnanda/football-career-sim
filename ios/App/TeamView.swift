@@ -18,11 +18,11 @@ struct TeamView: View {
                         Card { Text(team.empty ?? "") }
                     } else {
                         if team.inYouth {
-                            Picker("Team", selection: $firstTeam) { Text("U18s").tag(false); Text("First team").tag(true) }
+                            Picker("Team", selection: $firstTeam.animation(.easeInOut(duration: 0.2))) { Text("U18s").tag(false); Text("First team").tag(true) }
                                 .pickerStyle(.segmented)
                                 .controlSize(.large)
                         }
-                        Picker("Show", selection: $part) { ForEach(Part.allCases, id: \.self) { Text($0.rawValue) } }
+                        Picker("Show", selection: $part.animation(.easeInOut(duration: 0.2))) { ForEach(Part.allCases, id: \.self) { Text($0.rawValue) } }
                             .pickerStyle(.segmented)
                             .controlSize(.large)
                         switch part {
@@ -92,16 +92,17 @@ private struct Chance: View {
             beside {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(alignment: .firstTextBaseline, spacing: 2) {
-                        Text("\(start.pct)").font(.system(size: size, weight: .bold)).rolls(with: start.pct)
-                        Text("%").font(.system(size: size * 0.45, weight: .bold))
+                        Text("\(start.pct)").display(size * 1.15, .largeTitle).rolls(with: start.pct)
+                        Text("%").display(size * 0.52, .largeTitle)
                     }
                     .lineLimit(1).minimumScaleFactor(0.5).padding(.vertical, -size * 0.1)   // the font leaves room for accents
                     Text("chance to start").foregroundStyle(Theme.secondary)
                     Text(start.status).fontWeight(.semibold)
+                    if let reason = start.reason { Text(reason).font(.footnote).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(start.pct) percent chance to start the next match. \(start.status)")
+                .accessibilityLabel("\(start.pct) percent chance to start the next match. \(start.status)" + (start.reason.map { ". \($0)" } ?? ""))
                 .accessibilityIdentifier("chance")
                 let about = [start.place, start.comp].compactMap(\.self)
                 PageLink(page: start.oppNo.map { .club(id: $0, name: start.opp) }, spoken: "Next match: \(start.opp), " + about.joined(separator: ", "), identifier: "opponent") {
@@ -288,7 +289,7 @@ private struct StatsPart: View {
                 HStack(spacing: 0) {
                     ForEach(tiles, id: \.label) { tile in
                         VStack(spacing: 0) {
-                            Text(tile.value).font(.title.bold()).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                            Text(tile.value).display(32).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
                             Text(tile.label).font(.footnote).foregroundStyle(Theme.secondary)
                         }
                         .frame(maxWidth: .infinity)

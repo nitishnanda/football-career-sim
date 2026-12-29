@@ -10,8 +10,22 @@ struct RootView: View {
     // Demo deep links still open their requested tab. Landing tests use an isolated demo store.
     @State private var landing = !Launch.demo || ProcessInfo.processInfo.arguments.contains("-landing")
 
-    private func resume() {
+    /// Continue Career is on its way: the Season tab may be underneath, but nothing is shown over it yet.
+    @State private var leaving: Leaving?
+
+    private var covered: Bool { landing || leaving != nil }
+    private var onLanding: Bool { landing && engine.status == .ready }
+
+    private func resume(_ ball: BallPose?) {
+        guard leaving == nil else { return }
+        tab = .season
+        leaving = Leaving(ball: ball)
+    }
+
+    private func arrive() {
+        guard leaving != nil else { return }
         landing = false
+        leaving = nil
         // Cancelling replacement may have dismissed the sheet for a pending decision.
         if engine.season?.promotion != nil { engine.sheet = .promotion }
         else if engine.season?.pending != nil { engine.sheet = .decision }
@@ -26,9 +40,8 @@ struct RootView: View {
             if landing && engine.status == .loading {
                 Color.black.ignoresSafeArea()
                     .accessibilityLabel("Getting the game ready")
-            } else if landing && engine.status == .ready {
-                CareerLanding(resume: resume)
             } else {
+                // Built behind the landing page, so that leaving it does not stall on a first build.
                 TabView(selection: $tab) {
                     Tab("Season", systemImage: "soccerball", value: .season) { SeasonView() }.badge(engine.season?.unread ?? 0)
                     Tab("Team", systemImage: "tshirt", value: .team) { TeamView() }
@@ -38,31 +51,60 @@ struct RootView: View {
                 }
                 .tabBarMinimizeBehavior(blocked ? .never : .onScrollDown)   // or it can stay small at the top of the page, when the bar goes in the middle of a scroll
                 .modifier(PlayBar(shown: engine.season?.phase != "retired" && !blocked, textSize: textSize))
+                .opacity(onLanding ? 0 : 1)
+                .allowsHitTesting(!onLanding)
+                .accessibilityHidden(onLanding)
+                if onLanding { CareerLanding(resume: resume) }
             }
+            if let leaving { LeaveLanding(ball: leaving.ball, reveal: { landing = false }, done: arrive) }
         }
         .tint(Theme.accent)
         .preferredColorScheme(.dark)
-        .fullScreenCover(isPresented: Binding { !landing && engine.sheet == .promotion } set: { _ in }) { if let promotion = engine.season?.promotion { FirstTeamView(promotion: promotion) } }
-        .sheet(item: Binding { engine.sheet == .promotion || (landing && engine.sheet != .create) ? nil : engine.sheet } set: { engine.sheet = $0 }) { sheet in
-            Group { switch sheet { case .create: CreateSheet { landing = false }; case .decision: DecisionSheet(); case .club: StatsSheet(title: "Club career", of: "club"); case .country: StatsSheet(title: "My country", of: "country"); case .about: AboutSheet(); case .promotion: EmptyView() } }.tint(Theme.accent).preferredColorScheme(.dark)
+        .fullScreenCover(isPresented: Binding { !covered && engine.matchday == nil && !engine.telling && engine.feats.isEmpty && engine.sheet == .promotion } set: { _ in }) { if let promotion = engine.season?.promotion { FirstTeamView(promotion: promotion) } }
+        .sheet(item: Binding { engine.sheet == .promotion || engine.matchday != nil || engine.telling || !engine.feats.isEmpty || (covered && engine.sheet != .create) ? nil : engine.sheet } set: { engine.sheet = $0 }) { sheet in
+            Group { switch sheet { case .create: CreateSheet { landing = false }.modifier(FadeIn(on: landing)); case .decision: DecisionSheet(); case .club: StatsSheet(title: "Club career", of: "club"); case .country: StatsSheet(title: "My country", of: "country"); case .about: AboutSheet(); case .promotion: EmptyView() } }.tint(Theme.accent).preferredColorScheme(.dark)
         }
-        .modifier(Messages(active: engine.sheet == nil || (landing && engine.sheet != .create)))
+        .modifier(Messages(active: engine.sheet == nil || (covered && engine.sheet != .create)))
         .task(id: engine.season?.ahead) { await Badges.shared.load(ahead: engine.season?.ahead ?? []) }
         .sensoryFeedback(trigger: engine.finished) { $1.shone ? .success : .impact(weight: .light) }
+        // the match first, then what comes after it
+        .overlay {
+            if let match = engine.matchday { MatchdayView(match: match).id(match.score.report).transition(.opacity) }
+            else if !engine.telling, !engine.feats.isEmpty { FeatView(feats: engine.feats).transition(.opacity) }
+            else if !engine.telling, let moment = engine.moment { CompetitionMoment(moment: moment).transition(.opacity) }
+        }
+        .animation(.easeInOut(duration: 0.3), value: engine.moment)
+        .animation(.easeInOut(duration: 0.3), value: engine.matchday == nil)
+        .animation(.easeInOut(duration: 0.3), value: engine.feats)
         .environment(\.look, look)
     }
 }
 
 /// The bar, where it has something to add. iOS 26.0 cannot hide it for a moment, so there it only goes for good, once he has retired.
+/// iOS does not animate the switch, so what is inside fades before it goes and after it comes.
 private struct PlayBar: ViewModifier {
     @Environment(Engine.self) private var engine
+    @Environment(\.accessibilityReduceMotion) private var still
     let shown: Bool
     let textSize: DynamicTypeSize
+    @State private var there = false
+    @State private var seen = false
 
     func body(content: Content) -> some View {
-        if #available(iOS 26.1, *) { content.tabViewBottomAccessory(isEnabled: shown) { NextMatchBar(textSize: textSize) } }
-        else if engine.season?.phase == "retired" { content }
-        else { content.tabViewBottomAccessory { NextMatchBar(textSize: textSize) } }
+        Group {
+            if #available(iOS 26.1, *) { content.tabViewBottomAccessory(isEnabled: there) { bar } }
+            else if engine.season?.phase == "retired" { content }
+            else { content.tabViewBottomAccessory { NextMatchBar(textSize: textSize) } }
+        }
+        .onChange(of: shown, initial: true) { _, shown in
+            if shown { there = true }
+            withAnimation(.easeOut(duration: 0.2)) { seen = shown } completion: { if !self.shown { there = false } }
+        }
+    }
+
+    private var bar: some View {
+        NextMatchBar(textSize: textSize).opacity(seen ? 1 : 0).offset(y: seen || still ? 0 : 8)
+            .onAppear { if shown { withAnimation(.easeOut(duration: 0.2)) { seen = true } } }
     }
 }
 
@@ -74,16 +116,18 @@ extension Engine {
 struct NextMatchBar: View {
     @Environment(Engine.self) private var engine
     @Environment(\.tabViewBottomAccessoryPlacement) private var placement
+    @Environment(\.accessibilityReduceMotion) private var still
     let textSize: DynamicTypeSize   // from outside the bar, because iOS 26 limits it in here
 
     var body: some View {
         HStack(spacing: 10) {
             HStack(spacing: 10) {
-                if let next, next.oppId != nil, !textSize.isAccessibilitySize { ClubBadge(name: next.opp, clubId: next.oppId, size: 34) }
+                if let next, let id = next.intl.map(\.oppId) ?? next.oppId, !textSize.isAccessibilitySize { ClubBadge(name: next.intl?.opp ?? next.opp, clubId: id, size: 34).id(id).transition(.opacity) }
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(title).font(.subheadline.weight(.semibold)).lineLimit(roomy ? 1 : 2)
-                    if roomy { Text(detail).font(.footnote).lineLimit(1) }
+                    Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    if !textSize.isAccessibilitySize { Text(detail).font(.footnote).lineLimit(1) }
                 }
+                .contentTransition(.opacity)
                 .foregroundStyle(.white)
                 .minimumScaleFactor(0.2)   // the bar has a fixed height: the text grows until it is full, and is never cut off
                 .frame(maxWidth: .infinity, maxHeight: Theme.tap, alignment: .leading)
@@ -117,10 +161,8 @@ struct NextMatchBar: View {
         .padding(.trailing, 4)
         .dynamicTypeSize(textSize)
         .background(Theme.card, in: .capsule)   // or the list shows through the glass, behind the text
+        .animation(still ? nil : .easeInOut(duration: 0.35), value: title + detail)
     }
-
-    /// Whether there is room for the second line.
-    private var roomy: Bool { placement != .inline && !textSize.isAccessibilitySize }
 
     private var canPlay: Bool { engine.canPlay }
 
@@ -130,7 +172,7 @@ struct NextMatchBar: View {
     private var title: String {
         if engine.progress != nil { return "Playing the season" }
         guard let season = engine.season else { return engine.status == .ready ? "No career yet" : "Getting ready" }
-        if let next { return next.title }
+        if let next { return next.headline }
         if season.pending != nil { return "Decision waiting" }
         return season.phase == "play" ? "End of the season" : season.player.name
     }
@@ -138,7 +180,7 @@ struct NextMatchBar: View {
     private var detail: String {
         if let progress = engine.progress { return progress.formatted(.percent.precision(.fractionLength(0))) }
         guard let season = engine.season else { return "Football Career" }
-        if let next { return "Next · " + next.round }
+        if let next { return [next.name, next.round].compactMap(\.self).filter { !$0.isEmpty }.joined(separator: " · ") }
         if season.pending != nil { return "Game on hold" }
         return season.phase == "play" ? "Play on to finish it" : season.when
     }
@@ -152,5 +194,51 @@ struct NextMatchBar: View {
         .accessibilityLabel(label)
         .accessibilityIdentifier(action)
         .accessibilityShowsLargeContentViewer { Label(label, systemImage: icon) }
+    }
+}
+
+/// The full screen for a moment when the next match is in another competition. It leaves by itself, except under VoiceOver, and a tap skips it.
+private struct CompetitionMoment: View {
+    @Environment(Engine.self) private var engine
+    @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiced
+    let moment: Moment
+    @State private var there = false
+
+    var body: some View {
+        ViewThatFits(in: .vertical) { inside; ScrollView { inside } }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.black)
+            .contentShape(.rect)
+            .onTapGesture { engine.moment = nil }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits([.isButton, .isModal])
+            .accessibilityHint("Closes")
+            .accessibilityAction { engine.moment = nil }
+            .accessibilityIdentifier("competition-moment")
+            .sensoryFeedback(.impact(weight: .medium), trigger: there) { $1 }
+            .task(id: moment) {
+                there = false
+                withAnimation(still ? nil : .spring(duration: 0.5, bounce: 0.25)) { there = true }
+                AccessibilityNotification.ScreenChanged().post()
+                guard !voiced else { return }
+                try? await Task.sleep(for: .seconds(2))
+                if !Task.isCancelled { engine.moment = nil }
+            }
+    }
+
+    private var inside: some View {
+        VStack(spacing: 14) {
+            Text(moment.lead).font(.headline).foregroundStyle(Theme.secondary)
+            ClubBadge(name: moment.badgeName, clubId: moment.badge, size: 132, league: moment.league)
+                .scaleEffect(there || still ? 1 : 0.6)
+            Text(moment.name).display(54, .largeTitle)
+            if !moment.round.isEmpty { Text(moment.round).font(.title3.weight(.semibold)) }
+            Text(moment.match).foregroundStyle(Theme.secondary)
+        }
+        .multilineTextAlignment(.center)
+        .padding(Theme.padding * 2)
+        .opacity(there || still ? 1 : 0)
+        .offset(y: there || still ? 0 : 24)
     }
 }

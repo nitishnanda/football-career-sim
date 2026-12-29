@@ -2,12 +2,13 @@
 // Usage: node test/eras.js            the checks
 //        node test/eras.js 20 8       and then 20 careers of 8 seasons from 2013, 2018 and 2026: the strongest clubs and who won what
 const fs=require('fs'),path=require('path'),assert=require('assert/strict'),root=path.join(__dirname,'..'),rd=f=>fs.readFileSync(path.join(root,f),'utf8');
-const REAL=JSON.parse(rd('data/world.json'));for(const[k,f]of[['rating','rating'],['wages','wages'],['hist','historical'],['euro','euro']])REAL[k]=JSON.parse(rd('data/'+f+'.json'));
+const REAL=JSON.parse(rd('data/world.json'));for(const[k,f]of[['rating','rating'],['wages','wages'],['hist','historical'],['euro','euro'],['winners','winners'],['managers','managers']])REAL[k]=JSON.parse(rd('data/'+f+'.json'));
 const code=fs.readdirSync(path.join(root,'src')).filter(f=>/^[0-4]\d-.*\.js$/.test(f)).sort().map(f=>rd('src/'+f)).join('\n');
 const ev=new Function('REAL',code+'\nreturn s=>eval(s)')(REAL),st=()=>ev('ST');
 const start=(startYear,seed,pos='CM')=>{ev('newCareer')({seed,name:'Test',nat:'England',pos,arch:'random',tier:2,startYear});return st()};
 const top=n=>ev('ST.W.clubs.concat(xClubs()).map(c=>[c,xLevel(c)]).sort((a,b)=>b[1]-a[1])').slice(0,n);
-const best=n=>{const a=st().W.pl.filter(p=>p&&p.cl>=0&&p.cl<1000&&ev('club')(p.cl).lg<5).map(p=>p.ovr).sort((a,b)=>b-a);return a.slice(0,n).reduce((s,x)=>s+x,0)/n};
+const GREAT=new Set(['Lionel Messi','Cristiano Ronaldo']);
+const best=n=>{const a=st().W.pl.filter(p=>p&&p.cl>=0&&p.cl<1000&&ev('club')(p.cl).lg<5).map(p=>GREAT.has(p.n)?Math.min(p.ovr,91):p.ovr).sort((a,b)=>b-a);return a.slice(0,n).reduce((s,x)=>s+x,0)/n};
 const summer=()=>ev('ST.prev=LGN.map((_,i)=>table(i).map(c=>c.id));promoRel();ST.season++;rollWorld();setupSeason()');
 const C=ev('CO'),LG=ev('LGN'),id=n=>REAL.clubs.findIndex(c=>c.name===n);
 
@@ -34,6 +35,21 @@ console.log('starts from 2013 to 2025: real clubs, real divisions, levels like 2
   for(const p of made){assert.ok(!/ [A-Z]\.$/.test(p.n),p.n);assert.ok(!real.has(p.n),p.n+' is a real player');assert.ok(!seen.has(p.n),p.n+' twice');seen.add(p.n)}
   console.log(made.length+' made-up players, all with a name of their own')}
 
+// the all-time greats at their peak, and an old save brought to the scale of its season with everyone's standing kept
+{const ST=start(2016,'great'),ovr=n=>ST.W.pl.find(p=>p&&p.cl>=0&&p.n===n).ovr;
+  assert.ok(ovr('Lionel Messi')>=94&&ovr('Cristiano Ronaldo')>=93,'the greats');
+  delete ST.hs;ev("applyHistoricSeason(R('old'))");
+  for(const p of ST.W.pl)if(p&&p.n==='Lionel Messi'){p.ovr=83}
+  const before=ST.W.pl.filter(p=>p&&p.cl>=0&&!GREAT.has(p.n)).map(p=>[p,p.ovr]),me=ST.me.ovr,above=before.filter(x=>x[1]>me).length,rows=JSON.stringify(ST.me.rows);
+  assert.equal(ev('toEraScale()'),true);ev('refresh(ST.me)');assert.equal(ev('toEraScale()'),false,'once only');
+  assert.equal(ovr('Lionel Messi'),94);assert.equal(JSON.stringify(ST.me.rows),rows);
+  before.sort((a,b)=>a[1]-b[1]);for(let i=1;i<before.length;i++)assert.ok(before[i][0].ovr>=before[i-1][0].ovr,'order kept');
+  assert.ok(Math.abs(before.filter(x=>x[0].ovr>ST.me.ovr).length-above)<=before.length*.08,'my standing');
+}
+console.log('greats at their peak, and an old save on the scale of its season');
+
+// Covid: no internationals once football stopped in March 2020
+{const ints=y=>{const ST=start(y,'covid');ST.me.cl=0;ev('setupSeason()');return ST.slots.filter(s=>s.t==='int')};assert.ok(ints(2019).length&&ints(2019).every(s=>s.w<31));assert.equal(ints(2018).length,4)}
 // a career from before this: today's divisions and strengths, and the old rating scale
 {const ST=start(2013,'old');delete ST.hs;delete ST.lv;const RC=REAL.clubs,g=ev('R')('old');
   ST.W.clubs.forEach((c,i)=>{c.lg=ev('DIVI')[RC[i].div];if(!REAL.hist[2013][i]){c.base=c.b0=c.lg<5?77:68;for(const p of c.sq.map(x=>ST.W.pl[x])){p.ovr=Math.round(c.base+g.norm(0,3));p.pa=p.ovr+1}c._bp=null}});

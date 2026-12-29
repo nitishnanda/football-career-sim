@@ -1,6 +1,5 @@
 const NSTR={England:84,France:85,Spain:84,Germany:82,Portugal:83,Brazil:83,Argentina:84,Italy:79,Netherlands:80,Belgium:77,Croatia:75,Uruguay:77,Colombia:76,Morocco:77,Senegal:75,Nigeria:72,Ghana:71,USA:74,Mexico:73,Japan:75,'South Korea':73,Denmark:74,Switzerland:73,Norway:72,Turkey:73,Scotland:70};
 const INTW=[9,17,26,34];
-const TNAME=y=>y%4===0?'European Championship':'World Cup';
 const MGRP=['eng','esp','ger','ita','fra'];
 
 function addMsg(t,title,body){
@@ -11,6 +10,11 @@ function addMsg(t,title,body){
 const plural=(n,w)=>n+' '+w+(n===1?'':'s');
 const logArch=t=>{ST.archive.unshift({s:label(ST.season),t});if(ST.archive.length>200)ST.archive.pop()};
 function mgr(c){if(c.mgr)return c.mgr;const g=R('mgr|'+c.id),p=POOLS[poolOf(LGN[c.lg].country)]||POOLS[MGRP[0]];return g.pick(p[0]).slice(0,1)+'. '+g.pick(p[1])}
+// what his trust does to minutes: nothing at 69, about where a youngster's sits, so the average stays put; over a third more at the top, half at the bottom
+const trustK=()=>clamp(((ST.me.trust||60)-69)/80,-.5,.5);
+// a new manager makes up his own mind
+const newEyes=()=>{ST.me.trust=clamp(55+((ST.me.trust||60)-55)*.4,30,75)};
+const trustWord=v=>v>=75&&(ST.me.role==='bench'||ST.me.role==='rotation')?'Trusts you off the bench':v>=90?'Full trust':v>=75?'Key man':v>=60?'Trusted':v>=40?'Neutral':'Doubtful';
 // rest: a smaller cup, where the regulars get a night off and the others their chance
 function playProbs(kind,rest){
   const me=ST.me,fm=me.form.length?me.form.reduce((a,b)=>a+b,0)/me.form.length:RAVG;
@@ -29,12 +33,13 @@ function playProbs(kind,rest){
       const b=effBrk(me);
       if(me.age<b.s){
         const early=me.age<b.r;
-        ps=rest?clamp(ps*(early?.7:.9),.02,early?.65:.8):clamp(ps*(early?.35:.65),.02,early?.45:.75);
+        ps=rest?clamp(ps*(early?.7:.9),.02,early?.65:.8):clamp(ps*(early?.35:.65)*(1+trustK()),.02,early?.45:.75);
         pb=clamp(pb*1.15,.02,.85);
         if(kind==='cup'&&!rest)ps=clamp(ps*1.25,.02,.85);
         if(kind==='eu')ps=clamp(ps*.5,.01,.5);
       }
     }
+    pb=clamp(pb*(1+trustK()),.02,.85);
   }
   return{ps,pb};
 }
@@ -62,23 +67,27 @@ function natMatch(rk,own,opp,lab,neutral,ko){
   const res=(ko?koPlay:playMatch)(hc,ac,rk,{detail:true,me,play:pl,side:0,neutral});
   return{res,rep:mkReport(res,'nat',lab,hc,ac,pl)};
 }
+// who my country plays: in a break by the week, in a tournament from the draws g of its round. The screens name the same side the match engine will pick
+const intOpp=w=>R(ST.seed+'|L|int|'+ST.season+'|int'+w).pick(Object.keys(NSTR).filter(n=>n!==ST.me.nat));
+function tourOpp(s,g){const names=Object.keys(NSTR).filter(n=>n!==ST.me.nat);return g.pick(s.r>=3?names.sort((a,b)=>NSTR[b]-NSTR[a]).slice(0,12):names)}
+// "Group match 2", "Quarter-final": what week r of a tournament with that many weeks is
+const tourRound=(r,weeks)=>r<3?'Group match '+(r+1):['Round of 32','Round of 16','Quarter-final','Semi-final','Final'].slice(weeks===8?0:1)[r-3];
 function tourSlot(s){
-  const me=ST.me,y=ST.season+1,nm=TNAME(y),T=ST.tour=ST.tour||{q:null,alive:true,pts:0,gd:0},g=R(ST.seed+'|L|tour|'+y+'|'+s.r);
+  const me=ST.me,t=tourOf(ST.season),y=t.y,nm=t.name,T=ST.tour=ST.tour||{q:null,alive:true,pts:0,gd:0},g=R(ST.seed+'|L|tour|'+y+'|'+s.r);
   if(s.r===0){
     const rank=Object.keys(NSTR).sort((a,b)=>NSTR[b]-NSTR[a]).indexOf(me.nat);
     T.q=R(ST.seed+'|L|tq|'+y).r()<(rank<14?.95:rank<20?.6:.3);T.alive=T.q;
     addMsg('national',nm+(T.q?': squad named':': failed to qualify'),T.q?me.nat+' head into the '+nm+' with you in the squad.':me.nat+' missed out on the '+nm+'.');
   }
   if(!T.alive)return null;
-  const names=Object.keys(NSTR).filter(n=>n!==me.nat),ko=s.r>=3;
-  const on=ko?g.pick(names.sort((a,b)=>NSTR[b]-NSTR[a]).slice(0,12)):g.pick(names);
-  const lab=nm+' · '+(ko?['Round of 16','Quarter-final','Semi-final','Final'][s.r-3]:'Group match '+(s.r+1));
+  const ko=s.r>=3,final=ST.slots.filter(x=>x.t==='tour').length-1,on=tourOpp(s,g);   // the weeks counted: a World Cup begun in an older save keeps its seven
+  const lab=nm+' · '+tourRound(s.r,final+1);
   const{res,rep}=natMatch(ST.season+'|tour'+s.r,me.nat,on,lab,true,ko);
   if(!ko){
     T.pts+=res.hg>res.ag?3:res.hg===res.ag?1:0;T.gd+=res.hg-res.ag;
-    if(s.r===2&&!(T.pts>=4||(T.pts===3&&T.gd>=0&&g.chance(.5)))){T.alive=false;addMsg('national',nm+': out in the group stage',me.nat+' finished on '+T.pts+' points and go home.')}
+    if(s.r===2&&!(T.pts>=4||(T.pts===3&&T.gd>=0&&g.chance(.5)))){T.alive=false;addMsg('national',nm+': out in the group stage',me.nat+' finished on '+plural(T.pts,'point')+' and go home.')}
   }else if(res.w!==-1){T.alive=false;addMsg('national',nm+': knocked out',me.nat+' lose in the '+lab.split(' · ')[1].toLowerCase()+'.')}
-  else if(s.r===6){T.win=true;me.hon.push({t:nm,s:label(ST.season),c:me.nat});addMsg('national',nm+' winners!',me.nat+' are champions of the world of football.')}
+  else if(s.r===final){T.win=true;me.hon.push({t:nm,s:label(ST.season),c:me.nat});addMsg('national',nm+' winners!',me.nat+' are champions of the world of football.')}
   return rep;
 }
 
@@ -107,7 +116,7 @@ function consult(){
   addMsg('club','Manager meeting: '+mgr(hc),`${mgr(hc)} sees you as a ${r==='starter'?'starter':r==='rotation'?'rotation player':r==='bench'?'squad player':'youth team player'} next season at ${hc.name}. ${r==='starter'?'He wants to build the side around you.':r==='rotation'?'He expects you to push for a place.':r==='bench'?'He suggests going out on loan for minutes.':'He wants you to keep learning in the U18s.'}`);
   logArch('Met '+mgr(hc));
 }
-function matchDay(w){let d=new Date(Date.UTC(ST.season,7,15));while(d.getUTCDay()!==6)d=new Date(d.getTime()+864e5);return new Date(d.getTime()+(w-1)*7*864e5)}
+function matchDay(w){w+=gapWeeks(ST.season,w);let d=new Date(Date.UTC(ST.season,7,15));while(d.getUTCDay()!==6)d=new Date(d.getTime()+864e5);return new Date(d.getTime()+(w-1)*7*864e5)}
 const matchYear=w=>matchDay(w).getUTCFullYear();
 // mid: a cup or a European match, on the Wednesday before the league match of week w
 function matchDate(w,key,mid){
@@ -123,10 +132,14 @@ function promoRel(){
   for(const ct in by){
     const ts=Object.keys(by[ct]).map(Number).sort((a,b)=>a-b);
     for(let k=0;k<ts.length-1;k++){
-      const U=by[ct][ts[k]],L=by[ct][ts[k+1]],per=L.length>1?2:3,up=[];
-      L.forEach(d=>up.push(...ST.prev[d].slice(0,per)));
-      const down=[];U.forEach(d=>down.push(...ST.prev[d].slice(-Math.ceil(up.length/U.length))));
-      moves.push({U,L,up,down:down.slice(0,up.length)});
+      const U=by[ct][ts[k]],L=by[ct][ts[k+1]],per=L.length>1?2:3;let up=[],down=[];
+      const po=poMoves(U,L,ST.prev);
+      if(po){up=po.up;down=po.down}
+      else{
+        L.forEach(d=>up.push(...ST.prev[d].slice(0,per)));
+        U.forEach(d=>down.push(...ST.prev[d].slice(-Math.ceil(up.length/U.length))));down=down.slice(0,up.length);
+      }
+      moves.push({U,L,up,down});
     }
   }
   for(const m of moves){
@@ -195,7 +208,7 @@ function valueFor(ovr,age,pa,c){
   if(v>180)v=180+20*Math.tanh((v-180)/20);   // soft ceiling: the very best bunch up just under the real record of 200m
   return Math.max(.05,Math.round(v*10)/10);
 }
-function addNews(k,t){ST.news=ST.news||[];ST.news.unshift({k,t,s:label(ST.season)+' · wk '+((ST.slots[ST.si-1]||{}).w||0)});if(ST.news.length>40)ST.news.pop()}
+function addNews(k,t){ST.news=ST.news||[];ST.news.unshift({k,t,s:label(ST.season)+' · wk '+(((ST.slots||[])[ST.si-1]||{}).w||0)});if(ST.news.length>40)ST.news.pop()}
 // headline moments from top-five-league matches: hat-tricks and thrashings
 function newsFrom(res,hc,ac){
   if(hc.lg>=NTOP||!res.evs)return;

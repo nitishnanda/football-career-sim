@@ -28,6 +28,8 @@ struct MatchData: Decodable, Sendable {
     }
 
     var score: SeasonData.Last
+    /// Which of the two teams was his.
+    var my: Int
     var ticks: [Tick]
     /// His time on the pitch, or nil when he did not play.
     var on: Span?

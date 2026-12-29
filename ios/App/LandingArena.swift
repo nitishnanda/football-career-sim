@@ -1,13 +1,28 @@
 import SwiftUI
 import UIKit
 
+/// Where the ball is on the screen, for the kick that carries on after the landing page has gone.
+struct BallPose: Equatable {
+    var center: CGPoint
+    var diameter: CGFloat
+    var angle: CGFloat
+}
+
+/// Lets the landing page reach the ball it is showing.
+@MainActor final class BallHandle { weak var court: BallCourt? }
+
 struct LandingArena: UIViewRepresentable {
+    let handle: BallHandle
     let active: Bool
     let reduced: Bool
     let skipping: Bool
     let progress: (Double) -> Void
 
-    func makeUIView(context: Context) -> BallCourt { BallCourt() }
+    func makeUIView(context: Context) -> BallCourt {
+        let court = BallCourt()
+        handle.court = court
+        return court
+    }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: BallCourt, context: Context) -> CGSize? {
         proposal.replacingUnspecifiedDimensions()
@@ -56,6 +71,9 @@ final class BallCourt: UIView {
     private var previous: CFTimeInterval?
     private var startX: CGFloat = 0
     private var dragged = false
+    /// The ball has left, by a kick or a roll, until comeBack().
+    private var away = false
+    private var side: CGFloat = 1
 
     init() {
         super.init(frame: .zero)
@@ -122,7 +140,7 @@ final class BallCourt: UIView {
     }
 
     private func syncClock() {
-        guard active, let screen = window?.windowScene?.screen, ball.radius > 0,
+        guard active, !away, let screen = window?.windowScene?.screen, ball.radius > 0,
               time < 2 || !ball.asleep else { stop(); return }
         guard clock == nil else { return }
         let link = CADisplayLink(target: self, selector: #selector(tick(_:)))
@@ -189,7 +207,7 @@ final class BallCourt: UIView {
     }
 
     @objc private func handle(_ gesture: CatchGesture) {
-        guard time >= 2, active else { return }
+        guard time >= 2, active, !away else { return }
         let delta = gesture.translation(in: self)
         switch gesture.state {
         case .began:
@@ -216,6 +234,61 @@ final class BallCourt: UIView {
             syncClock()
         default: break
         }
+    }
+
+    // MARK: - Leaving
+
+    /// Freezes the ball wherever it is, mid-bounce too, and takes it away. The caller draws the kick.
+    func kickAway() -> BallPose? {
+        guard ball.radius > 0, window != nil else { return nil }
+        away = true
+        ball.fling(.zero)
+        stop()
+        target.isHidden = true
+        shadow.isHidden = true
+        return BallPose(center: target.convert(CGPoint(x: target.bounds.midX, y: target.bounds.midY), to: nil),
+                        diameter: target.bounds.width, angle: ball.angle)
+    }
+
+    /// Rolls off the nearer side, dropping to the ground on the way if it is in the air.
+    func rollOff() {
+        guard !away, ball.radius > 0 else { return }
+        away = true
+        side = ball.center.x < bounds.midX ? -1 : 1
+        ball.fling(.zero)
+        stop()
+        shadow.isHidden = true
+        let end = CGPoint(x: side < 0 ? -ball.radius * 1.3 : bounds.width + ball.radius * 1.3, y: ball.floor)
+        spin(from: 0, to: (end.x - target.center.x) / ball.radius, seconds: 0.22)
+        UIView.animate(withDuration: 0.22, delay: 0, options: .curveEaseIn) {
+            self.target.center = end
+        } completion: { _ in
+            if self.away { self.target.isHidden = true }
+        }
+    }
+
+    /// Back to its resting place, from the side it left by.
+    func comeBack(rolling: Bool) {
+        guard away else { return }
+        away = false
+        ball = BallPhysics(size: bounds.size)
+        target.layer.removeAllAnimations()
+        target.isHidden = false
+        shadow.isHidden = false
+        drawPose()
+        guard rolling else { return }
+        let rest = target.center
+        target.center.x = side < 0 ? -ball.radius * 1.3 : bounds.width + ball.radius * 1.3
+        spin(from: (target.center.x - rest.x) / ball.radius, to: 0, seconds: 0.35)
+        UIView.animate(withDuration: 0.35, delay: 0, options: .curveEaseOut) { self.target.center = rest }
+    }
+
+    private func spin(from: CGFloat, to: CGFloat, seconds: Double) {
+        let turn = CABasicAnimation(keyPath: "transform.rotation.z")
+        turn.fromValue = from
+        turn.toValue = to
+        turn.duration = seconds
+        target.layer.add(turn, forKey: "roll")
     }
 
     private func kick(offset: CGFloat) {

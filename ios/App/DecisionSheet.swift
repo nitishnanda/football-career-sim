@@ -6,23 +6,25 @@ struct DecisionSheet: View {
     @State private var choice: PendingData?   // stays as it was while the sheet closes
 
     var body: some View {
-        SheetFrame(title: choice?.title ?? "", intro: choice?.text, leave: "Decide later", main: main) { await engine.act(choice?.type == "academy" ? "sign" : "cont") } content: {
-            if let choice {
-                switch choice.type {
-                case "academy": Academies(choice: choice)
-                case "offers": SeasonEnd(choice: choice)
-                default: TrainingFocus(choice: choice)
-                }
-            }
+        Group {
+            if let choice, choice.type == "offers" { SeasonReview(choice: choice) } else { sheet }
         }
         .task(id: engine.revision) {
             do { if let new: PendingData = try await engine.view("pending") { choice = new } } catch { engine.message = error.localizedDescription }
         }
     }
 
+    private var sheet: some View {
+        SheetFrame(title: choice?.title ?? "", intro: choice?.text, leave: "Decide later", main: main) { await engine.act(choice?.type == "academy" ? "sign" : "cont") } content: {
+            if let choice {
+                if choice.type == "academy" { Academies(choice: choice) } else { TrainingFocus(choice: choice) }
+            }
+        }
+    }
+
     private var main: String? {
         switch choice?.type {
-        case nil, "offers": nil
+        case nil: nil
         case "academy": "Join this academy"
         default: "Continue"
         }
@@ -96,23 +98,13 @@ private struct TrainingFocus: View {
     }
 }
 
-private struct Stats: View {
-    let title: String
-    let stats: [PendingData.Stat]
-
-    var body: some View {
-        Card(title: title, inset: .rows) { ForEach(stats, id: \.label) { Row(label: $0.label, value: $0.value, first: $0.label == stats.first?.label) } }
-    }
-}
-
-/// The season that just ended, then what can happen next. The engine says which buttons each offer has.
-private struct SeasonEnd: View {
+/// What can happen next, the last step of the season review. The engine says which buttons each offer has.
+struct SeasonOffers: View {
     @Environment(Engine.self) private var engine
     let choice: PendingData
     @State private var accepting: PendingData.Option?
 
     var body: some View {
-        Stats(title: "Your season", stats: (choice.stats ?? []) + list("Trophies", choice.honours) + list("Awards", choice.awards))
         if let new = choice.reinvention { reinvention(new) }
         Card(title: "Before you choose", inset: .rows) {
             Row(label: "Decisions left", value: "\(choice.decisionsLeft ?? 0)", strong: true, first: true).accessibilityIdentifier("decisions-left")
@@ -137,22 +129,9 @@ private struct SeasonEnd: View {
             Button(retiring ? "Retire" : "Accept", role: retiring ? .destructive : nil) { Task { await engine.act("acc", offer.index) } }
             Button("Cancel", role: .cancel) {}
         } message: { _ in Text(retiring ? "This ends your playing career for good." : "The next season starts and your other offers are gone.") }
-        if let champions = choice.champions {
-            Card(title: "Champions", inset: .rows) { ForEach(champions, id: \.name) { Row(label: $0.name, value: $0.club, first: $0.name == champions.first?.name) } }
-        }
-        if let voted = choice.ballonDor, !voted.isEmpty {
-            Card(title: "Ballon d'Or", inset: .rows) {
-                ForEach(Array(voted.enumerated()), id: \.offset) { Row(label: "\($0 + 1)  \($1.name)", value: $1.club, strong: $1.me, first: $0 == 0) }
-            }
-        }
     }
 
     private var retiring: Bool { accepting?.kind == "retire" }
-
-    private func list(_ label: String, _ names: [String]?) -> [PendingData.Stat] {
-        guard let names, !names.isEmpty else { return [] }
-        return [.init(label: label, value: names.joined(separator: ", "))]
-    }
 
     private func reinvention(_ new: PendingData.Reinvention) -> some View {
         Card(title: new.title) {
@@ -172,6 +151,7 @@ private struct SeasonEnd: View {
 }
 
 /// One offer, with only the buttons the engine allows.
+/// One offer, short enough to set beside the next: the same four facts in the same places. The rest is a tap away.
 private struct Offer: View {
     @Environment(Engine.self) private var engine
     @Environment(\.dynamicTypeSize) private var textSize
@@ -180,7 +160,7 @@ private struct Offer: View {
 
     var body: some View {
         Card {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 12) {
                         if let club = offer.club, !textSize.isAccessibilitySize { ClubBadge(name: club, clubId: offer.clubId, size: 40) }
@@ -189,28 +169,52 @@ private struct Offer: View {
                             if let league = offer.league { Text(league).font(.footnote).foregroundStyle(Theme.secondary) }
                         }
                     }
-                    Text(offer.text.stacked(textSize)).font(.subheadline)
+                    if offer.kind == "retire" { Text(offer.text).font(.subheadline) } else { facts }
+                    if let stance = offer.stance { Text(stance).font(.footnote).foregroundStyle(Theme.secondary) }
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel([offer.title, offer.league, offer.text].compactMap(\.self).joined(separator: ", "))
                 .accessibilityIdentifier("offer-\(offer.index ?? 0)")
-                if let more = offer.more, !more.isEmpty {
+                if let blocked = offer.blocked { Label(blocked, systemImage: "lock.fill").font(.footnote.weight(.semibold)) }
+                if offer.canAccept == true { button(offer.kind == "retire" ? "Retire" : "Accept", "acc", quiet: offer.kind == "retire") { accept(offer) } }
+                let choices = [("Push the bid · 1 decision", "push", offer.canPush, "They may raise the bid, say it is their limit, or walk away and take the offer with them."),
+                               ("Ask to leave · 1 decision", "ask", offer.canAsk, "Your club may agree, or refuse and block the move. Your manager trusts you less either way."),
+                               ("Counter on wages · 1 decision", "ctr", offer.canCounter, "They may pay more, refuse, or withdraw the offer."),
+                               ("Reject · free", "rej", offer.canReject, "The offer is gone.")].filter { $0.2 == true }
+                if !(offer.more ?? []).isEmpty || !choices.isEmpty {
                     DisclosureGroup {
-                        VStack(spacing: 0) { ForEach(more, id: \.label) { Row(label: $0.label, value: $0.value).accessibilityIdentifier("offer-fact") } }
+                        VStack(alignment: .leading, spacing: 14) {
+                            VStack(spacing: 0) { ForEach(offer.more ?? [], id: \.label) { Row(label: $0.label, value: $0.value).accessibilityIdentifier("offer-fact") } }
+                            ForEach(choices, id: \.1) { label, action, _, what in
+                                VStack(alignment: .leading, spacing: 4) {
+                                    button(label, action, quiet: true) { await engine.act(action, offer.index) }
+                                    Text(what).font(.footnote).foregroundStyle(Theme.secondary)
+                                }
+                            }
+                        }
+                        .padding(.top, 8)
                     } label: {
-                        Text("More about this offer").foregroundStyle(Theme.accent).multilineTextAlignment(.leading).frame(minHeight: Theme.tap)
-                            .accessibilityLabel("More about this offer: " + offer.title).accessibilityInputLabels(["More about this offer"]).accessibilityIdentifier("more-\(offer.index ?? 0)")
+                        Text("Details and other options").foregroundStyle(Theme.accent).multilineTextAlignment(.leading).frame(minHeight: Theme.tap)
+                            .accessibilityLabel("Details and other options: " + offer.title).accessibilityInputLabels(["Details and other options"]).accessibilityIdentifier("more-\(offer.index ?? 0)")
                     }
                     .tint(Theme.accent)
                 }
-                if offer.canAccept == true { button(offer.kind == "retire" ? "Retire" : "Accept", "acc", quiet: offer.kind == "retire") { accept(offer) } }
-                let more = [("Push the bid", "push", offer.canPush), ("Ask to leave", "ask", offer.canAsk), ("Counter on wages", "ctr", offer.canCounter), ("Reject", "rej", offer.canReject)].filter { $0.2 == true }
-                if !more.isEmpty {
-                    let across = textSize.isAccessibilitySize ? 1 : 2
-                    Grid(horizontalSpacing: 10, verticalSpacing: 10) {   // not a lazy one, which hides what is off the screen from VoiceOver
-                        ForEach(Array(stride(from: 0, to: more.count, by: across)), id: \.self) { row in
-                            GridRow { ForEach(more[row..<min(row + across, more.count)], id: \.1) { label, action, _ in button(label, action, quiet: true) { await engine.act(action, offer.index) } } }
+            }
+        }
+    }
+
+    private var facts: some View {
+        let all = [("Wage", offer.wage.map { "€\($0.formatted())k" } ?? "–"), ("Years", offer.years.map(String.init) ?? "–"), ("Role", offer.role ?? "–"), ("Fee", offer.fee ?? "–")]
+        let across = textSize.isAccessibilitySize ? 1 : 4
+        return Grid(alignment: .topLeading, horizontalSpacing: 8, verticalSpacing: 8) {
+            ForEach(Array(stride(from: 0, to: all.count, by: across)), id: \.self) { row in
+                GridRow {
+                    ForEach(all[row..<row + across], id: \.0) { label, value in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(label).font(.caption).foregroundStyle(Theme.secondary)
+                            Text(value).font(.subheadline.weight(.semibold)).monospacedDigit()
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
             }

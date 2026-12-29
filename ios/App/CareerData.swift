@@ -10,6 +10,10 @@ struct CareerData: Decodable, Sendable {
         /// It has run out this summer, so any club can sign him.
         var free: Bool
     }
+    /// A record or a round number he is on the way to, or has passed.
+    struct Chase: Decodable, Sendable { var broken: Bool; var title: String; var detail: String; var mine: Int; var target: Int }
+    struct Rival: Decodable, Sendable { var id: Int; var name: String; var club: String; var clubId: Int?; var age: Int; var ovr: Int; var apps: Int; var goals: Int; var assists: Int }
+    struct Value: Decodable, Sendable { var season: String; var amount: Double; var text: String }
     struct Move: Decodable, Sendable {
         var season: String; var from: String; var to: String
         /// "transfer", "loan", or "return" from one.
@@ -32,7 +36,7 @@ struct CareerData: Decodable, Sendable {
              "bdo": "soccerball", "kopa": "sparkles", "gboy": "figure.soccer", "yashin": "hand.raised.fill", "gboot": "shoe.fill"][key] ?? (kind == "award" ? "medal.fill" : "trophy.fill")
         }
     }
-    struct Country: Decodable, Sendable { var name: String; var caps: Int; var goals: Int; var assists: Int; var cleanSheets: Int?; var avg: Double?; var since: String?
+    struct Country: Decodable, Sendable { var name: String; var badge: Int?; var caps: Int; var goals: Int; var assists: Int; var cleanSheets: Int?; var avg: Double?; var since: String?
         /// "First choice", "In the squad" and so on. Nil as a child and once retired.
         var status: String?
     }
@@ -60,6 +64,9 @@ struct CareerData: Decodable, Sendable {
     var when: String
     var name: String
     var position: String
+    /// "Striker · Poacher · Age 29".
+    var about: String
+    var ovr: Int
     /// Nil until the coaches have seen what it is.
     var style: String?
     /// "Injured, 3 matchdays out"
@@ -72,8 +79,13 @@ struct CareerData: Decodable, Sendable {
     var contract: Contract
     /// The newest first, like the seasons.
     var moves: [Move]
+    /// Oldest first: the end of each senior season kept so far, then now. Amount is in millions.
+    var values: [Value]
+    /// Real players on his road this season.
+    var rivals: [Rival]
     /// The biggest first.
     var trophies: [Trophy]
+    var chase: [Chase]
     var keeper: Bool
     var club: Club
     var country: Country

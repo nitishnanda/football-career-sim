@@ -26,6 +26,8 @@ struct SeasonData: Decodable, Sendable {
         /// What opens its report.
         var report: String
     }
+    /// Something worth a screen of its own: a debut, a trophy or an award. kind is "debut", "trophy" or "award".
+    struct Feat: Decodable, Equatable, Sendable { var id: String; var kind: String; var title: String; var detail: String }
     struct Stats: Decodable, Equatable, Sendable { var apps: Int; var goals: Int; var assists: Int; var avg: Double? }
     /// His season next to that of the player he competes with: his total, then both per 90 minutes. best is 0 when he has more, 1 when the other does, nil when they are level or there is nothing to compare.
     struct Compare: Decodable, Sendable {
@@ -41,10 +43,16 @@ struct SeasonData: Decodable, Sendable {
         struct Shot: Decodable, Sendable { var x: Double; var y: Double; var kind: String; var goal: Bool; var last: Bool }
         var groups: [Group]; var shots: [Shot]
     }
+    /// GAME.view('progress'): the attributes that moved.
+    struct Progress: Decodable, Sendable {
+        struct Change: Decodable, Sendable { var label: String; var from: Int; var to: Int; var change: Int }
+        struct Span: Decodable, Sendable { var rows: [Change]; var note: String? }
+        var month: Span; var season: Span; var note: String?
+    }
     struct Focus: Decodable, Sendable { var key: String; var label: String }
     struct FocusGroup: Decodable, Sendable { var name: String?; var options: [Focus] }
     struct Match: Decodable, Sendable { var opp: String; var gf: Int; var ga: Int; var result: String; var rating: Double?; var goals: Int; var assists: Int; var note: String; var report: String? }
-    struct Place: Decodable, Sendable { var pos: Int; var club: String; var gd: Int; var pts: Int; var me: Bool }
+    struct Place: Decodable, Sendable { var pos: Int; var club: String; var p: Int; var gd: Int; var pts: Int; var me: Bool }
 
     struct Headline: Decodable, Sendable {
         var kind: String; var text: String; var when: String
@@ -65,6 +73,9 @@ struct SeasonData: Decodable, Sendable {
     var league: String?
     var player: Player
     var check: CheckIn?
+    /// A question for me, which can be left unanswered.
+    struct Ask: Decodable, Sendable { struct Option: Decodable, Sendable { var index: Int; var title: String; var text: String }; var title: String; var text: String; var options: [Option] }
+    var ask: Ask?
     var promotion: Promotion?
     var legacy: Legacy?
     var last: Last?
@@ -75,6 +86,11 @@ struct SeasonData: Decodable, Sendable {
     var recent: [Match]
     var table: [Place]
     var next: Fixture?
+    var feats: [Feat]
+    /// While he is out: what it is, how long, how many matches and the date he should be back. kind is "injury".
+    var injury: Feat?
+    /// Why he is not playing for his country in the break that comes.
+    var callUp: String?
     /// The badges of the next opponents, up to a whole block of matches, to load before they are needed.
     var ahead: [Int]
     /// How many unread messages matter: offers, injuries, call-ups, his place in the team, a new manager, trophies.

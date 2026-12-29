@@ -79,8 +79,8 @@ function nextFixObj(){
   const lg=club(me.cl).lg;
   for(let i=ST.si;i<ST.slots.length;i++){
     const s=ST.slots[i];
-    if(s.t==='lg'){if(s.w>LGN[lg].md)continue;const f=fixtures(lg)[s.w-1].find(x=>x[0]===me.cl||x[1]===me.cl),h=f[0]===me.cl;return{c:LGN[lg].n+' · Matchday '+s.w,o:h?f[1]:f[0],h,w:s.w,lg:1,k:'lg'}}
-    if(s.t==='cup'||s.t==='eu'){const f=slotFixture(s,me.cl);if(f)return{c:f.c,o:f.o,h:f.h,w:s.w,neutral:f.neutral,rest:f.rest,k:s.t};continue}
+    if(s.t==='lg'){if(s.w>LGN[lg].md||s.w>leagueStop(lg))continue;const f=fixtures(lg)[s.w-1].find(x=>x[0]===me.cl||x[1]===me.cl),h=f[0]===me.cl;return{c:LGN[lg].n+' · Matchday '+s.w,o:h?f[1]:f[0],h,w:s.w,lg:1,k:'lg'}}
+    if(s.t==='cup'||s.t==='eu'||s.t==='po'){const f=slotFixture(s,me.cl);if(f)return{c:f.c,o:f.o,h:f.h,w:s.w,neutral:f.neutral,rest:f.rest,k:s.t};continue}
     if(s.t==='int'&&me.nr)return{c:me.nat+' · international break',o:null,h:true,w:s.w,k:'nat'};
   }
   return null;
@@ -105,13 +105,13 @@ function nextFixList(n){
       if(s.w>LGN[lg].md)continue;
       const f=fixtures(lg)[s.w-1].find(x=>x[0]===me.cl||x[1]===me.cl);
       if(f){const h=f[0]===me.cl;out.push({c:LGN[lg].n+' · Matchday '+s.w,o:h?f[1]:f[0],h,w:s.w,lg:1})}
-    }else if(s.t==='cup'||s.t==='eu'){
+    }else if(s.t==='cup'||s.t==='eu'||s.t==='po'&&s.r===0){
       const f=slotFixture(s,me.cl);
       if(f)out.push({c:f.c,o:f.o,h:f.h,w:s.w,neutral:f.neutral});
     }else if(s.t==='int'&&me.nr){
       out.push({c:me.nat+' · international break',o:null,h:true,w:s.w,nat:1});
     }else if(s.t==='tour'&&me.nr){
-      out.push({c:TNAME(ST.season+1),o:null,h:true,w:s.w,nat:1});
+      out.push({c:tourOf(ST.season).name,o:null,h:true,w:s.w,nat:1});
     }
   }
   return out;
@@ -150,7 +150,7 @@ function vRadar(){
 function vTrain(){
   const me=ST.me,A=me.attr,f=me.focus,x=f&&me.tx[f]?me.tx[f]:{xp:0,t:1},a0=me.a0||A;
   const sb=me.sub&&me.pos!=='GK',s0=me.s0||{},ch=(sb?SUBK:keysOf(me)).map(k=>sb?[k,me.sub[k],me.sub[k]-(s0[k]||me.sub[k])]:[k,A[k],A[k]-(a0[k]||A[k])]).sort((p,q)=>Math.abs(q[2])-Math.abs(p[2])||q[1]-p[1]).slice(0,3);
-  const tr=me.trust||60,tl=tr>=90?'Full trust':tr>=75?'Key man':tr>=60?'Trusted':tr>=40?'Neutral':'Doubtful',mc=cond();
+  const tr=me.trust||60,tl=trustWord(tr),mc=cond();
   const hc=club(me.parent>=0?me.parent:me.cl);
   return G('pad s4',`<h2>Training regime ${kk('tier '+x.t)}</h2>
   <div class="tile"><div class="row sp">${kk('Active directive')}<span class="mono sm">${f?'+'+(SUBG[f]?trainGain(me,f,me.age<30?3:1.5).toFixed(1):(me.age<30?1.6:.8))+' at season end':'none set'}</span></div><b style="font-size:17px">${f?fLabel(f)+': '+fDir(f):'Pick a focus below'}</b>
@@ -211,7 +211,7 @@ function vMyGame(r){
   ${G('pad s7',`<h2>Spatial dominance & shot trajectory ${kk('simulated from your stats')}</h2>${s?touchMap(r):'<div class="empty">You did not take part.</div>'}
   ${s?`<div class="grid mt"><div class="tile">${kk('Attacking third touches')}<b class="n">${tp.att3}</b></div><div class="tile">${kk('Box penetrations')}<b class="n">${tp.box}</b></div><div class="tile">${kk('High press turnovers')}<b class="n">${tp.press}</b></div></div>`:''}`)}
   ${s?G('pad s6',`<h2>${ME_POSLABEL()} diagnostics ${kk('90-min scaled')}</h2>${vDiag(r)}`):''}
-  ${s?G('pad s6',`<h2>Club dynamics & trust <span class="pill ${tr>=75?'good':''}">${tr>=90?'FULL TRUST':tr>=75?'KEY MAN':tr>=60?'TRUSTED':tr>=40?'NEUTRAL':'DOUBTFUL'}</span></h2><div class="row sp"><span>${esc(mgn)} trust rating</span><b class="mono">${Math.round(tr)}%</b></div><div class="bar" style="margin:6px 0 14px"><i style="width:${tr}%"></i></div>
+  ${s?G('pad s6',`<h2>Club dynamics & trust <span class="pill ${tr>=75?'good':''}">${trustWord(tr).toUpperCase()}</span></h2><div class="row sp"><span>${esc(mgn)} trust rating</span><b class="mono">${Math.round(tr)}%</b></div><div class="bar" style="margin:6px 0 14px"><i style="width:${tr}%"></i></div>
   <div class="grid"><div class="tile">${kk('Squad morale')}<b class="n" style="font-size:20px">${mor}</b></div><div class="tile">${kk('Team chemistry')}<b class="n" style="font-size:20px">Level ${chem}</b></div></div>
   <div class="note">Next: ${esc((nextFixObj()||{c:'season break'}).c)}</div>`):''}
   ${duel}`;
@@ -336,7 +336,7 @@ function vCareer(){
   ${vTrain()}${vRadar()}${vLog()}
   ${vCabinet()}
   ${vAwardCabinet()}
-  ${G('pad s12',`<h2>Past seasons across Europe</h2>${ST.hof.length?`<table class="tb"><tr><th></th><th>Champions League</th><th>Europa League</th><th>Conference League</th><th>Ballon d'Or</th></tr>${ST.hof.slice().reverse().map(h=>`<tr><td>${h.s}</td><td>${esc(h.ucl)}</td><td>${esc(h.uel)}</td><td>${esc(h.uecl||'–')}</td><td class="${h.bdo.me?'b':''}">${esc(h.bdo.n)} <span class="m">${esc(h.bdo.c)}</span></td></tr>`).join('')}</table>`:'<div class="m sm">History builds season by season.</div>'}`)}</div>`;
+  ${G('pad s12',`<h2>Past seasons across Europe</h2>${ST.hof.length?`<table class="tb"><tr><th></th><th>Champions League</th><th>Europa League</th><th>Conference League</th><th>Ballon d'Or</th></tr>${ST.hof.slice().reverse().map(h=>`<tr><td>${h.s}</td><td>${esc(h.ucl)}</td><td>${esc(h.uel)}</td><td>${esc(h.uecl||'–')}</td><td class="${h.bdo&&h.bdo.me?'b':''}">${h.bdo?esc(h.bdo.n)+' <span class="m">'+esc(h.bdo.c)+'</span>':'–'}</td></tr>`).join('')}</table>`:'<div class="m sm">History builds season by season.</div>'}`)}</div>`;
 }
 
 /* ---------- youth / retired ---------- */
@@ -379,7 +379,7 @@ function vModal(){
     h=`${kk('Season review')}<h1>${p.s}</h1><div class="grid"><div class="tile">${kk('Apps')}<b class="n">${r.ap}${r.y?' +'+r.y.ap:''}</b></div><div class="tile">${kk('Goals')}<b class="n">${r.g}</b></div><div class="tile">${kk('Assists')}<b class="n">${r.a}</b></div><div class="tile">${kk('Avg rating')}<b class="n">${r.avg?r.avg.toFixed(2):'-'}</b></div></div>
     ${p.hon.length?`<div class="mt">🏆 ${p.hon.map(esc).join(' · ')}</div>`:''}${p.aw.length?`<div class="b" style="margin-top:6px">${p.aw.map(esc).join(' · ')}</div>`:''}
     <h2 class="mt2">Champions</h2><div class="sm">${LGN.slice(0,NTOP).map((l,i)=>`${l.s}: <b>${esc(p.H.champs[i])}</b>`).join(' · ')}<br>Champions League: <b>${esc(p.H.ucl)}</b> · Europa League: <b>${esc(p.H.uel)}</b>${p.H.uecl?` · Conference League: <b>${esc(p.H.uecl)}</b>`:''}</div>
-    <h2 class="mt2">Ballon d'Or ${p.rank?kk('you finished '+ord(p.rank)):''}</h2>${p.bdo.slice(0,5).map((x,i)=>`<div class="lrow ${x.me?'me':''}"><span class="no">${i+1}</span><div class="g1"><b>${esc(x.n)}</b><br>${kk(esc(x.c))}</div><b class="mono">${x.sc}</b></div>`).join('')}
+    ${p.bdo.length?`<h2 class="mt2">${esc(p.bdoName||"Ballon d'Or")} ${p.rank?kk('you finished '+ord(p.rank)):''}</h2>`:''}${p.bdo.slice(0,5).map((x,i)=>`<div class="lrow ${x.me?'me':''}"><span class="no">${i+1}</span><div class="g1"><b>${esc(x.n)}</b><br>${kk(esc(x.c))}</div><b class="mono">${x.sc}</b></div>`).join('')}
     <button class="btn full" style="text-align:center" data-a="rev">Review your options →</button>`}
   return`<div class="modal"><section class="glass">${h}</section></div>`;
 }

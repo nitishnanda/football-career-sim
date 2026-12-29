@@ -4,6 +4,7 @@ import SwiftUI
 /// At the accessibility text sizes the parts that sit side by side go under each other instead.
 struct SeasonView: View {
     @Environment(Engine.self) private var engine
+    @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
         Screen(title: "Season", subtitle: engine.season?.when, titleMode: .inlineLarge, unread: engine.season?.unread) {
@@ -16,8 +17,11 @@ struct SeasonView: View {
                     if engine.sheet == nil { NoteCard() }
                     if season.pending != nil { WaitingCard() }
                     if season.phase == "youth", season.pending == nil { ActionButton("Next year") { await engine.act("yr") } }
-                    if playing, season.pending == nil { NextMatch(next: season.next) }
+                    if playing, season.pending == nil { NextMatch(next: season.next); SimButtons() }
+                    if playing, let line = season.callUp { Text(line).font(.subheadline).foregroundStyle(Theme.secondary).accessibilityIdentifier("call-up") }
+                    if let sim = engine.sim { SimCard(sim: sim) }
                     if let last = season.last { ScoreCard(match: last, isLast: true) }
+                    if let ask = season.ask { Question(ask: ask) }
                     if let check = season.check { CheckIn(check: check, season: season) }
                     if !season.mail.isEmpty {
                         Card(title: "Messages", inset: .rows) {
@@ -34,6 +38,8 @@ struct SeasonView: View {
                 }
             }
             .environment(\.flat, true)
+            // what comes and goes with the state of the season fades, and the rest moves up for it
+            .animation(still ? nil : .easeInOut(duration: 0.3), value: [engine.season?.phase, engine.season?.pending, engine.season?.callUp, engine.season?.last?.title, engine.season?.check?.text, engine.season?.ask?.title, engine.season?.injury?.id, engine.note, engine.sim == nil ? nil : "sim"])
         }
     }
 }
@@ -94,7 +100,7 @@ private struct NextMatch: View {
                 layout {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(engine.progress.map { "Playing the season, " + $0.formatted(.percent.precision(.fractionLength(0))) } ?? "Next match").font(.footnote.weight(.semibold)).multilineTextAlignment(.leading).foregroundStyle(.secondary)   // straight on a Text it is half of the first colour
-                        Text(title).display(name: title, 46).multilineTextAlignment(.leading)
+                        Text(title).display(name: title, 46).multilineTextAlignment(.leading).contentTransition(.opacity)
                         Text(detail.whole(textSize)).font(.subheadline).multilineTextAlignment(.leading).foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -112,6 +118,8 @@ private struct NextMatch: View {
         .buttonStyle(Steady())
         .disabled(!engine.canPlay)
         .block(.play)
+        .transition(.opacity)
+        .animation(.easeInOut(duration: 0.35), value: title + detail)
         .onScrollVisibilityChange(threshold: 0.6) { inView = $0; tell() }
         .onAppear { there = true; tell() }
         .onDisappear { there = false; tell() }   // another page is on top
@@ -119,11 +127,67 @@ private struct NextMatch: View {
 
     private func tell() { engine.nextShown = there && inView }
 
-    private var title: String { next?.opp ?? "End of the season" }
+    private var title: String { next?.intl?.opp ?? next?.opp ?? "End of the season" }
 
     private var detail: String {
         guard let next else { return "Play on to finish it" }
-        return ((next.oppId == nil || next.neutral ? [] : [next.home ? "Home" : "Away"]) + [next.comp, next.date]).joined(separator: " · ")
+        let comp = next.intl.map { [$0.nat, $0.comp, next.round ?? ""].filter { !$0.isEmpty }.joined(separator: " · ") } ?? next.comp
+        return ((next.oppId == nil || next.neutral ? [] : [next.home ? "Home" : "Away"]) + [comp, next.date]).joined(separator: " · ")
+    }
+}
+
+/// Several matches one after another, until something needs him.
+private struct SimButtons: View {
+    @Environment(Engine.self) private var engine
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    var body: some View {
+        let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        layout {
+            ForEach([3, 10], id: \.self) { n in
+                ActionButton("Sim \(n)", quiet: true, spoken: "Sim \(n) matches") { await engine.act("sim", n) }
+            }
+        }
+    }
+}
+
+private struct SimCard: View {
+    let sim: Sim
+
+    var body: some View {
+        Card(title: "Played \(sim.played) of \(sim.asked)", inset: .rows) {
+            if let reason = sim.reason { Text(reason).font(.body.weight(.semibold)).padding(.vertical, 12).accessibilityIdentifier("sim-reason"); Line() }
+            ForEach(Array(sim.results.enumerated()), id: \.offset) { index, game in
+                if index > 0 { Line() }
+                LinkRow(page: .match(key: game.report), title: "\(game.home) \(game.hg)–\(game.ag) \(game.away)", note: ["W": "Won", "D": "Drew", "L": "Lost"][game.result] ?? game.result, first: true, identifier: "sim-match")
+            }
+            Line()
+            Row(label: "Minutes", value: "\(sim.minutes)", first: true)
+            Row(label: "Goals and assists", value: "\(sim.goals) and \(sim.assists)")
+            if let rating = sim.rating { Row(label: "Average rating", value: rating) }
+            if let move = sim.position { Row(label: "League position", value: "\(move.from) to \(move.to)") }
+            if let move = sim.ovr { Row(label: "Overall", value: "\(move.from) to \(move.to)") }
+        }
+    }
+}
+
+/// Someone wants an answer. Playing on leaves it unanswered.
+private struct Question: View {
+    @Environment(Engine.self) private var engine
+    let ask: SeasonData.Ask
+
+    var body: some View {
+        Card(title: ask.title) {
+            VStack(alignment: .leading, spacing: 14) {
+                Text(ask.text).accessibilityIdentifier("question")
+                ForEach(ask.options, id: \.index) { option in
+                    VStack(alignment: .leading, spacing: 4) {
+                        ActionButton(option.title, quiet: true, id: "say-\(option.index)") { await engine.act("say", option.index) }
+                        Text(option.text).font(.footnote).foregroundStyle(Theme.secondary)
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -327,7 +391,7 @@ private struct SeasonTable: View {
         }
     }
 
-    private var about: String { "\(compare.games) game\(compare.games == 1 ? "" : "s") · \(compare.minutes) minutes" + (compare.avg.map { " · average rating \($0.formatted(.number.precision(.fractionLength(2))))" } ?? "") }
+    private var about: String { "\(compare.games) game\(compare.games == 1 ? "" : "s") · \(compare.minutes) minute\(compare.minutes == 1 ? "" : "s")" + (compare.avg.map { " · average rating \($0.formatted(.number.precision(.fractionLength(2))))" } ?? "") }
 
     private func line(_ label: some View, _ total: some View, _ per: some View, _ his: (some View)?) -> some View {
         HStack(alignment: .lastTextBaseline, spacing: 8) {
@@ -364,7 +428,9 @@ private struct SeasonTable: View {
 
 /// How fit he is and what he trains.
 private struct Training: View {
+    @Environment(Engine.self) private var engine
     let season: SeasonData
+    @State private var progress: SeasonData.Progress?
 
     var body: some View {
         Card(title: "Training", inset: .rows) {
@@ -373,6 +439,33 @@ private struct Training: View {
             FocusMenu(season: season, id: "focus") {
                 Pair { Text(season.focus?.label ?? "No focus yet").foregroundStyle(.white).multilineTextAlignment(.leading) } trailing: { Text("Change").fontWeight(.semibold).foregroundStyle(Theme.accent) }.contentShape(.rect)
             }
+            if let progress {
+                if let note = progress.note { Line(); Text(note).font(.footnote).foregroundStyle(Theme.secondary).padding(.vertical, 12) }
+                Changes(title: "Last month", span: progress.month)
+                Changes(title: "Since August", span: progress.season)
+            }
+        }
+        .task(id: engine.revision) { progress = try? await engine.view("progress") }
+    }
+
+}
+
+/// What moved over one span: the four biggest changes, or all of them.
+private struct Changes: View {
+    let title: String
+    let span: SeasonData.Progress.Span
+    @State private var all = false
+
+    var body: some View {
+        Line()
+        Text(([title] + [span.note ?? (span.rows.isEmpty ? "No changes." : nil)].compactMap(\.self)).joined(separator: ". "))
+            .font(.footnote.weight(.semibold)).foregroundStyle(Theme.secondary).padding(.vertical, 12).accessibilityIdentifier("progress")
+        ForEach(all ? span.rows : Array(span.rows.prefix(4)), id: \.label) { Row(label: $0.label, value: "\($0.from) to \($0.to) (\($0.change.formatted(.number.sign(strategy: .always()))))") }
+        if span.rows.count > 4 {
+            Line()
+            Button(all ? "Show fewer" : "Show all \(span.rows.count) changes") { all.toggle() }
+                .fontWeight(.semibold).foregroundStyle(Theme.accent).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                .accessibilityLabel((all ? "Show fewer" : "Show all \(span.rows.count) changes") + ", " + title.lowercased())
         }
     }
 }
@@ -507,7 +600,7 @@ private struct LeagueTable: View {
             Heading(name)
             VStack(spacing: 0) {
                 if !textSize.isAccessibilitySize {
-                    columns("#", "Club", "GD", "Pts", quiet: Theme.secondary, strong: .semibold)
+                    columns("#", "Club", "P", "GD", "Pts", quiet: Theme.secondary, strong: .semibold)
                         .font(.footnote.weight(.semibold)).foregroundStyle(Theme.secondary)
                         .padding(.top, 12).padding(.bottom, 8)
                         .accessibilityHidden(true)   // each row says what its numbers are
@@ -520,10 +613,11 @@ private struct LeagueTable: View {
     }
 
     /// quiet is for the numbers that matter less: the place and the goal difference.
-    private func columns(_ position: String, _ club: String, _ difference: String, _ points: String, quiet: Color, strong: Font.Weight) -> some View {
+    private func columns(_ position: String, _ club: String, _ played: String, _ difference: String, _ points: String, quiet: Color, strong: Font.Weight) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 0) {
             Text(position).foregroundStyle(quiet).frame(width: place, alignment: .leading)
             Text(club).frame(maxWidth: .infinity, alignment: .leading)
+            Text(played).foregroundStyle(quiet).frame(width: number * 0.6, alignment: .trailing)
             Text(difference).foregroundStyle(quiet).frame(width: number, alignment: .trailing)
             Text(points).fontWeight(strong).frame(width: number, alignment: .trailing)
         }
@@ -537,14 +631,14 @@ private struct LeagueTable: View {
             if textSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("\(place.pos)  \(place.club)")
-                    Text("GD \(difference) · \(place.pts) pts".stacked(textSize)).foregroundStyle(place.me ? .white : Theme.secondary)
+                    Text("P \(place.p) · GD \(difference) · \(place.pts) pts".stacked(textSize)).foregroundStyle(place.me ? .white : Theme.secondary)
                 }
                 .fontWeight(place.me ? .bold : .regular)
                 .monospacedDigit()
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Theme.padding).padding(.vertical, 12)
             } else {
-                columns("\(place.pos)", place.club, difference, "\(place.pts)", quiet: place.me ? .white : Theme.secondary, strong: place.me ? .bold : .semibold)
+                columns("\(place.pos)", place.club, "\(place.p)", difference, "\(place.pts)", quiet: place.me ? .white : Theme.secondary, strong: place.me ? .bold : .semibold)
                     .fontWeight(place.me ? .bold : .regular)
                     .padding(.vertical, 11)
             }
@@ -552,7 +646,7 @@ private struct LeagueTable: View {
         }
         .mine(place.me)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Number \(place.pos), \(place.club), \(place.pts) points, goal difference \(difference)" + (place.me ? ". Your club" : ""))
+        .accessibilityLabel("Number \(place.pos), \(place.club), \(place.pts) point\(place.pts == 1 ? "" : "s"), played \(place.p), goal difference \(difference)" + (place.me ? ". Your club" : ""))
         .accessibilityIdentifier("table-row")
     }
 }

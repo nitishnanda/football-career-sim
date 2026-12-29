@@ -23,7 +23,7 @@ struct SheetFrame<Content: View>: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 28) {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(title).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader).accessibilityIdentifier("sheet-title")
+                            Text(title).display(40, .largeTitle).accessibilityAddTraits(.isHeader).accessibilityIdentifier("sheet-title")
                             if let intro { Text(intro.stacked(textSize)).foregroundStyle(Theme.secondary).accessibilityLabel(intro) }
                         }
                         .id("top")
@@ -43,7 +43,7 @@ struct SheetFrame<Content: View>: View {
             .background(Theme.background)
             .modifier(MainButton(title: main, press: press))
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(leave, systemImage: "xmark") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(leave, systemImage: "xmark") { dismiss() }.tint(.white) }
             }
             .navigationBarTitleDisplayMode(.inline)
         }

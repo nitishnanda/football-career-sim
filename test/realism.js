@@ -26,7 +26,7 @@ for(let i=0;i<N;i++){
       add('champ '+s,t[0].t.p);if(late)add('champ late '+s,t[0].t.p);add('last '+s,t[t.length-1].t.p);
       add('surprise '+s,t.slice(0,4).filter(c=>rk.indexOf(c.id)>=12).length);
       add('scorer '+s,Math.max(...ps.map(p=>p.g)));add('assists '+s,Math.max(...ps.map(p=>p.a)));add('goals '+s,t.reduce((a,c)=>a+c.t.gf,0)/(t.length*(t.length-1)))}
-    const b=ST.pend.bdo;add('bdoAttack',['ST','W','AM'].includes(b[0].pos)?100:0);if(lead)add('earlyInTop10',b.some(x=>x.n===lead)?100:0);
+    const b=ST.pend.bdo;add('bdoClub',Math.max(...b.map(x=>b.filter(y=>y.c===x.c).length)));add('bdoAttack',['ST','W','AM'].includes(b[0].pos)?100:0);if(lead)add('earlyInTop10',b.some(x=>x.n===lead)?100:0);
     const from=new Map();for(const p of ST.W.pl)if(p&&p.cl>=0)from.set(p,[p.cl,p.n]);
     E.applyOffer(Math.max(0,ST.pend.opts.findIndex(o=>['keep','stay','return'].includes(o.k))));q=null;
     let mv=0,vet=0,home=0,top=0,riv=0,again=0;
@@ -44,6 +44,7 @@ const C=[['champ PL','PL champions, points',80,92],['champ late PL','PL champion
 ['last PL','PL bottom club, points',20,31],['surprise PL','PL top-four sides outside the 12 strongest, per season',0,.2],['surprise LL','La Liga, same',0,.12],
 ['goals PL','PL goals a game',2.65,3],['goals LL','La Liga goals a game',2.5,2.9],['goals BL','Bundesliga goals a game',3,3.35],['goals SA','Serie A goals a game',2.4,2.8],['goals F1','Ligue 1 goals a game',2.65,3],
 ['scorer PL','PL top scorer',21,30],['assists PL','PL top assists',10,16],
+['bdoClub','Most players from one club in the Ballon d\'Or top ten',2,4.5],
 ['earlyGK','Goalkeepers in the early Ballon d\'Or top five',0,.3],['earlyShare','Early leader, % chance',0,30],['earlyInTop10','Early leader still in the final top ten, %',45,100],['bdoAttack','Winners who are forwards or attacking midfielders, %',80,100],
 ['vet','Moves by players 30 and over, %',0,42],['home','Moves between top-five clubs inside one country, %',38,65],['young','Top-five players under 25, from season 5 on, %',40,62],['rival','Moves between direct rivals, per summer',0,1],['again','Players moving twice inside two summers, per summer',0,1],['sameSide','Line-ups with two left or two right wingers/full-backs, %',0,10]];
 let bad=0;console.log(`${N} careers x ${Y} seasons, ${((Date.now()-t0)/N/Y/1000).toFixed(1)} s a season`);

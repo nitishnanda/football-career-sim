@@ -28,7 +28,7 @@ function injuryCost(me,inj){
     if(hit){me.sdev=me.sdev||{};me.sdev[hit]=(me.sdev[hit]||0)-Math.round(loss*.7);me.dev[main]=(me.dev[main]||0)-loss*.5}
     else me.dev[main]=(me.dev[main]||0)-loss;
     me.gap=clamp(me.gap-loss*.35,-9,3);me.skillHit=ST.season;
-    addMsg('medical','Lasting damage: '+what,`The ${inj.t.toLowerCase()} has left its mark. The medical staff expect your ${what.toLowerCase()} to stay down by around ${loss} points, and your game may need to change with it.`);
+    addMsg('medical','Lasting damage: '+what,`The ${inj.t.toLowerCase()} has left its mark. The medical staff expect your ${what.toLowerCase()} to stay down by around ${loss} point${loss===1?'':'s'}, and your game may need to change with it.`);
   }
   refresh(me);
 }

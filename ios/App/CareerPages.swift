@@ -63,12 +63,124 @@ struct ContractPage: View {
                 Row(label: "Market value", value: career.value)
             }
         }
+        ValueChart(values: career.values, moves: career.moves)
         Card(title: "Transfers", inset: .rows) {
             if career.moves.isEmpty { Text("No moves yet").foregroundStyle(Theme.secondary).frame(minHeight: 48) }
             ForEach(Array(career.moves.enumerated()), id: \.offset) { index, move in
                 let how = ["loan": "Loan", "return": "Back from loan"][move.kind]
                 LinkRow(page: nil, title: "\(move.from) → \(move.to)", note: [move.season, how].compactMap(\.self).joined(separator: " · "), value: move.fee, first: index == 0,
                         spoken: "\(move.season), from \(move.from) to \(move.to), " + (how?.lowercased() ?? (move.fee == "Free" ? "free transfer" : "for \(move.fee ?? "")")), identifier: "move")
+            }
+        }
+    }
+}
+
+/// Any two of my seasons, side by side. The better number of each pair stands out.
+struct ComparePage: View {
+    let career: CareerData
+    @State private var picked: [Int?] = [nil, nil]
+
+    var body: some View {
+        let all = career.seasons
+        // to start with, the last season against the one before it (the list is newest first)
+        let at = [picked[0] ?? min(1, all.count - 1), picked[1] ?? 0]
+        let two = at.map { all[$0] }
+        PageTitle(title: "Compare seasons", note: nil)
+        Card(inset: .rows) {
+            ForEach(0..<2, id: \.self) { side in
+                if side > 0 { Line() }
+                Pair { Text(side == 0 ? "First season" : "Second season") } trailing: {
+                    Picker(side == 0 ? "First season" : "Second season", selection: Binding { at[side] } set: { picked[side] = $0 }) {
+                        ForEach(Array(all.enumerated()), id: \.offset) { Text($1.season).tag($0) }
+                    }
+                    .accessibilityIdentifier("compare-\(side)")
+                }
+                .frame(minHeight: 48)
+            }
+        }
+        Card(inset: .rows) {
+            line("Club", two.map(\.club), first: true)
+            line("Age", two.map { "\($0.age)" })
+            line("Overall", two.map { $0.ovr.map(String.init) ?? "–" }, two.map { $0.ovr.map(Double.init) })
+            line("Apps", two.map { "\($0.apps)" }, two.map { Double($0.apps) })
+            line("Goals", two.map { "\($0.goals)" }, two.map { Double($0.goals) })
+            line("Assists", two.map { "\($0.assists)" }, two.map { Double($0.assists) })
+            if career.keeper { line("Clean sheets", two.map { $0.cleanSheets.map(String.init) ?? "–" }, two.map { $0.cleanSheets.map(Double.init) }) }
+            line("Rating", two.map { $0.avg?.rating ?? "–" }, two.map(\.avg))
+            line("Trophies", two.map { "\($0.trophies.count)" }, two.map { Double($0.trophies.count) })
+        }
+    }
+
+    private func line(_ label: String, _ values: [String], _ numbers: [Double?] = [nil, nil], first: Bool = false) -> some View {
+        let better: Int? = if let a = numbers[0], let b = numbers[1], a != b { a > b ? 0 : 1 } else { nil }
+        return VStack(spacing: 0) {
+            if !first { Line() }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(label).font(.footnote).foregroundStyle(Theme.secondary)
+                HStack(alignment: .top, spacing: 12) {
+                    ForEach(0..<2, id: \.self) { side in
+                        Text(values[side]).fontWeight(.semibold).monospacedDigit().foregroundStyle(better == side ? Theme.accent : .white)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            }
+            .padding(.vertical, 10)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(label): \(values[0]) and \(values[1])" + (better.map { ", more in the \($0 == 0 ? "first" : "second")" } ?? ""))
+            .accessibilityIdentifier("compare-line")
+        }
+    }
+}
+
+/// His market value season by season, with a line at each transfer that says where he went and for what.
+private struct ValueChart: View {
+    let values: [CareerData.Value]
+    let moves: [CareerData.Move]
+
+    /// Where on the line each move was made.
+    private var marks: [(at: Double, move: CareerData.Move)] {
+        moves.filter { $0.kind != "return" }.compactMap { move in values.firstIndex { $0.season == move.season }.map { (Double($0), move) } }
+    }
+
+    var body: some View {
+        if !values.isEmpty {
+            Card(title: "Market value") {
+                Chart {
+                    ForEach(marks, id: \.at) { mark in
+                        RuleMark(x: .value("Season", mark.at)).foregroundStyle(Theme.divider)
+                            .annotation(position: .top, spacing: 2, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
+                                VStack(spacing: 0) {
+                                    Text(mark.move.to).lineLimit(1)
+                                    Text(mark.move.fee ?? "Loan").foregroundStyle(Theme.accent)
+                                }
+                                .font(.caption2.weight(.semibold))
+                            }
+                            .accessibilityLabel("\(mark.move.season), from \(mark.move.from) to \(mark.move.to), \(mark.move.fee ?? "loan")")
+                    }
+                    ForEach(Array(values.enumerated()), id: \.offset) { at, point in
+                        LineMark(x: .value("Season", Double(at)), y: .value("Value in millions", point.amount)).foregroundStyle(Theme.dash)
+                        PointMark(x: .value("Season", Double(at)), y: .value("Value in millions", point.amount)).foregroundStyle(Theme.accent)
+                            .accessibilityLabel(point.season).accessibilityValue(point.text)
+                    }
+                }
+                .chartXScale(domain: values.count == 1 ? -1...1 : 0...Double(values.count - 1), range: .plotDimension(padding: 12))
+                .chartXAxis {
+                    AxisMarks(values: values.count == 1 ? [0] : [0, Double(values.count - 1)]) { mark in
+                        AxisValueLabel(anchor: values.count == 1 ? .top : mark.index == 0 ? .topLeading : .topTrailing, collisionResolution: .disabled) {
+                            Text(values[Int(mark.as(Double.self) ?? 0)].season)
+                        }
+                    }
+                }
+                .chartYAxis {
+                    AxisMarks(values: .automatic(desiredCount: 3)) { mark in
+                        AxisGridLine().foregroundStyle(Theme.divider)
+                        AxisValueLabel { if let amount = mark.as(Double.self) { Text("€\(amount.formatted())M") } }
+                    }
+                }
+                .frame(height: 220)
+                .padding(.top, 28)
+                .accessibilityIdentifier("value-chart")
+                Text("Each point is a season, kept from \(values[0].season).").font(.footnote).foregroundStyle(Theme.secondary).padding(.top, 8)
             }
         }
     }

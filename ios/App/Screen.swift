@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 struct Screen<Content: View>: View {
     @Environment(Engine.self) private var engine
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.look) private var look
     let title: String
     var subtitle: String?
     var titleMode = ToolbarTitleDisplayMode.automatic
@@ -37,6 +38,8 @@ struct Screen<Content: View>: View {
                 .padding(.bottom, 24)
             }
             .background(Theme.background)
+            // the tab bar is glass, and over a white or lime block its labels would fade. Black on black cannot be seen
+            .overlay(alignment: .bottom) { if look == .bold { LinearGradient(colors: [.clear, .black.opacity(0.85)], startPoint: .top, endPoint: .center).frame(height: 96).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true) } }
             .navigationTitle(title)
             .toolbarTitleDisplayMode(titleMode)
             .scrollEdgeEffectStyle(.hard, for: .top)
@@ -62,6 +65,7 @@ struct Loaded<Value: Decodable & Sendable, Content: View>: View {
     @ViewBuilder let content: (Value) -> Content
     @State private var value: Value?
     @State private var problem: String?
+    @Environment(\.accessibilityReduceMotion) private var still
 
     private struct Key: Equatable { var revision: Int; var params: [String: String] }
 
@@ -69,6 +73,7 @@ struct Loaded<Value: Decodable & Sendable, Content: View>: View {
         VStack(alignment: .leading, spacing: 28) {
             if let value { content(value) } else if let problem { Text(problem).foregroundStyle(Theme.secondary) }
         }
+        .animation(still ? nil : .easeOut(duration: 0.2), value: value == nil)   // the page fades in rather than appearing
         .task(id: Key(revision: engine.revision, params: params)) {
             do { value = try await engine.view(name, params); problem = value == nil ? missing : nil } catch { value = nil; problem = "\(error)" }
         }
@@ -155,6 +160,8 @@ struct KeepingTheCareer: ViewModifier {
     @Environment(Engine.self) private var engine
     @Binding var asking: Bool
     @Binding var exporting: Bool
+    /// How to get to Create your player, for a screen with a way of its own.
+    var create: (() -> Void)?
     @State private var file: CareerFile?
     @State private var saving = false
     @State private var thenCreate = false   // after the export, go on to the new career
@@ -163,7 +170,7 @@ struct KeepingTheCareer: ViewModifier {
         content
             .alert("Start a new career?", isPresented: $asking) {
                 Button("Export this career first") { thenCreate = true; exporting = true }
-                Button("Replace this career", role: .destructive) { engine.sheet = .create }
+                Button("Replace this career", role: .destructive) { toCreate() }
                 Button("Cancel", role: .cancel) {}
             } message: { Text("The new career takes the place of \(engine.season?.player.name ?? "this player")'s, and you cannot get it back unless you export it first. Nothing changes until you have created the new player.") }
             .task(id: exporting) { if exporting { if let text = await engine.exportCareer() { file = CareerFile(text: text); saving = true } else { exporting = false } } }
@@ -171,10 +178,14 @@ struct KeepingTheCareer: ViewModifier {
             .fileExporter(isPresented: $saving, document: file, contentTypes: [.plainText], defaultFilename: "football-career") { result in
                 switch result {
                 case .failure(let error): engine.message = error.localizedDescription
-                case .success: if thenCreate { engine.sheet = .create }
+                case .success: if thenCreate { toCreate() }
                 }
                 thenCreate = false
             } onCancellation: { thenCreate = false }
+    }
+
+    private func toCreate() {
+        if let create { create() } else { engine.sheet = .create }
     }
 }
 
