@@ -34,6 +34,8 @@ final class Engine: NSObject {
     var moment: Moment?
     /// The match just played, while it is being told.
     var matchday: MatchData?
+    /// The match is on its way to the screen, and what comes after it waits.
+    private(set) var telling = false
     /// Debuts, trophies and awards that have just come, while they are on screen.
     var feats: [SeasonData.Feat] = []
     /// Those the career already had. Nil until it has been looked at, so that opening a career celebrates nothing.
@@ -184,6 +186,8 @@ final class Engine: NSObject {
     func act(_ name: String, _ value: Any? = nil) async {
         await work {
             let before = self.season?.last?.report
+            self.telling = name == "next" && self.moments
+            defer { self.telling = false }
             let state = try await self.send(name, value)
             self.note = state.note
             self.sim = state.sim
