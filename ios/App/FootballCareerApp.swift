@@ -128,6 +128,7 @@ private extension PendingData {
         case "offers": type == what && options.contains { $0.canPush == true }
         case "retire": options.contains { $0.kind == what }
         case "reinvention": reinvention != nil
+        case "ask": options.contains { $0.canAsk == true }   // a summer when his club does not want to sell
         default: type == what
         }
     }
