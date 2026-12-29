@@ -107,7 +107,7 @@ private struct Chase: View {
                             Text(one.title).fontWeight(.semibold).frame(maxWidth: .infinity, alignment: .leading)
                             Text("\(one.mine) / \(one.target)").monospacedDigit().foregroundStyle(Theme.secondary)
                         }
-                        ProgressView(value: Double(min(one.mine, one.target)), total: Double(max(one.target, 1))).tint(Theme.accent)
+                        ProgressView(value: Double(min(one.mine, one.target)), total: Double(max(one.target, 1))).tint(Theme.accent).accessibilityHidden(true)   // the numbers above say it
                         Text(one.detail).font(.footnote).foregroundStyle(Theme.secondary)
                     }
                     .padding(.vertical, 10)

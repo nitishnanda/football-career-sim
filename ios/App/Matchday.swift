@@ -31,6 +31,15 @@ struct MatchdayView: View {
         .animation(still ? nil : .easeInOut(duration: 0.3), value: stage)
         .accessibilityAddTraits(.isModal)
         .accessibilityIdentifier("matchday")
+        .sensoryFeedback(.impact(weight: .medium), trigger: stage)   // kick-off and full time
+        // each thing as it happens: his own goals and assists most of all, then cards, then the rest
+        .sensoryFeedback(trigger: shown.count) { old, new in
+            guard stage == .live, new > old, !voiced, !still, let event = shown.last else { return nil }
+            if event.me, event.kind == "goal" { return .success }
+            if event.me, event.kind == "yellow" { return .warning }
+            if event.me, event.kind == "off" { return .warning }
+            return .impact(weight: .light)
+        }
         .task(id: stage) {
             guard stage == .live else { return }
             // VoiceOver and Reduce Motion get the whole match at once

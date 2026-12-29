@@ -91,8 +91,9 @@ struct CareerBars: View {
     var body: some View {
         let stats = keeper ? [Stat.apps, .sheets, .goals, .assists] : [.apps, .goals, .assists]
         Card(title: "Season by season") {
-            Picker("Show", selection: $stat) { ForEach(stats, id: \.self) { Text($0.rawValue) } }
+            Picker("Show", selection: $stat.animation()) { ForEach(stats, id: \.self) { Text($0.rawValue) } }
                 .pickerStyle(.menu).tint(Theme.accent).frame(maxWidth: .infinity, minHeight: Theme.tap, alignment: .leading).accessibilityIdentifier("bars-stat")
+                .sensoryFeedback(.selection, trigger: stat)
             // one bar for a season, also when a loan split it in two
             let totals = seasons.reduce(into: [(season: String, total: Int)]()) { all, one in
                 if all.last?.season == one.season { all[all.count - 1].total += value(one) } else { all.append((one.season, value(one))) }

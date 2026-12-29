@@ -38,6 +38,7 @@ struct FeatView: View {
         .background(.black)
         .accessibilityAddTraits(.isModal)
         .accessibilityIdentifier("feat")
+        .sensoryFeedback(.success, trigger: there) { $1 }
         .task(id: feats) {
             there = false
             withAnimation(still ? nil : .spring(duration: 0.7, bounce: 0.4)) { there = true }

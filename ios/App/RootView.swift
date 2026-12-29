@@ -216,6 +216,7 @@ private struct CompetitionMoment: View {
             .accessibilityHint("Closes")
             .accessibilityAction { engine.moment = nil }
             .accessibilityIdentifier("competition-moment")
+            .sensoryFeedback(.impact(weight: .medium), trigger: there) { $1 }
             .task(id: moment) {
                 there = false
                 withAnimation(still ? nil : .spring(duration: 0.5, bounce: 0.25)) { there = true }
