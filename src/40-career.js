@@ -8,7 +8,10 @@ const TALENTS=[['random','Random','Most start as grassroots talent. Anything can
 const ERAS=[[DEFAULT_SEASON,'Classic · today','Debut in the '+label(DEFAULT_SEASON)+' season. The world is real right now and invents players as it moves forward from here, same as it always has.'],
   [FIRST_HIST,'Historic · 2013','Debut in the '+label(FIRST_HIST)+' season. Every top-flight squad, manager and market value through '+label(LAST_HIST)+' is the real one: Messi, peak Drogba, teenage Mbappé, all at the right age. The top divisions start with their real clubs. The clubs below them have made-up squads of the right level. After '+label(LAST_HIST)+' the world starts inventing players, exactly like a Classic career does from the start.']];
 const SURPRISE=['Surprise me','A hidden style is picked for you. Coaches reveal it when you turn pro at 15.'];
-const INJ=['Hamstring strain','Ankle sprain','Knee ligament','Calf strain','Groin strain','Muscle fatigue','Concussion','Foot fracture'];
+// by how long it keeps him out, so that a knock does not last half a year and a cruciate is not back in a fortnight
+const INJ=[['Hamstring strain','Calf strain','Groin strain','Muscle fatigue','Ankle sprain','Concussion'],
+  ['Torn hamstring','Ankle ligament damage','Broken metatarsal','Knee ligament sprain','Broken collarbone'],
+  ['Torn cruciate ligament','Broken leg','Torn Achilles tendon','Knee cartilage damage']];
 const ROLEN={starter:'Starter',rotation:'Rotation',bench:'Squad player',youth:'Youth team'};
 const PGV={ST:.6,W:.65,AM:.6,CM:.85,DM:1,FB:1.1,CB:1.2,GK:0};
 const z0=()=>({ap:0,st:0,g:0,a:0,mn:0,rs:0,rn:0,cs:0,sh:0,pc:0,pa:0,kp:0,xg:0,xa:0,dr:0,tk:0});
@@ -164,7 +167,7 @@ function decidePlay(kind,key,rest){
   else return{mode:'dnp'};
   const o={mode,min};
   if(gp.r()<.012*(archOf(me).inj||1)*(1+Math.max(0,me.age-29)*.1)*(1.3-me.attr.phy/150)*(min/90+.1)){
-    const q=gp.r();o.inj={t:gp.pick(INJ),w:q<.62?gp.int(1,4):q<.92?gp.int(4,12):gp.int(16,40)};
+    const q=gp.r(),k=q<.62?0:q<.92?1:2,t=gp.pick(INJ[k]);o.inj={t,w:gp.int(...[[1,4],[4,12],[16,40]][k])};
     o.min=Math.max(6,Math.round(min*gp.r()));
   }
   if(gp.r()<.005*min/90){o.red=1;o.min=Math.min(o.min,gp.int(25,80))}
@@ -204,7 +207,7 @@ function mkReport(res,kind,lab,hc,ac,pl){
     me.form.push(m.rating);if(me.form.length>10)me.form.shift();
     if(pl.red){me.sus=1;r.red=1}
     if(pl.inj){
-      me.inj=pl.inj.w+1;r.inj=pl.inj;addMsg('medical','Injury: '+pl.inj.t,'Expected to be out for about '+pl.inj.w+' week'+(pl.inj.w>1?'s':'')+'.');
+      me.inj=pl.inj.w+1;me.hurt=pl.inj.t;r.inj=pl.inj;addMsg('medical','Injury: '+pl.inj.t,'Expected to be out for about '+pl.inj.w+' week'+(pl.inj.w>1?'s':'')+'.');
       if(pl.inj.w>=12)injuryCost(me,pl.inj);
     }
   }

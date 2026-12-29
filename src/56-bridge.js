@@ -128,10 +128,21 @@ const GAME=(()=>{
     const s=ST.slots.slice(ST.si).find(s=>s.t==='int'||s.t==='lg'||s.t==='cup'||s.t==='eu');
     return s&&s.t==='int'?'You are not in the '+me.nat+' squad for this international break.':null;
   }
+  // his injury: what it is, how long and how many matches, and when he should be back. The count runs down on league matchdays only
+  function injury(){
+    const me=ST.me;if(ST.phase!=='play'||!(me.inj>0)||me.cl<0)return null;
+    const msg=(ST.inbox||[]).find(m=>m.title.startsWith('Injury: ')),title=me.hurt||(msg?msg.title.slice(8):'Injury');   // an older save has it in the inbox
+    const lg=club(me.cl).lg,left=ST.slots.slice(ST.si).filter(s=>s.t==='lg'&&s.w<=LGN[lg].md&&s.w<=leagueStop(lg)),last=left[me.inj-1];
+    const all=coming(80),missed=last?all.filter(x=>x.w<=last.w).length:all.length,back=last&&all.find(x=>x.w>last.w);
+    const now=ST.slots[ST.si]||{},weeks=last&&now.w?Math.max(1,Math.round((matchDay(last.w)-matchDay(now.w))/6048e5)+1):me.inj;
+    const when=back?back.f.date.split(' · ')[0]:null;
+    return{id:'inj|'+title+'|'+(when||'next season'),kind:'injury',title,
+      detail:'About '+plural(weeks,'week')+' · '+plural(missed,'match').replace('matchs','matches')+' · '+(when?'back around '+when:'out for the rest of the season')};
+  }
   // the same, with the kind of match and whether the regulars rest, which his chance to start depends on
   function coming(n,yth=ST.me.role==='youth'){
     const me=ST.me,out=[];if(ST.phase!=='play'||me.cl<0)return out;
-    const lg=club(me.cl).lg,add=(k,comp,w,o,home,name,f)=>out.push({k,rest:!!(f&&f.rest),f:{opp:name||(o!=null?club(o).name:'Opponent TBC'),oppId:o!=null?logo(club(o).name):null,home,comp,date:matchDate(w,o!=null&&!home?o:me.cl,!!f),neutral:!!(f&&f.neutral)}});
+    const lg=club(me.cl).lg,add=(k,comp,w,o,home,name,f)=>out.push({k,w,rest:!!(f&&f.rest),f:{opp:name||(o!=null?club(o).name:'Opponent TBC'),oppId:o!=null?logo(club(o).name):null,home,comp,date:matchDate(w,o!=null&&!home?o:me.cl,!!f),neutral:!!(f&&f.neutral)}});
     for(let i=ST.si;i<ST.slots.length&&out.length<n;i++){
       const s=ST.slots[i];
       if(s.t==='int'){if(me.nr){add('nat',me.nat+' · International break',s.w,null,true,'International break');const f=out[out.length-1].f;f.oppId=logo(me.nat);f.neutral=true;out[out.length-1].on=intOpp(s.w);out[out.length-1].comp=intName(INTW.indexOf(s.w),ST.season)}continue}
@@ -249,7 +260,7 @@ const GAME=(()=>{
       focus:me.focus?{key:me.focus,label:fLabel(me.focus)}:null,focuses:focuses(),
       recent:(ST.mineLog||[]).slice(-14).reverse().map((l,i)=>Object.assign(logRow(l),{goals:l.g||0,assists:l.a||0,note:short(l.c)+(HOW[l.m]?' · '+(l.m==='dnp'&&logKind(l)==='y'?'not in the squad':HOW[l.m]):''),report:H[i]&&H[i].c===l.c&&H[i].wk===l.wk?matchKey(H[i]):null})),   // both lists get every match; one from an old save can lack a report
       table:T.map((x,i)=>({pos:i+1,club:x.name,clubId:logo(x.name),p:played(x.t),gd:x.t.gf-x.t.ga,pts:x.t.p,me:x.id===me.cl})),
-      next:nextUp(),feats:feats(),callUp:leftOut(),ahead:[...new Set(upcoming(12).map(f=>f.oppId).filter(Boolean))],unread:urgent().length,mail:urgent().slice(0,3).map(m=>({id:m.id,title:m.title,from:FROM[m.t]||'Club'})),news:(ST.news||[]).map(x=>({kind:x.k,text:x.t,when:week(x.s)}))};
+      next:nextUp(),injury:injury(),feats:feats(),callUp:leftOut(),ahead:[...new Set(upcoming(12).map(f=>f.oppId).filter(Boolean))],unread:urgent().length,mail:urgent().slice(0,3).map(m=>({id:m.id,title:m.title,from:FROM[m.t]||'Club'})),news:(ST.news||[]).map(x=>({kind:x.k,text:x.t,when:week(x.s)}))};
   }
 
   /* ---------- inbox ---------- */

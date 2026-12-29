@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The full screen for a debut, a trophy or an award: all that came at once, on one screen. It waits for a tap.
+/// The full screen for a debut, a trophy, an award, an injury or a return: all that came at once, on one screen. It waits for a tap.
 struct FeatView: View {
     @Environment(Engine.self) private var engine
     @Environment(\.accessibilityReduceMotion) private var still
@@ -26,19 +26,20 @@ struct FeatView: View {
             .multilineTextAlignment(.center)
             .padding(Theme.padding * 2)
             .frame(maxWidth: .infinity)
-            .containerRelativeFrame(.vertical, alignment: .center) { height, _ in height }
             .opacity(there || still ? 1 : 0)
         }
         .scrollBounceBehavior(.basedOnSize)
+        .defaultScrollAnchor(.center, for: .alignment)   // centred when short, and grows past the screen when long
         .safeAreaInset(edge: .bottom) {
             Button { engine.feats = [] } label: { Text("Continue").font(.headline).foregroundStyle(.black).frame(maxWidth: .infinity, minHeight: Theme.tap) }
                 .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(Theme.accent)
                 .padding(Theme.padding)
+                .background(.black)
         }
         .background(.black)
         .accessibilityAddTraits(.isModal)
         .accessibilityIdentifier("feat")
-        .sensoryFeedback(.success, trigger: there) { $1 }
+        .sensoryFeedback(trigger: there) { $1 ? (feats.first?.kind == "injury" ? .warning : .success) : nil }
         .task(id: feats) {
             there = false
             withAnimation(still ? nil : .spring(duration: 0.7, bounce: 0.4)) { there = true }
@@ -46,5 +47,17 @@ struct FeatView: View {
         }
     }
 
-    private func icon(_ kind: String) -> String { kind == "trophy" ? "trophy.fill" : kind == "award" ? "star.circle.fill" : "figure.soccer" }
+    private func icon(_ kind: String) -> String {
+        switch kind {
+        case "trophy": "trophy.fill"
+        case "award": "star.circle.fill"
+        case "injury": "cross.case.fill"
+        case "fit": "checkmark.circle.fill"
+        default: "figure.soccer"
+        }
+    }
+}
+
+extension SeasonData.Feat {
+    static let fit = SeasonData.Feat(id: "fit", kind: "fit", title: "You are fit", detail: "Available for selection again")
 }

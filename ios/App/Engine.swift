@@ -40,6 +40,7 @@ final class Engine: NSObject {
     var feats: [SeasonData.Feat] = []
     /// Those the career already had. Nil until it has been looked at, so that opening a career celebrates nothing.
     @ObservationIgnored private var had: Set<String>?
+    @ObservationIgnored private var hurt: String?
     /// The competition of the last next match that was seen.
     @ObservationIgnored private var competition: Moment.Competition?
     /// The full-screen moments, which the screenshot demo and the UI tests leave out unless they ask for them.
@@ -143,6 +144,7 @@ final class Engine: NSObject {
                 if !opened { message = "Your saved career could not be opened." }
                 competition = nil
                 had = nil
+                hurt = nil
                 try await refresh()
                 announce()
                 status = .ready
@@ -178,6 +180,7 @@ final class Engine: NSObject {
             self.sheet = nil
             self.competition = nil
             self.had = nil
+            self.hurt = nil
             try await self.changed()
             onStarted()
         }
@@ -231,7 +234,7 @@ final class Engine: NSObject {
     func importCareer(_ text: String) async {
         await work {
             let ok: Bool = try await self.call("load", ["text": text])
-            if ok { self.competition = nil; self.had = nil; try await self.changed() } else { self.message = "That file is not a career save." }
+            if ok { self.competition = nil; self.had = nil; self.hurt = nil; try await self.changed() } else { self.message = "That file is not a career save." }
         }
     }
 
@@ -269,9 +272,19 @@ final class Engine: NSObject {
     /// Looks at the competition of the next match, and says so when it is not the one before. Not while a decision is waiting: it covers what comes after.
     private func announce() {
         if let season {
+            let known = had != nil
             let new = season.feats.filter { had?.contains($0.id) == false }
             if moments, !new.isEmpty { feats += new }
             had = Set(season.feats.map(\.id))
+            // the injury screen: when he gets hurt, when the date he is due back moves, and when he is fit again. Out of season it waits
+            if season.phase == "play" {
+                if moments, known {
+                    // only the latest word on his fitness: a date that moved, or a return, replaces what has not been read yet
+                    let news = season.injury.map { $0.id == hurt ? [] : [$0] } ?? (hurt == nil ? [] : [.fit])
+                    if !news.isEmpty { feats = feats.filter { $0.kind != "injury" && $0.kind != "fit" } + news }
+                }
+                hurt = season.injury?.id
+            }
         }
         guard let season, season.pending == nil, season.promotion == nil, let next = season.next, let now = Moment.Competition(next) else { return }
         if moments, let competition, competition != now { moment = Moment(next: next, to: now, from: competition, club: season.player) }

@@ -84,6 +84,8 @@ struct SeasonData: Decodable, Sendable {
     var table: [Place]
     var next: Fixture?
     var feats: [Feat]
+    /// While he is out: what it is, how long, how many matches and the date he should be back. kind is "injury".
+    var injury: Feat?
     /// Why he is not playing for his country in the break that comes.
     var callUp: String?
     /// The badges of the next opponents, up to a whole block of matches, to load before they are needed.

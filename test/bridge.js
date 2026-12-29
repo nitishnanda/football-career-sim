@@ -24,7 +24,7 @@ const SHAPE={
     mine:['?',{top:'K',rest:'K'}],breakdown:['?',{rows:[{label:'s',score:'n',shown:'s',sum:'s',points:'s'}],extra:'s?',kept:'b',rating:'n'}],teams:[{name:'s',clubNo:'n?',clubId:'n?',home:'b',men:[{id:'n?',name:'s',pos:'s',job:'s',sub:'b',rating:'n',text:'s',did:'s?',me:'b'}]}],stats:[{label:'s',home:'s',away:'s',share:'n'}]},
   season:{shots:['?',SHOTS],compare:['?',{games:'n',minutes:'n',avg:'n?',rival:['?',{name:'s',full:'s',minutes:'n'}],rows:[{label:'s',total:'s',per:'s',his:'s?',best:'n?'}]}],mail:[{id:'n',title:'s',from:'s'}],phase:'s',pending:'s?',when:'s',seasonLabel:'s',league:'s?',fitness:'s',focuses:[{name:'s?',options:[{key:'s',label:'s'}]}],player:{name:'s',club:'s',clubId:'n?',pos:'s',age:'n',ovr:'n',gain:'n?',role:'s'},check:['?',{text:'s'}],promotion:['?',{club:'s',clubId:'n?',age:'n',role:'s',ahead:[{name:'s',ovr:'n'}],first:['?',FIX],u18:{apps:'n',goals:'n',assists:'n'}}],legacy:['?',{tier:'s',score:'n',stats:'K',facts:'K',trophies:[{key:'s',name:'s',kind:'s',count:'n',won:[{league:'s?',seasons:['s']}]}]}],
     last:['?',SCORE],stats:{apps:'n',goals:'n',assists:'n',avg:'n?'},focus:['?',{key:'s',label:'s'}],
-    recent:[{opp:'s',oppId:'n?',comp:'s',home:'b',neutral:'b',gf:'n',ga:'n',result:'s',rating:'n?',goals:'n',assists:'n',note:'s',report:'s?'}],table:[{pos:'n',club:'s',clubId:'n?',p:'n',gd:'n',pts:'n',me:'b'}],next:['?',Object.assign({intl:['?',{nat:'s',natId:'n?',opp:'s',oppId:'n?',comp:'s'}],kind:'s',name:'s',round:'s',badge:'n?'},FIX)],feats:[{id:'s',kind:'s',title:'s',detail:'s'}],callUp:'s?',ahead:['n'],unread:'n',news:[{kind:'s',text:'s',when:'s'}]},
+    recent:[{opp:'s',oppId:'n?',comp:'s',home:'b',neutral:'b',gf:'n',ga:'n',result:'s',rating:'n?',goals:'n',assists:'n',note:'s',report:'s?'}],table:[{pos:'n',club:'s',clubId:'n?',p:'n',gd:'n',pts:'n',me:'b'}],next:['?',Object.assign({intl:['?',{nat:'s',natId:'n?',opp:'s',oppId:'n?',comp:'s'}],kind:'s',name:'s',round:'s',badge:'n?'},FIX)],feats:[{id:'s',kind:'s',title:'s',detail:'s'}],injury:['?',{id:'s',kind:'s',title:'s',detail:'s'}],callUp:'s?',ahead:['n'],unread:'n',news:[{kind:'s',text:'s',when:'s'}]},
   team:{youth:'b',inYouth:'b',club:'s',clubNo:'n?',clubId:'n?',summary:'s?',manager:'s?',board:'s?',ground:'s?',spot:['?',{verb:'s',men:[{id:'n?',name:'s',full:'s',me:'b'}],rows:[{label:'s',values:['s'],best:'n?'}]}],empty:'s?',idle:'s?',start:['?',{reason:'s?',pct:'n',opp:'s',oppId:'n?',oppNo:'n?',place:'s',comp:'s?',status:'s'}],trust:['?',{value:'n',word:'s'}],target:['?',{goal:'s',ok:'b?',now:'s'}],
     formation:'s?',xi:[{id:'n?',name:'s',short:'s',pos:'s',job:'s',side:'s?',line:'n',ovr:'n',me:'b'}],
     squad:[{id:'n?',name:'s',pos:'s',job:'s',age:'n',ovr:'n',apps:'n',goals:'n',assists:'n',avg:'n?',did:'s?',me:'b'}],stats:[{label:'s',value:'s'}],scorers:[{id:'n?',name:'s',value:'n',me:'b'}],assists:[{id:'n?',name:'s',value:'n',me:'b'}],
@@ -173,6 +173,14 @@ const recordOf=v=>Object.fromEntries(v.records.map(r=>[r.label,r]));
 const forget=text=>{const s=JSON.parse(text);delete s.me.cst;for(const r of s.me.rows)delete r.by;if(s.me.ss)delete s.me.ss.by;return s};   // what a save from before the career stats looks like
 
 const tests={
+  'injury: what it is, how long, how many matches and when he is back, and the return date holds while he is out':()=>{
+    const{G,st}=new Function(js+'\nreturn{G:GAME,st:()=>ST}')();G.start({name:'Hurt',nat:'England',pos:'ST',tier:3,seed:'chase'});toPro(G);
+    let n=0;while(n++<80&&st().si<3){const p=G.view('pending');if(p)answer(G,p,stay);else G.act('next')}
+    st().me.inj=6;st().me.hurt='Torn hamstring';const a=G.view('season').injury;
+    assert.match(a.detail,/^About \d+ weeks? · \d+ match(es)? · back around \w{3} \d+ \w{3}$/);assert.equal(a.title,'Torn hamstring');
+    let p=G.view('pending');if(p)answer(G,p,stay);G.act('next');const b=G.view('season').injury;if(b)assert.equal(b.id,a.id);
+    st().me.inj=0;assert.equal(G.view('season').injury,null);
+  },
   'feats: the debut and the trophies each have an id that stays':()=>{
     const G=engine();G.start({name:'Feat',nat:'England',pos:'ST',tier:3,seed:'chase'});assert.deepEqual(G.view('season').feats,[]);
     toPro(G);for(let i=0;i<400&&!G.view('season').feats.some(f=>f.id==='debut');i++){const p=G.view('pending');if(p)answer(G,p,stay);else G.act('next')}
