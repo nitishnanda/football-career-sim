@@ -171,7 +171,7 @@ const canSwitch=(x,pos)=>{if(x.pos==='CM'&&(pos==='AM'||pos==='DM'))return true;
 /* What a market value (EUR m) says about a rating. Values were much lower in the past: in 2013 the tenth most valuable player was worth 45, in 2026 130. So in a season
    with real squads a player gets the rating that his place among the players of the five top divisions has in a 2026 start (TOPR: place, rating).
    Careers from before this (no ST.hs) keep the old scale, or his own overall would fall behind everyone else's. */
-const TOPR=[[1,91],[3,89],[10,86],[20,84],[50,82],[100,79.5],[200,77],[300,75],[500,73],[800,70],[1200,66.3],[1600,63.3],[2000,61]];
+const TOPR=[[1,92],[3,89],[10,86],[20,84],[50,82],[100,79.5],[200,77],[300,75],[500,73],[800,70],[1200,66.3],[1600,63.3],[2000,61]];
 const rawRating=(v,age,pos)=>65+.9*Math.log(Math.max(v,.05)/5)/.155-Math.max(0,24-age)*.9+(pos==='GK'?3:0);
 const _VS={};
 function valScale(y){
@@ -179,11 +179,31 @@ function valScale(y){
   const a=Object.values(REAL.hist[y]).flatMap(c=>c.p.filter(p=>p[4]>0).map(p=>rawRating(p[4],y-p[2],p[1]))).sort((x,z)=>z-x);
   return _VS[y]=TOPR.filter(([r])=>r<=a.length).map(([r,t])=>[a[r-1],t]);
 }
-function valRating(v,age,pos,y=ST.season){
-  const r=rawRating(v,age,pos);if(!ST.hs||!REAL.hist||!REAL.hist[y])return r;
+// a rating on the old scale (raw value) on the scale of season y
+function eraRating(r,y){
   const S=valScale(y),i=S.findIndex(([a])=>r>=a);
   if(i<=0){const[a,t]=S[i?S.length-1:0];return t+r-a}
   const[a,ta]=S[i-1],[b,tb]=S[i];return tb+(ta-tb)*(r-b)/(a-b||1);
+}
+function valRating(v,age,pos,y=ST.season){
+  const r=rawRating(v,age,pos);return ST.hs&&REAL.hist&&REAL.hist[y]?eraRating(r,y):r;
+}
+// the all-time greats in their great years: never rated below this, whatever their price that summer. Nobody else is lifted
+const GREATS={'Lionel Messi':[2013,2019,94],'Cristiano Ronaldo':[2013,2018,93]};
+const greatOvr=(n,y=ST.season)=>{const g=GREATS[n];return g&&y>=g[0]&&y<=g[1]?g[2]:0};
+/* A career from the past saved before ratings followed their season (no ST.hs): everybody, me included, moves to that scale by the same rule, so who is above whom stays.
+   What is already history (my season rows) is left as it was. */
+function toEraScale(){
+  const S=ST,me=S.me;if(S.hs||S.yr0+8>LAST_HIST||!REAL.hist)return false;
+  const y=Math.min(S.season,LAST_HIST),to=v=>clamp(Math.round(eraRating(v,y)),25,97);
+  for(const p of S.W.pl){
+    if(!p)continue;const o=Math.max(to(p.ovr),greatOvr(p.n)),d=o-p.ovr;
+    p.pa+=d/fOf(p,p.age);p.ovr=o;if(p.pk!=null)p.pk=Math.max(o,p.pk+d);if(p.o0!=null)p.o0+=d;p.ovf=null;
+  }
+  for(const c of S.W.clubs.concat(S.X?S.X.clubs.filter(Boolean):[])){for(const k of['base','b0','bs'])if(c[k]!=null)c[k]=eraRating(c[k],y);c._bp=null;c._av=null}
+  const d=to(me.ovr)-me.ovr;me.pa+=d/fOf(me,me.age);me.base+=d;for(const k in me.amax||{})me.amax[k]=Math.min(99,me.amax[k]+d);
+  S.hs=1;S.W.q0=S.W._q=topDist();S.W._qs=S.season;
+  return true;
 }
 // the level of a real squad of the past: its best 14 by value
 const realBase=(L,y=ST.season)=>avgOf(L.map(([,pos,by,,v])=>valRating(v,y-by,pos,y)).sort((a,b)=>b-a).slice(0,14));
@@ -209,7 +229,7 @@ function addReal(g,c,list){
       if(x.v>0)ovr=clamp(valRating(x.v,x.age,pos),c.base-14,c.base+14);
       // recent real performance (average match rating against his position, shrunk by minutes) moves the rating
       if(x.pf!=null)ovr=clamp(ovr+clamp(x.pf,-3,3)*2.2,c.base-16,c.base+16);
-      ovr=Math.round(clamp(ovr,38,95));
+      ovr=Math.max(Math.round(clamp(ovr,38,95)),ST.hs?greatOvr(x.n):0);
       // potential: young players only keep the nominal growth if their real performances back it up
       let pa,gm;
       if(x.age<24){const rel=x.evm/(x.evm+600);gm=clamp(.8+.3*(x.pf||0)*rel-(x.evm<300?.1:0),.3,1.2);pa=Math.min(96,ovr/fAge(x.age,pos,null,[pkShiftOf(x.n),tkShiftOf(x.n),iqShiftOf(x.n)]))}
