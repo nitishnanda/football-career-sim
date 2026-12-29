@@ -75,7 +75,7 @@ function tourSlot(s){
     addMsg('national',nm+(T.q?': squad named':': failed to qualify'),T.q?me.nat+' head into the '+nm+' with you in the squad.':me.nat+' missed out on the '+nm+'.');
   }
   if(!T.alive)return null;
-  const names=Object.keys(NSTR).filter(n=>n!==me.nat),ko=s.r>=3,final=tourRounds(t)-1;
+  const names=Object.keys(NSTR).filter(n=>n!==me.nat),ko=s.r>=3,final=ST.slots.filter(x=>x.t==='tour').length-1;   // counted: a World Cup begun in an older save keeps its seven
   const on=ko?g.pick(names.sort((a,b)=>NSTR[b]-NSTR[a]).slice(0,12)):g.pick(names);
   const lab=nm+' · '+(ko?['Round of 32','Round of 16','Quarter-final','Semi-final','Final'].slice(final===7?0:1)[s.r-3]:'Group match '+(s.r+1));
   const{res,rep}=natMatch(ST.season+'|tour'+s.r,me.nat,on,lab,true,ko);
