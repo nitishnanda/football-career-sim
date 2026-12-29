@@ -64,6 +64,12 @@ for(let n=0;n<N;n++){
   }
   assert.ok(sent>6);
 }
+// so few countries to fill from that one of them would pass eight in the Europa Conference League. Eight groups keep a country apart, so it must not
+{
+  const{ev,st}=engine();ev(`newCareer({name:'A',pos:'ST',nat:'England',seed:'apart0',startYear:2022});ST.me.cl=0;setupSeason()`);
+  ev(`for(const c of xClubs())if(c.lg==='Portugal')c.lg='Turkey'`);ev('setupSeason()');
+  for(const k in st().eu){const c={};for(const id of st().eu[k].teams){const n=ev(`club(${id}).lg`);c[n]=(c[n]||0)+1}assert.ok(Math.max(...Object.values(c))<=st().eu[k].grp.length,k+' '+JSON.stringify(c))}
+}
 // what the app and the website show in the years of the groups: a table each, who goes through, and his own club wherever it is
 {
   const{G,ev,st}=engine();G.start({name:'Groups',nat:'England',pos:'ST',tier:3,seed:'shown2',startYear:2013});const said=new Set(),notes=new Set();let n=0,down=0;
