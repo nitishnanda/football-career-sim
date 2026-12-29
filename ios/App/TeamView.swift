@@ -18,11 +18,11 @@ struct TeamView: View {
                         Card { Text(team.empty ?? "") }
                     } else {
                         if team.inYouth {
-                            Picker("Team", selection: $firstTeam) { Text("U18s").tag(false); Text("First team").tag(true) }
+                            Picker("Team", selection: $firstTeam.animation(.easeInOut(duration: 0.2))) { Text("U18s").tag(false); Text("First team").tag(true) }
                                 .pickerStyle(.segmented)
                                 .controlSize(.large)
                         }
-                        Picker("Show", selection: $part) { ForEach(Part.allCases, id: \.self) { Text($0.rawValue) } }
+                        Picker("Show", selection: $part.animation(.easeInOut(duration: 0.2))) { ForEach(Part.allCases, id: \.self) { Text($0.rawValue) } }
                             .pickerStyle(.segmented)
                             .controlSize(.large)
                         switch part {

@@ -38,7 +38,7 @@ struct SeasonView: View {
             }
             .environment(\.flat, true)
             // what comes and goes with the state of the season fades, and the rest moves up for it
-            .animation(still ? nil : .easeInOut(duration: 0.3), value: [engine.season?.phase, engine.season?.pending, engine.season?.callUp])
+            .animation(still ? nil : .easeInOut(duration: 0.3), value: [engine.season?.phase, engine.season?.pending, engine.season?.callUp, engine.season?.last?.title, engine.season?.check?.text, engine.season?.injury?.id, engine.note, engine.sim == nil ? nil : "sim"])
         }
     }
 }

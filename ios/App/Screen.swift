@@ -65,6 +65,7 @@ struct Loaded<Value: Decodable & Sendable, Content: View>: View {
     @ViewBuilder let content: (Value) -> Content
     @State private var value: Value?
     @State private var problem: String?
+    @Environment(\.accessibilityReduceMotion) private var still
 
     private struct Key: Equatable { var revision: Int; var params: [String: String] }
 
@@ -72,6 +73,7 @@ struct Loaded<Value: Decodable & Sendable, Content: View>: View {
         VStack(alignment: .leading, spacing: 28) {
             if let value { content(value) } else if let problem { Text(problem).foregroundStyle(Theme.secondary) }
         }
+        .animation(still ? nil : .easeOut(duration: 0.2), value: value == nil)   // the page fades in rather than appearing
         .task(id: Key(revision: engine.revision, params: params)) {
             do { value = try await engine.view(name, params); problem = value == nil ? missing : nil } catch { value = nil; problem = "\(error)" }
         }

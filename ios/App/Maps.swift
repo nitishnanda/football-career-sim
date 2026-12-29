@@ -10,7 +10,7 @@ struct ShotMap: View {
     var body: some View {
         Card(title: "Shot map", inset: .rows) {
             if shots.shots.isEmpty { Text("No shots yet this season").foregroundStyle(Theme.secondary).frame(minHeight: 48) } else {
-                Picker("Shots", selection: $kind) { ForEach(shots.groups, id: \.key) { Text($0.label).tag($0.key) } }
+                Picker("Shots", selection: $kind.animation(.easeInOut(duration: 0.2))) { ForEach(shots.groups, id: \.key) { Text($0.label).tag($0.key) } }
                     .pickerStyle(.segmented)
                     .controlSize(.large)
                     .padding(.top, 16)

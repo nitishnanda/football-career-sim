@@ -35,7 +35,7 @@ struct LeagueView: View {
                             Text(league.when.stacked(textSize)).accessibilityLabel(league.when).font(.subheadline).foregroundStyle(Theme.secondary)
                         }
                     }
-                    Picker("Show", selection: $part) { ForEach(parts, id: \.self) { Text($0.rawValue) } }
+                    Picker("Show", selection: $part.animation(.easeInOut(duration: 0.2))) { ForEach(parts, id: \.self) { Text($0.rawValue) } }
                         .pickerStyle(.segmented)
                         .controlSize(.large)
                     VStack(alignment: .leading, spacing: 28) {

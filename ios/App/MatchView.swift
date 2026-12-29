@@ -13,7 +13,7 @@ struct MatchPage: View {
     @ViewBuilder private var parts: some View {
         PageTitle(title: "Match report")
         ScoreCard(match: match.score)
-        Picker("Show", selection: $part) { ForEach(Part.allCases, id: \.self) { Text($0.rawValue) } }
+        Picker("Show", selection: $part.animation(.easeInOut(duration: 0.2))) { ForEach(Part.allCases, id: \.self) { Text($0.rawValue) } }
             .pickerStyle(.segmented)
             .controlSize(.large)
         switch part {
