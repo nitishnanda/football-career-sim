@@ -35,6 +35,16 @@ struct CareerContent: View {
             }
         }
         .onChange(of: career.seasons.first?.season) { picked = nil }
+        if !career.rivals.isEmpty {
+            Card(title: "Rivals", inset: .rows) {
+                ForEach(Array(career.rivals.enumerated()), id: \.element.id) { at, rival in
+                    LinkRow(page: .player(id: rival.id, name: rival.name), title: rival.name, note: "\(rival.club) · \(rival.age) · \(rival.goals) goal\(rival.goals == 1 ? "" : "s"), \(rival.assists) assist\(rival.assists == 1 ? "" : "s") this season",
+                            value: "\(rival.ovr)", first: at == 0, spoken: "\(rival.name), \(rival.club), age \(rival.age), overall \(rival.ovr)", identifier: "rival") {
+                        ClubBadge(name: rival.club, clubId: rival.clubId, size: 40)
+                    }
+                }
+            }
+        }
         Chase(title: "To chase", chase: career.chase.filter { !$0.broken })
         Chase(title: "Records broken", chase: career.chase.filter(\.broken))
         Trophies(trophies: career.trophies)

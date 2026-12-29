@@ -69,6 +69,7 @@ import UIKit
             + line.map { "\($0.season), age \($0.age), overall \($0.ovr ?? 0)" }
             + ["\(now.season), age \(now.age), .+, \(counted), (rating [\\d.]+|no rating)(\\. Won .+)?", "Season by season", "(Show, )?Appearances"]
             + line.map { "\($0.season): \\d+ Appearances" }
+            + (career.rivals.isEmpty ? [] : ["Rivals"] + career.rivals.map { "\($0.name), \($0.club), age \($0.age), overall \($0.ovr)" })
             + chase(career, "To chase", broken: false) + chase(career, "Records broken", broken: true)
             + ["Trophies"] + (grid.isEmpty ? ["Nothing won yet"] : grid)
             + ["Your game", "When you peak"] + career.attributes.map { "\($0.label): \\d+" + ($0.parts.isEmpty ? "" : ", collapsed") }
@@ -87,6 +88,7 @@ import UIKit
         let engine = try await engine(), real = try #require(try await engine.view("career") as CareerData?)
         var child = real, first = real, hurt = real
         child.seasons = real.seasons.filter { $0.ovr == nil }
+        child.rivals = []   // the game gives him none before the first team
         var read = try await reading(engine, child, largestText: largestText)
         #expect(read.contains("No overall yet, You get one with the U18s, at 15."), "\(read)")
         #expect(!read.contains { $0.contains(", overall ") }, "a child has no line")

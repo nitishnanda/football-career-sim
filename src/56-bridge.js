@@ -582,6 +582,12 @@ const GAME=(()=>{
     return L.reverse();
   }
 
+  // this season's rivals. Chosen as the season begins; before that has happened (a mid-season promotion, an old save) they are worked out without being kept
+  function rivals(){
+    const rv=ST.me.rv;if(ST.phase!=='play')return[];
+    return(rv&&rv.s===ST.season&&rv.n.length?rv.n:pickRivals(rv&&rv.n)).map(n=>ST.W.pl.find(p=>p&&p.cl>=0&&p.n===n)).filter(Boolean)
+      .map(p=>({id:p.id,name:p.n,club:club(p.cl).name,clubId:logo(club(p.cl).name),age:p.age,ovr:p.ovr,apps:p.ap,goals:p.g,assists:p.a}));
+  }
   // what he was worth at the end of each season and is now. A season played before this was kept has no point: nothing is made up
   function values(){
     const me=ST.me,L=me.rows.filter(r=>!r.youth&&r.v!=null).map(r=>({season:r.s,v:r.v}));
@@ -675,7 +681,7 @@ const GAME=(()=>{
       ovr:me.ovr,peak:me.peak,style:style(me),value:fmtM(worth(me)),peaks:peaks(me),   // peak is the best rating so far
       attributes:groups().map(([k,l])=>({key:k,label:KL[k],value:A[k],parts:l.map(j=>({key:j,label:SL[j],value:me.sub[j]}))})),
       curve:ages.map(([age,x])=>({age,ability:Math.round(x/top*100)})),   // per cent of his own best, so it does not give away his hidden potential
-      contract:{until:me.ct?me.ct.exp:null,wage:me.ct?me.ct.w:null,free:pend()==='offers'&&!!me.ct&&me.ct.exp<=ST.season+1},moves:moves(),values:values(),   // free: the contract has run out this summer
+      contract:{until:me.ct?me.ct.exp:null,wage:me.ct?me.ct.w:null,free:pend()==='offers'&&!!me.ct&&me.ct.exp<=ST.season+1},moves:moves(),values:values(),rivals:rivals(),   // free: the contract has run out this summer
       trophies:T,keeper:keeper(),chase:chase(cs.total),club:Object.assign({since:cs.since},cs.total),country:{name:me.nat,badge:logo(me.nat),caps:me.caps,goals:me.ig,assists:me.ina||0,cleanSheets:ns.total.cleanSheets,avg:ns.total.avg,since:ns.since,
         status:ST.phase!=='play'?null:me.nr==='starter'?'First choice':me.nr==='squad'?'In the squad':me.age<16?'Not eligible yet':'Not selected'},seasons:rows};
   }

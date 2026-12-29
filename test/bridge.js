@@ -33,7 +33,7 @@ const SHAPE={
     rounds:[{round:'n',name:'s'}],matches:[{round:'n',name:'s',date:'s',home:'s',homeId:'n?',homeNo:'n',away:'s',awayId:'n?',awayNo:'n',hg:'n?',ag:'n?',pens:'b',note:'s?',played:'b',me:'b'}],matchNote:'s?',
     leaders:{goals:'L',assists:'L',rating:'L',mine:['?',{goals:['?',{id:'n?',name:'s',club:'s',clubId:'n?',value:'n',me:'b',rank:'n'}],assists:['?',{id:'n?',name:'s',club:'s',clubId:'n?',value:'n',me:'b',rank:'n'}]}]},
     cups:[{name:'s',rows:[{title:'s',text:'s?',value:'s',club:['?',{id:'n',name:'s'}]}],draw:['?',{name:'s',round:'s?',ties:[{home:'s',homeId:'n?',homeNo:'n',away:'s',awayId:'n?',awayNo:'n',hg:'n?',ag:'n?',pens:'b',note:'s?',played:'b',winner:'s?',me:'b'}]}]}],race:'M',young:'M',cupNames:[{country:'s',names:['s']}]},
-  career:{when:'s',name:'s',about:'s',position:'s',injured:'s?',moves:[{season:'s',from:'s',to:'s',kind:'s',fee:'s?'}],values:[{season:'s',amount:'n',text:'s'}],ovr:'n',peak:'n',style:'s?',value:'s',peaks:[{key:'s',label:'s',from:'n',to:'n'}],attributes:[{key:'s',label:'s',value:'n',parts:[{key:'s',label:'s',value:'n'}]}],curve:[{age:'n',ability:'n'}],chase:[{title:'s',broken:'b',detail:'s',mine:'n',target:'n'}],contract:{until:'n?',wage:'n?',free:'b'},
+  career:{when:'s',name:'s',about:'s',position:'s',injured:'s?',moves:[{season:'s',from:'s',to:'s',kind:'s',fee:'s?'}],values:[{season:'s',amount:'n',text:'s'}],rivals:[{id:'n',name:'s',club:'s',clubId:'n?',age:'n',ovr:'n',apps:'n',goals:'n',assists:'n'}],ovr:'n',peak:'n',style:'s?',value:'s',peaks:[{key:'s',label:'s',from:'n',to:'n'}],attributes:[{key:'s',label:'s',value:'n',parts:[{key:'s',label:'s',value:'n'}]}],curve:[{age:'n',ability:'n'}],chase:[{title:'s',broken:'b',detail:'s',mine:'n',target:'n'}],contract:{until:'n?',wage:'n?',free:'b'},
     trophies:[{key:'s',name:'s',kind:'s',count:'n',won:[{league:'s?',seasons:['s']}]}],keeper:'b',club:Object.assign({since:'s?'},LINE),country:{name:'s',badge:'n?',caps:'n',goals:'n',assists:'n',cleanSheets:'n?',avg:'n?',since:'s?',status:'s?'},
     seasons:[{trophies:[{key:'s',name:'s',kind:'s',league:'s?'}],stats:['?',[{label:'s',value:'s'}]],season:'s',age:'n',club:'s',clubId:'n?',apps:'n',goals:'n',assists:'n',cleanSheets:'n?',avg:'n?',ovr:'n?',youth:'b',loan:'b',groups:['?',[{name:'s?',rows:[LINE]}]]}]},
   winners:{names:['s'],rows:[{season:'s',winner:'s',club:'s?',me:'b',clubId:'n?',title:'s?'}],cup:['?',{name:'s',rows:[{title:'s',text:'s?',value:'s',club:['?',{id:'n',name:'s'}]}],draw:['?',{name:'s',round:'s?',ties:[{home:'s',homeId:'n?',homeNo:'n',away:'s',awayId:'n?',awayNo:'n',hg:'n?',ag:'n?',pens:'b',note:'s?',played:'b',winner:'s?',me:'b'}]}]}]},
@@ -190,6 +190,16 @@ const tests={
     assert.ok(m.seasons[0].matches.some(x=>x.report),'the latest have their report');
     delete st().me.log;assert.equal(G.load(G.save()),true);const o=G.view('matches');
     assert.ok(o.from);assert.ok(o.seasons.length<=1,'only this season');
+  },
+  'rivals: real players of my position, age and level, never far above me, and looking changes nothing':()=>{
+    const{G,st}=new Function(js+'\nreturn{G:GAME,st:()=>ST}')();G.start({name:'Rival',nat:'England',pos:'ST',tier:3,seed:'chase',startYear:'2013'});toPro(G);
+    let n=0,seen=0;while(n++<600&&st().me.role==='youth'){const p=G.view('pending');if(p)answer(G,p,stay);else if(G.view('season').promotion)G.act('promo');else G.act('next')}
+    for(let y=0;y<4;y++){
+      const me=st().me,before=G.save(),r=G.view('career').rivals;assert.equal(G.save(),before);
+      for(const x of r){const p=st().W.pl[x.id];assert.ok(!p.fk&&p.pos===me.pos&&Math.abs(x.age-me.age)<=3&&x.ovr<=me.ovr+6,x.name+' '+x.ovr+' v '+me.ovr)}
+      seen+=r.length;const s=st().season;let k=0;while(k++<400&&st().season===s){const p=G.view('pending');if(p)answer(G,p,stay);else G.act('ssn')}
+    }
+    assert.ok(seen>0,'no rival in four seasons');
   },
   'feats: the debut and the trophies each have an id that stays':()=>{
     const G=engine();G.start({name:'Feat',nat:'England',pos:'ST',tier:3,seed:'chase'});assert.deepEqual(G.view('season').feats,[]);

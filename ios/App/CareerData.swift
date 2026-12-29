@@ -12,6 +12,7 @@ struct CareerData: Decodable, Sendable {
     }
     /// A record or a round number he is on the way to, or has passed.
     struct Chase: Decodable, Sendable { var broken: Bool; var title: String; var detail: String; var mine: Int; var target: Int }
+    struct Rival: Decodable, Sendable { var id: Int; var name: String; var club: String; var clubId: Int?; var age: Int; var ovr: Int; var apps: Int; var goals: Int; var assists: Int }
     struct Value: Decodable, Sendable { var season: String; var amount: Double; var text: String }
     struct Move: Decodable, Sendable {
         var season: String; var from: String; var to: String
@@ -80,6 +81,8 @@ struct CareerData: Decodable, Sendable {
     var moves: [Move]
     /// Oldest first: the end of each senior season kept so far, then now. Amount is in millions.
     var values: [Value]
+    /// Real players on his road this season.
+    var rivals: [Rival]
     /// The biggest first.
     var trophies: [Trophy]
     var chase: [Chase]
