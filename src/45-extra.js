@@ -70,6 +70,8 @@ function natMatch(rk,own,opp,lab,neutral,ko){
 // who my country plays: in a break by the week, in a tournament from the draws g of its round. The screens name the same side the match engine will pick
 const intOpp=w=>R(ST.seed+'|L|int|'+ST.season+'|int'+w).pick(Object.keys(NSTR).filter(n=>n!==ST.me.nat));
 function tourOpp(s,g){const names=Object.keys(NSTR).filter(n=>n!==ST.me.nat);return g.pick(s.r>=3?names.sort((a,b)=>NSTR[b]-NSTR[a]).slice(0,12):names)}
+// "Group match 2", "Quarter-final": what week r of a tournament with that many weeks is
+const tourRound=(r,weeks)=>r<3?'Group match '+(r+1):['Round of 32','Round of 16','Quarter-final','Semi-final','Final'].slice(weeks===8?0:1)[r-3];
 function tourSlot(s){
   const me=ST.me,t=tourOf(ST.season),y=t.y,nm=t.name,T=ST.tour=ST.tour||{q:null,alive:true,pts:0,gd:0},g=R(ST.seed+'|L|tour|'+y+'|'+s.r);
   if(s.r===0){
@@ -79,7 +81,7 @@ function tourSlot(s){
   }
   if(!T.alive)return null;
   const ko=s.r>=3,final=ST.slots.filter(x=>x.t==='tour').length-1,on=tourOpp(s,g);   // the weeks counted: a World Cup begun in an older save keeps its seven
-  const lab=nm+' · '+(ko?['Round of 32','Round of 16','Quarter-final','Semi-final','Final'].slice(final===7?0:1)[s.r-3]:'Group match '+(s.r+1));
+  const lab=nm+' · '+tourRound(s.r,final+1);
   const{res,rep}=natMatch(ST.season+'|tour'+s.r,me.nat,on,lab,true,ko);
   if(!ko){
     T.pts+=res.hg>res.ag?3:res.hg===res.ag?1:0;T.gd+=res.hg-res.ag;

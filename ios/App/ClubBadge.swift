@@ -27,29 +27,31 @@ struct ClubBadge: View {
     let name: String
     let clubId: Int?
     var size: CGFloat = 52
+    /// The id is of a competition, not of a team.
+    var league = false
 
     /// ShowLogos in Info.plist, set by SHOW_LOGOS in project.yml. On for personal builds; an App Store build must turn it off (SHOW_LOGOS=NO).
     static let showLogos = Bundle.main.object(forInfoDictionaryKey: "ShowLogos") as? String == "YES"
 
     var body: some View {
         ZStack {
-            Circle().fill(Theme.fill)
-            if let url = Self.logo(clubId) {
+            Circle().fill(league && clubId != nil ? Color.white : Theme.fill)   // most competitions draw theirs dark
+            if let url = Self.logo(clubId, league: league) {
                 if let picture = Badges.shared.pictures[url] { Image(uiImage: picture).resizable().scaledToFit().padding(size * 0.15) } else if Badges.shared.missing.contains(url) { letters }
             } else { letters }
         }
-        .task(id: clubId) { await Badges.shared.load(Self.logo(clubId)) }
+        .task(id: clubId) { await Badges.shared.load(Self.logo(clubId, league: league)) }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
     }
 
     private var letters: some View {
-        Text(Self.initials(name)).font(.system(size: size * 0.29, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
+        Text(Self.initials(name)).foregroundStyle(league && clubId != nil ? Color.black : .white).font(.system(size: size * 0.29, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
     }
 
-    static func logo(_ clubId: Int?, show: Bool = ClubBadge.showLogos) -> URL? {
+    static func logo(_ clubId: Int?, league: Bool = false, show: Bool = ClubBadge.showLogos) -> URL? {
         guard show, let clubId else { return nil }
-        return URL(string: "https://media.api-sports.io/football/teams/\(clubId).png")
+        return URL(string: "https://media.api-sports.io/football/\(league ? "leagues" : "teams")/\(clubId).png")
     }
 
     /// "Arsenal" is ARS, "Nottingham Forest" is NF. A youth team wears its club's badge.

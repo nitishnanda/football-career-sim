@@ -67,8 +67,8 @@ struct RootView: View {
         .modifier(Messages(active: engine.sheet == nil || (covered && engine.sheet != .create)))
         .task(id: engine.season?.ahead) { await Badges.shared.load(ahead: engine.season?.ahead ?? []) }
         .sensoryFeedback(trigger: engine.finished) { $1.shone ? .success : .impact(weight: .light) }
-        .overlay { if let moment = engine.moment { BreakMoment(moment: moment).transition(.opacity) } }
-        .animation(.easeInOut(duration: 0.25), value: engine.moment)
+        .overlay { if let moment = engine.moment { CompetitionMoment(moment: moment).transition(.opacity) } }
+        .animation(.easeInOut(duration: 0.3), value: engine.moment)
         .environment(\.look, look)
     }
 }
@@ -109,16 +109,18 @@ extension Engine {
 struct NextMatchBar: View {
     @Environment(Engine.self) private var engine
     @Environment(\.tabViewBottomAccessoryPlacement) private var placement
+    @Environment(\.accessibilityReduceMotion) private var still
     let textSize: DynamicTypeSize   // from outside the bar, because iOS 26 limits it in here
 
     var body: some View {
         HStack(spacing: 10) {
             HStack(spacing: 10) {
-                if let next, next.oppId != nil, !textSize.isAccessibilitySize { ClubBadge(name: next.opp, clubId: next.oppId, size: 34) }
+                if let next, let id = next.intl.map(\.oppId) ?? next.oppId, !textSize.isAccessibilitySize { ClubBadge(name: next.intl?.opp ?? next.opp, clubId: id, size: 34).id(id).transition(.opacity) }
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(title).font(.subheadline.weight(.semibold)).lineLimit(roomy ? 1 : 2)
-                    if roomy { Text(detail).font(.footnote).lineLimit(1) }
+                    Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    if !textSize.isAccessibilitySize { Text(detail).font(.footnote).lineLimit(1) }
                 }
+                .contentTransition(.opacity)
                 .foregroundStyle(.white)
                 .minimumScaleFactor(0.2)   // the bar has a fixed height: the text grows until it is full, and is never cut off
                 .frame(maxWidth: .infinity, maxHeight: Theme.tap, alignment: .leading)
@@ -152,10 +154,8 @@ struct NextMatchBar: View {
         .padding(.trailing, 4)
         .dynamicTypeSize(textSize)
         .background(Theme.card, in: .capsule)   // or the list shows through the glass, behind the text
+        .animation(still ? nil : .easeInOut(duration: 0.35), value: title + detail)
     }
-
-    /// Whether there is room for the second line.
-    private var roomy: Bool { placement != .inline && !textSize.isAccessibilitySize }
 
     private var canPlay: Bool { engine.canPlay }
 
@@ -165,7 +165,7 @@ struct NextMatchBar: View {
     private var title: String {
         if engine.progress != nil { return "Playing the season" }
         guard let season = engine.season else { return engine.status == .ready ? "No career yet" : "Getting ready" }
-        if let next { return next.title }
+        if let next { return next.headline }
         if season.pending != nil { return "Decision waiting" }
         return season.phase == "play" ? "End of the season" : season.player.name
     }
@@ -173,7 +173,7 @@ struct NextMatchBar: View {
     private var detail: String {
         if let progress = engine.progress { return progress.formatted(.percent.precision(.fractionLength(0))) }
         guard let season = engine.season else { return "Football Career" }
-        if let next { return "Next · " + next.round }
+        if let next { return [next.name, next.round].compactMap(\.self).filter { !$0.isEmpty }.joined(separator: " · ") }
         if season.pending != nil { return "Game on hold" }
         return season.phase == "play" ? "Play on to finish it" : season.when
     }
@@ -190,50 +190,47 @@ struct NextMatchBar: View {
     }
 }
 
-/// The full screen for a moment when he goes away with his country, and a smaller card on the way back. It leaves by itself, and a tap skips it.
-private struct BreakMoment: View {
+/// The full screen for a moment when the next match is in another competition. It leaves by itself, except under VoiceOver, and a tap skips it.
+private struct CompetitionMoment: View {
     @Environment(Engine.self) private var engine
-    let moment: Engine.Moment
+    @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiced
+    let moment: Moment
+    @State private var there = false
 
     var body: some View {
-        Group {
-            switch moment {
-            case .away(let nat, let id, let opp, let comp):
-                VStack(spacing: 16) {
-                    ClubBadge(name: nat, clubId: id, size: 140)
-                    Text("International break").font(.largeTitle.bold())
-                    Text("\(nat) v \(opp)").font(.title2)
-                    Text(comp).foregroundStyle(Theme.secondary)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(.black)
-                .ignoresSafeArea()
-            case .back(let club, let id, let next):
-                VStack(spacing: 8) {
-                    ClubBadge(name: club, clubId: id, size: 64)
-                    Text("Back to \(club)").font(.title2.bold())
-                    Text(next).foregroundStyle(Theme.secondary)
-                }
-                .padding(24)
-                .background(Theme.card, in: .rect(cornerRadius: Theme.radius))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(.black.opacity(0.6))
-                .ignoresSafeArea()
+        ViewThatFits(in: .vertical) { inside; ScrollView { inside } }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.black)
+            .contentShape(.rect)
+            .onTapGesture { engine.moment = nil }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits([.isButton, .isModal])
+            .accessibilityHint("Closes")
+            .accessibilityAction { engine.moment = nil }
+            .accessibilityIdentifier("competition-moment")
+            .task(id: moment) {
+                there = false
+                withAnimation(still ? nil : .spring(duration: 0.5, bounce: 0.25)) { there = true }
+                AccessibilityNotification.ScreenChanged().post()
+                guard !voiced else { return }
+                try? await Task.sleep(for: .seconds(2))
+                if !Task.isCancelled { engine.moment = nil }
             }
+    }
+
+    private var inside: some View {
+        VStack(spacing: 14) {
+            Text(moment.lead).font(.headline).foregroundStyle(Theme.secondary)
+            ClubBadge(name: moment.badgeName, clubId: moment.badge, size: 132, league: moment.league)
+                .scaleEffect(there || still ? 1 : 0.6)
+            Text(moment.name).display(54, .largeTitle)
+            if !moment.round.isEmpty { Text(moment.round).font(.title3.weight(.semibold)) }
+            Text(moment.match).foregroundStyle(Theme.secondary)
         }
         .multilineTextAlignment(.center)
-        .padding(0)
-        .contentShape(.rect)
-        .onTapGesture { engine.moment = nil }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits([.isButton, .isModal])
-        .accessibilityHint("Closes")
-        .accessibilityAction { engine.moment = nil }
-        .accessibilityIdentifier("break-moment")
-        .task(id: moment) {
-            AccessibilityNotification.ScreenChanged().post()
-            try? await Task.sleep(for: .seconds(1.5))
-            if !Task.isCancelled { engine.moment = nil }
-        }
+        .padding(Theme.padding * 2)
+        .opacity(there || still ? 1 : 0)
+        .offset(y: there || still ? 0 : 24)
     }
 }

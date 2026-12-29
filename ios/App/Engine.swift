@@ -30,9 +30,12 @@ final class Engine: NSObject {
     private(set) var progress: Double?
     /// What came of the last action, in the engine's words. Shown until the next one.
     private(set) var note: String?
-    /// Set for a moment when the next match goes from club to country, or back.
+    /// Set for a moment when the next match is in another competition than the one before.
     var moment: Moment?
-    enum Moment: Equatable { case away(String, Int?, String, String), back(String, Int?, String) }
+    /// The competition of the last next match that was seen.
+    @ObservationIgnored private var competition: Moment.Competition?
+    /// The full-screen moments, which the screenshot demo and the UI tests leave out unless they ask for them.
+    @ObservationIgnored var moments = !Launch.demo || Launch.moments
     /// What the last Sim 3 or Sim 10 played.
     private(set) var sim: Sim?
     /// Goes up once when play, skip or a whole season is done, for the tap that is felt. Shone is a match on its own that I scored or assisted in.
@@ -130,7 +133,9 @@ final class Engine: NSObject {
                 var opened = saves.isEmpty
                 for text in saves where !opened { opened = try await call("load", ["text": text]) }
                 if !opened { message = "Your saved career could not be opened." }
+                competition = nil
                 try await refresh()
+                announce()
                 status = .ready
                 return
             } catch { problem = error.localizedDescription }
@@ -162,6 +167,7 @@ final class Engine: NSObject {
         await work {
             let _: GameState = try await self.call("start", player)
             self.sheet = nil
+            self.competition = nil
             try await self.changed()
             onStarted()
         }
@@ -170,15 +176,10 @@ final class Engine: NSObject {
     func act(_ name: String, _ value: Any? = nil) async {
         await work {
             let before = self.season?.last?.report
-            let abroad = self.season?.next?.intl != nil, was = self.season?.next != nil
             let state = try await self.send(name, value)
             self.note = state.note
             self.sim = state.sim
             try await self.changed()
-            // not while simming, where nobody is watching each match go by
-            if ["next", "blk"].contains(name), was, let next = self.season?.next, (next.intl != nil) != abroad {
-                self.moment = next.intl.map { .away($0.nat, $0.natId, $0.opp, $0.comp) } ?? .back(self.season?.player.club ?? "", self.season?.player.clubId, next.title)
-            }
             guard ["next", "blk", "sim"].contains(name), let last = self.season?.last, last.report != before else { return }
             self.finished = Finished(count: self.finished.count + 1, shone: name == "next" && last.goals + last.assists > 0)
         }
@@ -217,7 +218,7 @@ final class Engine: NSObject {
     func importCareer(_ text: String) async {
         await work {
             let ok: Bool = try await self.call("load", ["text": text])
-            if ok { try await self.changed() } else { self.message = "That file is not a career save." }
+            if ok { self.competition = nil; try await self.changed() } else { self.message = "That file is not a career save." }
         }
     }
 
@@ -248,7 +249,15 @@ final class Engine: NSObject {
     private func changed() async throws {
         let before = season?.pending
         try await refresh()
+        announce()
         keep(before)
+    }
+
+    /// Looks at the competition of the next match, and says so when it is not the one before. Not while a decision is waiting: it covers what comes after.
+    private func announce() {
+        guard let season, season.pending == nil, season.promotion == nil, let next = season.next, let now = Moment.Competition(next) else { return }
+        if moments, let competition, competition != now { moment = Moment(next: next, to: now, from: competition, club: season.player) }
+        competition = now
     }
 
     // MARK: - Saving

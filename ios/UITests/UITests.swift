@@ -30,7 +30,7 @@ final class UITests: XCTestCase {
             presses += 1
             XCTAssertLessThan(presses, 20, "stuck after \(played) matches")
             // the international break covers the screen for a moment, and a tap on it only closes it
-            XCTAssertTrue(app.descendants(matching: .any)["break-moment"].firstMatch.waitForNonExistence(timeout: 10))
+            XCTAssertTrue(app.descendants(matching: .any)["competition-moment"].firstMatch.waitForNonExistence(timeout: 10))
             if canPlay(app) {
                 let match = next()
                 XCTAssertTrue(match.hasPrefix("Play next match: "), match)

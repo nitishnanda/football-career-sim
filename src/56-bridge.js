@@ -11,6 +11,7 @@ const GAME=(()=>{
   const PEND={academy:'academy',train:'training',season:'offers'};
   const r2=x=>Math.round(x*100)/100,avg=(sum,n)=>n?r2(sum/n):null;
   const logo=n=>(REAL.logos&&REAL.logos[n.replace(/ U(18|21)$/,'')])||(REAL.nations&&REAL.nations[n])||null;   // a youth team wears its club's badge
+  const compLogo=n=>(REAL.comps&&REAL.comps[n])||null;
   const clubNo=n=>{const c=ST.W.clubs.concat(xClubs()).find(c=>c.name===n.replace(/ U(18|21)$/,''));return c?c.id:null};   // the game's own number, which opens the club's page. No two clubs share a name
   // my own match log files league games under a short name ("PL · Matchday 3"); the app always gets the full one
   const comp=c=>{const m=/^(.+)( · Matchday \d+)$/.exec(c),l=m&&LGN.find(x=>x.s===m[1]);return l?l.n+m[2]:c};
@@ -114,8 +115,13 @@ const GAME=(()=>{
   /* ---------- fixtures ---------- */
   // my club's next n matches. Only the next round of a cup has been drawn
   const upcoming=(n,yth)=>coming(n,yth).map(x=>x.f);
-  // the next match, with who his country meets when it is an international one
-  function nextUp(){const x=coming(1)[0];return x?Object.assign(x.f,{intl:x.k==='nat'?{nat:ST.me.nat,natId:logo(ST.me.nat),opp:x.on,oppId:logo(x.on),comp:x.comp||x.f.comp.split(' · ').pop()}:null}):null}
+  // the next match: which competition and round it is, with its badge, and who his country meets when it is an international one
+  function nextUp(){
+    const x=coming(1)[0];if(!x)return null;
+    const f=x.f,intl=x.k==='nat',[name,...rest]=f.comp.split(' · '),comp=intl?x.comp||rest.join(' · '):name;
+    return Object.assign(f,{kind:x.k,name:comp,round:intl?x.round||'International break':rest.join(' · '),badge:intl?null:compLogo(name),
+      intl:intl?{nat:ST.me.nat,natId:logo(ST.me.nat),opp:x.on,oppId:logo(x.on),comp}:null});
+  }
   // one line when a break comes before his next club match and he is not in the squad
   function leftOut(){
     const me=ST.me;if(ST.phase!=='play'||me.nr||me.role==='youth'||me.cl<0)return null;
@@ -129,7 +135,7 @@ const GAME=(()=>{
     for(let i=ST.si;i<ST.slots.length&&out.length<n;i++){
       const s=ST.slots[i];
       if(s.t==='int'){if(me.nr){add('nat',me.nat+' · International break',s.w,null,true,'International break');const f=out[out.length-1].f;f.oppId=logo(me.nat);f.neutral=true;out[out.length-1].on=intOpp(s.w);out[out.length-1].comp=breakName(INTW.indexOf(s.w),ST.season)}continue}
-      if(s.t==='tour'){if(me.nr&&!(ST.tour&&!ST.tour.alive)){const nm=tourOf(ST.season).name;add('nat',me.nat+' · '+nm,s.w,null,true,'International break');const f=out[out.length-1].f;f.oppId=logo(me.nat);f.neutral=true;out[out.length-1].on=tourOpp(s,R(ST.seed+'|L|tour|'+tourOf(ST.season).y+'|'+s.r))}continue}
+      if(s.t==='tour'){if(me.nr&&!(ST.tour&&!ST.tour.alive)){const nm=tourOf(ST.season).name;add('nat',me.nat+' · '+nm,s.w,null,true,'International break');const f=out[out.length-1].f;f.oppId=logo(me.nat);f.neutral=true;out[out.length-1].round=tourRound(s.r,ST.slots.filter(x=>x.t==='tour').length);out[out.length-1].on=tourOpp(s,R(ST.seed+'|L|tour|'+tourOf(ST.season).y+'|'+s.r))}continue}
       if(yth){const f=s.t==='yth'&&u18Match(s);if(f)add('yth','U18 League · Match '+f.n,s.w,f.o,f.h,f.o!=null?club(f.o).name+' U18':null);continue}
       if(s.t==='lg'&&s.w<=LGN[lg].md&&s.w<=leagueStop(lg)){const f=fixtures(lg)[s.w-1].find(x=>x[0]===me.cl||x[1]===me.cl),h=f[0]===me.cl;add('lg',LGN[lg].n+' · Matchday '+s.w,s.w,h?f[1]:f[0],h)}
       if(s.t==='cup'||s.t==='eu'||s.t==='po'&&s.r===0){const f=slotFixture(s,me.cl);if(f)add(s.t,f.c,s.w,f.o,f.h,null,f)}

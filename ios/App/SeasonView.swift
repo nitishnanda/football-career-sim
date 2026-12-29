@@ -4,6 +4,7 @@ import SwiftUI
 /// At the accessibility text sizes the parts that sit side by side go under each other instead.
 struct SeasonView: View {
     @Environment(Engine.self) private var engine
+    @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
         Screen(title: "Season", subtitle: engine.season?.when, titleMode: .inlineLarge, unread: engine.season?.unread) {
@@ -36,6 +37,8 @@ struct SeasonView: View {
                 }
             }
             .environment(\.flat, true)
+            // what comes and goes with the state of the season fades, and the rest moves up for it
+            .animation(still ? nil : .easeInOut(duration: 0.3), value: [engine.season?.phase, engine.season?.pending, engine.season?.callUp])
         }
     }
 }
@@ -96,7 +99,7 @@ private struct NextMatch: View {
                 layout {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(engine.progress.map { "Playing the season, " + $0.formatted(.percent.precision(.fractionLength(0))) } ?? "Next match").font(.footnote.weight(.semibold)).multilineTextAlignment(.leading).foregroundStyle(.secondary)   // straight on a Text it is half of the first colour
-                        Text(title).display(name: title, 46).multilineTextAlignment(.leading)
+                        Text(title).display(name: title, 46).multilineTextAlignment(.leading).contentTransition(.opacity)
                         Text(detail.whole(textSize)).font(.subheadline).multilineTextAlignment(.leading).foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -114,6 +117,8 @@ private struct NextMatch: View {
         .buttonStyle(Steady())
         .disabled(!engine.canPlay)
         .block(.play)
+        .transition(.opacity)
+        .animation(.easeInOut(duration: 0.35), value: title + detail)
         .onScrollVisibilityChange(threshold: 0.6) { inView = $0; tell() }
         .onAppear { there = true; tell() }
         .onDisappear { there = false; tell() }   // another page is on top
@@ -121,11 +126,12 @@ private struct NextMatch: View {
 
     private func tell() { engine.nextShown = there && inView }
 
-    private var title: String { next?.opp ?? "End of the season" }
+    private var title: String { next?.intl?.opp ?? next?.opp ?? "End of the season" }
 
     private var detail: String {
         guard let next else { return "Play on to finish it" }
-        return ((next.oppId == nil || next.neutral ? [] : [next.home ? "Home" : "Away"]) + [next.comp, next.date]).joined(separator: " · ")
+        let comp = next.intl.map { [$0.nat, $0.comp, next.round ?? ""].filter { !$0.isEmpty }.joined(separator: " · ") } ?? next.comp
+        return ((next.oppId == nil || next.neutral ? [] : [next.home ? "Home" : "Away"]) + [comp, next.date]).joined(separator: " · ")
     }
 }
 

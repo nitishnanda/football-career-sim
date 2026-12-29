@@ -20,7 +20,7 @@ struct FootballCareerApp: App {
 
 /// Launch options for screenshots and tests: -demo (a ready-made career that leaves the real one alone), -tab <name>, -query <text>
 /// -keeper (with -demo: a goalkeeper instead of a striker), -until <decision> (with -demo: stop at the first academy, training, offers, retire, reinvention, promotion or check-in, or u18 for the middle of his first season in the U18s), -career none or saved (with -demo:
-/// start with nothing, or with what the last demo left), -year <start> (with -demo: the season the career starts in) and -bench (with -demo: time some seasons, print the result and quit).
+/// start with nothing, or with what the last demo left), -year <start> (with -demo: the season the career starts in) -bench (with -demo: time some seasons, print the result and quit) and -moments (with -demo: show the full-screen moments).
 enum Launch {
     private static let args = ProcessInfo.processInfo.arguments
     private static func value(_ name: String) -> String? {
@@ -29,6 +29,7 @@ enum Launch {
 
     static let demo = args.contains("-demo")
     static let bench = args.contains("-bench")
+    static let moments = args.contains("-moments")
     static let keeper = args.contains("-keeper")
     static let tab = value("-tab").flatMap(AppTab.init(rawValue:)) ?? .season
     static let query = value("-query") ?? ""
