@@ -241,6 +241,18 @@ const tests={
     const{c,club}=addsUp(G,'youth'),r=c.seasons[0];assert.equal(r.youth,true);assert.deepEqual(r.groups.map(g=>[g.name,g.rows.map(x=>x.name)]),[[null,['U18 League']]]);
     const u=r.groups[0].rows[0];assert.ok(u.apps>5&&u.minutes>300&&u.won+u.drawn+u.lost===u.apps);assert.equal(club.total.apps,0);assert.deepEqual([club.sections,club.records],[[],[]]);
   },
+  'season review: my season against the last one, the vote with my place in it, and the offers after'(){
+    const G=engine();G.start({name:'Test Kid',nat:'England',pos:'ST',tier:1,seed:'recap'});toPro(G);let n=0,seen=0;
+    while(seen<3&&n++<900){const p=G.view('pending');
+      if(p&&p.type==='offers'&&p.recap.tiles.length===3){answer(G,p,stay);continue}
+      if(p&&p.type==='offers'){const r=plain(p,'recap').recap;seen++;
+        const c=G.view('career');assert.equal(c.values[c.values.length-1].text,c.value,'the graph and the contract screen differ');
+        assert.ok(r.headline&&r.vote,JSON.stringify(r));assert.deepEqual(r.tiles.slice(0,6).map(t=>t.label),['Apps','Starts','Minutes','Goals','Assists','Rating']);
+        if(seen>1)assert.ok(r.tiles.some(t=>t.change),'nothing compares with last season');
+        assert.ok(r.standing.some(x=>/Overall/.test(x.label))&&r.standing.some(x=>/value/i.test(x.label)),JSON.stringify(r.standing))}
+      if(p)answer(G,p,stay);else G.act('next')}
+    assert.equal(seen,3);
+  },
   'career stats: a goalkeeper has clean sheets and no scoring records'(){
     const G=engine();G.start({name:'Test Keeper',nat:'Spain',pos:'GK',tier:3,seed:'gk'});toPro(G);
     const{T,rec}=counted(G,7,stay),{c,club}=addsUp(G,'keeper');assert.ok(club.keeper&&c.keeper);assert.ok(club.total.apps>30&&club.total.cleanSheets>3,JSON.stringify(club.total));

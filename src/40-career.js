@@ -346,7 +346,7 @@ function giveAwards(newYear){
     const short=rows.filter(r=>(!A.age||r.age<=A.age)&&(!A.gk||r.pos==='GK')&&(!A.once||!ST.won.some(w=>w.k===A.k&&w.n===r.n))).slice(0,A.size);
     if(!short.length)continue;
     const w=short[0],mine=short.findIndex(r=>r.me)+1;
-    ST.won.push({k:A.k,t:A.name,y:A.y,s:lab,n:w.n,c:club(w.c).name,me:w.me?1:0});
+    ST.won.push({k:A.k,t:A.name,y:A.y,s:lab,n:w.n,c:club(w.c).name,me:w.me?1:0,r:mine});   // r: where I came on its shortlist, 0 if not on it
     addNews('aw',`${w.n} (${club(w.c).name}) wins the ${A.y} ${A.name}`);
     if(mine===1)out.aw.push(A.name);
     if(A.k==='bdo'){out.bdo=short;out.rank=mine;out.name=A.name;if(mine>1)out.aw.push(A.name+': #'+mine)}

@@ -6,23 +6,25 @@ struct DecisionSheet: View {
     @State private var choice: PendingData?   // stays as it was while the sheet closes
 
     var body: some View {
-        SheetFrame(title: choice?.title ?? "", intro: choice?.text, leave: "Decide later", main: main) { await engine.act(choice?.type == "academy" ? "sign" : "cont") } content: {
-            if let choice {
-                switch choice.type {
-                case "academy": Academies(choice: choice)
-                case "offers": SeasonEnd(choice: choice)
-                default: TrainingFocus(choice: choice)
-                }
-            }
+        Group {
+            if let choice, choice.type == "offers" { SeasonReview(choice: choice) } else { sheet }
         }
         .task(id: engine.revision) {
             do { if let new: PendingData = try await engine.view("pending") { choice = new } } catch { engine.message = error.localizedDescription }
         }
     }
 
+    private var sheet: some View {
+        SheetFrame(title: choice?.title ?? "", intro: choice?.text, leave: "Decide later", main: main) { await engine.act(choice?.type == "academy" ? "sign" : "cont") } content: {
+            if let choice {
+                if choice.type == "academy" { Academies(choice: choice) } else { TrainingFocus(choice: choice) }
+            }
+        }
+    }
+
     private var main: String? {
         switch choice?.type {
-        case nil, "offers": nil
+        case nil: nil
         case "academy": "Join this academy"
         default: "Continue"
         }
@@ -96,23 +98,13 @@ private struct TrainingFocus: View {
     }
 }
 
-private struct Stats: View {
-    let title: String
-    let stats: [PendingData.Stat]
-
-    var body: some View {
-        Card(title: title, inset: .rows) { ForEach(stats, id: \.label) { Row(label: $0.label, value: $0.value, first: $0.label == stats.first?.label) } }
-    }
-}
-
-/// The season that just ended, then what can happen next. The engine says which buttons each offer has.
-private struct SeasonEnd: View {
+/// What can happen next, the last step of the season review. The engine says which buttons each offer has.
+struct SeasonOffers: View {
     @Environment(Engine.self) private var engine
     let choice: PendingData
     @State private var accepting: PendingData.Option?
 
     var body: some View {
-        Stats(title: "Your season", stats: (choice.stats ?? []) + list("Trophies", choice.honours) + list("Awards", choice.awards))
         if let new = choice.reinvention { reinvention(new) }
         Card(title: "Before you choose", inset: .rows) {
             Row(label: "Decisions left", value: "\(choice.decisionsLeft ?? 0)", strong: true, first: true).accessibilityIdentifier("decisions-left")
@@ -137,22 +129,9 @@ private struct SeasonEnd: View {
             Button(retiring ? "Retire" : "Accept", role: retiring ? .destructive : nil) { Task { await engine.act("acc", offer.index) } }
             Button("Cancel", role: .cancel) {}
         } message: { _ in Text(retiring ? "This ends your playing career for good." : "The next season starts and your other offers are gone.") }
-        if let champions = choice.champions {
-            Card(title: "Champions", inset: .rows) { ForEach(champions, id: \.name) { Row(label: $0.name, value: $0.club, first: $0.name == champions.first?.name) } }
-        }
-        if let voted = choice.ballonDor, !voted.isEmpty {
-            Card(title: choice.ballonDorName ?? "Ballon d'Or", inset: .rows) {
-                ForEach(Array(voted.enumerated()), id: \.offset) { Row(label: "\($0 + 1)  \($1.name)", value: $1.club, strong: $1.me, first: $0 == 0) }
-            }
-        }
     }
 
     private var retiring: Bool { accepting?.kind == "retire" }
-
-    private func list(_ label: String, _ names: [String]?) -> [PendingData.Stat] {
-        guard let names, !names.isEmpty else { return [] }
-        return [.init(label: label, value: names.joined(separator: ", "))]
-    }
 
     private func reinvention(_ new: PendingData.Reinvention) -> some View {
         Card(title: new.title) {

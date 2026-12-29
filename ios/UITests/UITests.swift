@@ -316,6 +316,7 @@ final class UITests: XCTestCase {
                 toTop(app)
             }
             try shoot(app, name)
+            if what == "offers" { toOffers(app); try shoot(app, name + "-offers") }
 
             toTop(app)
             let top = app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.08))
@@ -338,9 +339,18 @@ final class UITests: XCTestCase {
         }
     }
 
+    /// Past the pages about the season, to what needs an answer.
+    @MainActor private func toOffers(_ app: XCUIApplication) {
+        let skip = app.buttons["skip-recap"].firstMatch
+        XCTAssertTrue(skip.waitForExistence(timeout: 10))
+        skip.tap()
+        XCTAssertTrue(skip.waitForNonExistence(timeout: 10))
+    }
+
     /// Presses the real buttons: advice, a counter, a rejection, then a move, with the outcome shown each time.
     @MainActor func testTheOffersSayWhatHappened() throws {
         let app = launch(["-until", "offers"], waitFor: "Decide later"), note = any(app, "note")
+        toOffers(app)
         func press(_ action: String) -> XCUIElement {
             let button = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", action)).firstMatch
             reach(app, button)
@@ -378,6 +388,7 @@ final class UITests: XCTestCase {
     /// Then the career is on one page, which is there again after the app was closed.
     @MainActor private func retiring(_ name: String, size: String) throws {
         let app = launch(["-until", "retire"], size: size, waitFor: "Decide later"), retire = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Retire'")).firstMatch
+        toOffers(app)
         reach(app, retire)
         retire.tap()
         XCTAssertTrue(app.alerts["Retire from football?"].waitForExistence(timeout: 5))
@@ -433,6 +444,7 @@ final class UITests: XCTestCase {
     @MainActor func testMoreAboutAnOffer() throws {
         for (name, size) in [("offer", Self.usual), ("offer-largest", Self.largest)] {
             let app = launch(["-until", "offers"], size: size, waitFor: "Decide later")
+            toOffers(app)
             let bid = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'more-' AND label CONTAINS 'Transfer to'")).firstMatch
             reach(app, bid)
             bid.tap()
@@ -456,6 +468,7 @@ final class UITests: XCTestCase {
 
     @MainActor func testClosingTheAppInTheMiddleOfADecision() {
         let app = launch(["-until", "offers"], waitFor: "Decide later")
+        toOffers(app)
         let advice = app.buttons["cons"].firstMatch
         reach(app, advice)
         advice.tap()
@@ -465,6 +478,7 @@ final class UITests: XCTestCase {
         app.terminate()
         let again = launch(["-career", "saved"], waitFor: "Decide later")
         XCTAssertTrue(again.staticTexts["2026/27 season review"].waitForExistence(timeout: 10))
+        toOffers(again)
         XCTAssertTrue(any(again, "decisions-left").waitForExistence(timeout: 10))
         XCTAssertEqual(any(again, "decisions-left").label, "Decisions left, 1")
     }
