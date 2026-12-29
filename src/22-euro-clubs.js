@@ -71,7 +71,16 @@ function euroField(big,won={}){
   // whoever won the Conference League plays in the Europa League, wherever he finished in his own league
   const cl=ST.eu&&ST.eu.uecl&&ST.eu.uecl.win;if(cl!=null&&club(cl)&&!out.ucl.includes(cl)&&!out.uel.includes(cl)){out.uel.push(cl);if(out.uecl)out.uecl=out.uecl.filter(id=>id!==cl)}
   // up to six of a country in one competition, the most there has been, and more only when no other club is left: the draw has to keep them apart
-  const used=new Set(Object.values(out).flat()),rest=X.filter(x=>!used.has(x.id));
-  for(const k of K)for(let most=6;out[k].length<P[k].size&&rest.length;){const i=rest.findIndex(x=>out[k].filter(id=>club(id).lg===x.lg).length<most);if(i<0)most++;else out[k].push(rest.splice(i,1)[0].id)}
+  const used=new Set(Object.values(out).flat()),rest=X.filter(x=>!used.has(x.id)),fill=new Set(),nat=id=>club(id).lg,many=(k,n)=>out[k].filter(id=>nat(id)===n).length;
+  for(const k of K)for(let most=6;out[k].length<P[k].size&&rest.length;){const i=rest.findIndex(x=>many(k,x.lg)<most);if(i<0)most++;else{const{id}=rest.splice(i,1)[0];out[k].push(id);fill.add(id)}}
+  // groups keep a country apart, so none may have more clubs in a competition than it has groups. A club that only filled a gap changes competition with one of another country
+  const max=k=>euFormat(k,ST.season).grp?P[k].size/4:Infinity;
+  for(const k of K)for(const a of out[k].filter(id=>fill.has(id)).reverse()){
+    if(many(k,nat(a))<=max(k))continue;
+    for(const j of K){
+      const i=out[j].findLastIndex(b=>fill.has(b)&&nat(b)!==nat(a)&&many(j,nat(a))<max(j)&&many(k,nat(b))<max(k));
+      if(j!==k&&i>=0){out[k][out[k].indexOf(a)]=out[j][i];out[j][i]=a;break}
+    }
+  }
   return out;
 }
