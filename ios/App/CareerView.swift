@@ -31,6 +31,7 @@ struct CareerContent: View {
                 CareerLine(seasons: line, shown: shown) { picked = line[$0].season }
                     .sensoryFeedback(.selection, trigger: picked) { $1 != nil }
                 SeasonCard(season: line[shown], keeper: career.keeper)
+                CareerBars(seasons: line, shown: shown, keeper: career.keeper)
             }
         }
         .onChange(of: career.seasons.first?.season) { picked = nil }

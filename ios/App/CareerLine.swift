@@ -79,6 +79,62 @@ struct CareerLine: View {
     }
 }
 
+/// Appearances, goals and assists (and a goalkeeper's clean sheets), a bar for each season. The season picked on the line is in the accent colour.
+struct CareerBars: View {
+    enum Stat: String, CaseIterable { case apps = "Appearances", goals = "Goals", assists = "Assists", sheets = "Clean sheets" }
+    @Environment(\.dynamicTypeSize) private var textSize
+    let seasons: [CareerData.Season]
+    let shown: Int
+    let keeper: Bool
+    @State private var stat = Stat.apps
+
+    var body: some View {
+        let stats = keeper ? [Stat.apps, .sheets, .goals, .assists] : [.apps, .goals, .assists]
+        Card(title: "Season by season") {
+            Picker("Show", selection: $stat) { ForEach(stats, id: \.self) { Text($0.rawValue) } }
+                .pickerStyle(.menu).tint(Theme.accent).frame(maxWidth: .infinity, minHeight: Theme.tap, alignment: .leading).accessibilityIdentifier("bars-stat")
+            // one bar for a season, also when a loan split it in two
+            let totals = seasons.reduce(into: [(season: String, total: Int)]()) { all, one in
+                if all.last?.season == one.season { all[all.count - 1].total += value(one) } else { all.append((one.season, value(one))) }
+            }
+            Chart(totals, id: \.season) { season, total in
+                BarMark(x: .value("Season", season), y: .value(stat.rawValue, total), width: .ratio(0.6))
+                    .foregroundStyle(season == seasons[shown].season ? Theme.accent : Theme.dash)
+                    .cornerRadius(3)
+                    .annotation(position: .top, spacing: 2) { if totals.count <= 10 { Text("\(total)").font(.caption2).foregroundStyle(Theme.secondary).monospacedDigit() } }
+                    .accessibilityLabel(season)
+                    .accessibilityValue("\(total) \(stat.rawValue)")
+            }
+            .chartXAxis(.hidden)   // a season on a category axis would be named under every bar
+            .chartYScale(domain: 0...max(4, totals.map(\.total).max() ?? 0))
+            .chartYAxis {
+                AxisMarks(values: .automatic(desiredCount: 3)) {
+                    AxisGridLine(stroke: .init(lineWidth: Theme.hairline)).foregroundStyle(Theme.divider)
+                    AxisValueLabel().font(.footnote).foregroundStyle(Theme.secondary)
+                }
+            }
+            .frame(height: 170)
+            .padding(.top, 6)
+            HStack {
+                if let first = totals.first { Text(first.season) }
+                Spacer()
+                if totals.count > 1, let last = totals.last { Text(last.season) }
+            }
+            .font(.footnote).foregroundStyle(Theme.secondary).padding(.top, 4)
+            .accessibilityHidden(true)
+        }
+    }
+
+    private func value(_ season: CareerData.Season) -> Int {
+        switch stat {
+        case .apps: season.apps
+        case .goals: season.goals
+        case .assists: season.assists
+        case .sheets: season.cleanSheets ?? 0
+        }
+    }
+}
+
 /// A drag that only starts sideways, so the page still scrolls when a finger moves up or down over the line. The chart's own selection ignores taps, and gets no drags either once a view on top of it takes the taps.
 private struct SidewaysDrag: UIGestureRecognizerRepresentable {
     let moved: (CGPoint) -> Void
