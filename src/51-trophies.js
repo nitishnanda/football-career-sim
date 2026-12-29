@@ -166,7 +166,7 @@ function trophyKey(t,s){
   const k=cupByName(t);return k?{fa:'facup',cdr:'copa',dfb:'dfb',ci:'coppa',cdf:'cdf'}[k]||(CUPS[k].t===4?'scup':'lcup'):'league2';
 }
 function awardKey(t){
-  if(t==="Ballon d'Or")return'bdo';if(t==='Kopa Trophy')return'kopa';if(t==='Golden Boy')return'gboy';if(t==='Yashin Trophy')return'yashin';
+  if(/Ballon d'Or$/.test(t))return'bdo';if(t==='Kopa Trophy')return'kopa';if(t==='Golden Boy')return'gboy';if(t==='Yashin Trophy')return'yashin';
   if(/Golden Boot/.test(t))return'gboot';if(/Player of the Season/.test(t))return'potsn';return'league2';
 }
 function trophySVG(k,f){f=f||1;const A=typeof TROPHY_ASSETS!=='undefined'&&TROPHY_ASSETS[k];if(A)return A.c({size:Math.round(A.h*f),className:'tc-art'});
@@ -192,7 +192,7 @@ function vCabinet(){
   return G('pad s6',`<h2>Trophy cabinet ${hon.length?kk(hon.length+' trophies'):''}</h2>${cabinet(hon.map(h=>({k:trophyKey(h.t,h.s),t:h.t,s:h.s,c:h.c})),stale,'Empty shelves. Win something and it goes in here.')}`);
 }
 function vAwardCabinet(){
-  const me=ST.me,won=me.aw.filter(a=>!/: #/.test(a.t)),near=me.aw.filter(a=>/: #/.test(a.t)),bd=won.filter(a=>a.t==="Ballon d'Or").length;
+  const me=ST.me,won=me.aw.filter(a=>!/: #/.test(a.t)),near=me.aw.filter(a=>/: #/.test(a.t)),bd=won.filter(a=>/Ballon d'Or$/.test(a.t)).length;
   return G('pad s6',`<h2>Awards ${bd?kk(bd+" Ballon d'Or"):''}</h2>${cabinet(won.map(a=>({k:awardKey(a.t),t:a.t,s:a.s})),false,'No individual awards yet.')}
   ${near.length?`<div class="m sm mt">Also came close: ${near.slice().reverse().map(a=>esc(a.t)+' ('+esc(a.s)+')').join(' · ')}</div>`:''}`);
 }

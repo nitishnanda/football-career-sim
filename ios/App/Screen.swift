@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 struct Screen<Content: View>: View {
     @Environment(Engine.self) private var engine
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.look) private var look
     let title: String
     var subtitle: String?
     var titleMode = ToolbarTitleDisplayMode.automatic
@@ -37,6 +38,8 @@ struct Screen<Content: View>: View {
                 .padding(.bottom, 24)
             }
             .background(Theme.background)
+            // the tab bar is glass, and over a white or lime block its labels would fade. Black on black cannot be seen
+            .overlay(alignment: .bottom) { if look == .bold { LinearGradient(colors: [.clear, .black.opacity(0.85)], startPoint: .top, endPoint: .center).frame(height: 96).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true) } }
             .navigationTitle(title)
             .toolbarTitleDisplayMode(titleMode)
             .scrollEdgeEffectStyle(.hard, for: .top)

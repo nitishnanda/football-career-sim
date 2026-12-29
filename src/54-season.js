@@ -77,13 +77,13 @@ function vSeasonBdo(){
   if(!rows.length)return'';
   const mi=rows.findIndex(r=>r.me),show=rows.slice(0,8);
   if(mi>=8)show.push(rows[mi]);
-  const od=bdoOdds(show,show.length);
+  const od=bdoOdds(rows,bdoSize());
   const row=r=>{
-    const rank=rows.indexOf(r)+1,pct=Math.round(od[show.indexOf(r)]*100),open=BDOX===rank;
+    const rank=rows.indexOf(r)+1,pct=Math.round((od[rank-1]||0)*100),open=BDOX===rank;
     const st=open?clubCompStatus(r.c):null;
     return`<div class="tile ${r.me?'me':''}" style="margin-bottom:8px">
     <button class="row sp" data-a="bdox" data-v="${rank}" style="width:100%;background:none;border:none;cursor:pointer;color:inherit;text-align:left;padding:0">
-      <div><span class="mono b">${rank}</span> &nbsp;<b>${r.me?esc(r.n)+' · YOU':esc(r.n)}</b> <span class="m sm">${esc(club(r.c).name)}</span></div>
+      <div><span class="mono b">${rank<=od.length?rank:'Unranked'}</span> &nbsp;<b>${r.me?esc(r.n)+' · YOU':esc(r.n)}</b> <span class="m sm">${esc(club(r.c).name)}</span></div>
       <div class="row" style="gap:8px"><b class="mono" style="font-size:20px">${pct}%</b><span class="m">${open?'▴':'▾'}</span></div>
     </button><div class="track mt"><i style="width:${pct}%"></i></div>
     ${open?`<div class="grid2 mt" style="grid-template-columns:repeat(3,1fr)"><div class="tile"><span class="k">Apps</span><b class="n">${r.ap||0}</b></div><div class="tile"><span class="k">Goals</span><b class="n">${r.g}</b></div><div class="tile"><span class="k">Assists</span><b class="n">${r.a}</b></div></div>
@@ -146,7 +146,7 @@ function careerTotals(){
   return{g:rs.reduce((s,r)=>s+(r.g||0),0)+cur('g'),a:rs.reduce((s,r)=>s+(r.a||0),0)+cur('a'),ap:rs.reduce((s,r)=>s+(r.ap||0),0)+cur('ap'),seasons:rs.length};
 }
 function narrative(){
-  const me=ST.me,bd=me.aw.filter(a=>a.t==="Ballon d'Or").length,hon=me.hon.length,rs=me.rows.filter(r=>!r.youth&&r.avg),avg=rs.length?rs.reduce((s,r)=>s+r.avg,0)/rs.length:null;
+  const me=ST.me,bd=me.aw.filter(a=>/Ballon d'Or$/.test(a.t)).length,hon=me.hon.length,rs=me.rows.filter(r=>!r.youth&&r.avg),avg=rs.length?rs.reduce((s,r)=>s+r.avg,0)/rs.length:null;
   if(bd>=3)return['An era-defining legend',"Ballon d'Or winner several times over: the game is measured against you."];
   if(bd>=1)return["Ballon d'Or winner",'The best player in the world, for one year at least.'];
   if(me.peak>=88&&hon>=3)return['World class','Elite and decorated, but the very top prizes are still to come.'];
@@ -156,7 +156,7 @@ function narrative(){
   return me.age<19?['A prospect','Still developing. Nothing is expected of you yet.']:['On the fringes','Few people outside the club know your name.'];
 }
 function vWatch(){
-  const me=ST.me,T=careerTotals(),bd=me.aw.filter(a=>a.t==="Ballon d'Or").length,nr=narrative();
+  const me=ST.me,T=careerTotals(),bd=me.aw.filter(a=>/Ballon d'Or$/.test(a.t)).length,nr=narrative();
   return G('pad s12',`${ico('📈','History watch')}<div class="quote"><b>The narrative: “${nr[0]}”</b><br><span class="m">${nr[1]}</span></div>
   <div class="grid2 mt"><div class="kv"><span>Senior goals</span><b>${T.g}</b></div><div class="kv"><span>Senior assists</span><b>${T.a}</b></div><div class="kv"><span>Senior appearances</span><b>${T.ap}</b></div><div class="kv"><span>Seasons as a pro</span><b>${T.seasons+(me.role==='youth'?0:1)}</b></div>
   <div class="kv"><span>Honours</span><b>${me.hon.length}</b></div><div class="kv"><span>Ballon d'Or</span><b>${bd}</b></div><div class="kv"><span>Caps / goals</span><b>${me.caps} / ${me.ig}</b></div><div class="kv"><span>Peak rating</span><b>${me.peak}</b></div></div>`);
@@ -169,7 +169,7 @@ function vH2H(){
   const need=sd.margin>=0?`You are ahead of the shirt by ${sd.margin.toFixed(1)} points.`:`You need ${(-sd.margin).toFixed(1)} more selection points to win a starting place.`,young=me.age<effBrk(me).s?' At your age the club still limits how often you start.':'';
   return G('pad s12',`${ico('⚔','Competition for my place',pname(me))}
   <div class="grid2" style="grid-template-columns:repeat(3,1fr)"><div class="tile">${kk('Chance to start')}<b class="n">${ps}%</b></div><div class="tile">${kk('Minutes per game')}<b class="n">${m.ap?Math.round(m.mn/m.ap):0}</b></div><div class="tile">${kk('Starts / games played')}<b class="n">${m.st}/${m.ap}</b></div></div>
-  <div class="quote mt"><b>${need}</b><br><span class="m">The manager picks on form as well as ability: ${ST.me.role==='starter'?'you are first choice':ST.me.role==='rotation'?'you are in the rotation':'you are on the bench'}. A better average rating or more goal involvements than the player in front wins you minutes.${young}</span></div>
+  <div class="quote mt"><b>${need}</b>${aheadWhy()?'<br><b>'+esc(aheadWhy())+'</b>':''}<br><span class="m">The manager picks on form as well as ability: ${ST.me.role==='starter'?'you are first choice':ST.me.role==='rotation'?'you are in the rotation':'you are on the bench'}. A better average rating or more goal involvements than the player in front wins you minutes.${young}</span></div>
   <div style="overflow-x:auto" class="mt"><table class="tb"><tr><th>Player</th><th class="r">Age</th><th class="r">OVR</th><th class="r">Avg rating</th><th class="r">G+A / game</th><th class="r">Apps</th><th class="r">Sel.</th><th class="r">You win</th></tr>
   <tr class="me"><td>${esc(me.name)} · YOU</td><td class="r">${me.age}</td><td class="r">${m.ovr}</td><td class="r">${m.avg?rb(m.avg):'-'}</td><td class="r">${f2(m.ga)}</td><td class="r">${m.ap}</td><td class="r">${sd.mySel.toFixed(1)}</td><td></td></tr>
   ${rows.map((r,i)=>`<tr><td>${plink(r.p)}${i<sd.k?' <span class="pill">Starter</span>':''}</td><td class="r">${r.p.age}</td><td class="r">${r.ovr}</td><td class="r">${r.avg?rb(r.avg):'-'}</td><td class="r">${f2(r.ga)}</td><td class="r">${r.ap}</td><td class="r">${r.sel.toFixed(1)}</td><td class="r">${beat(r)} of 3</td></tr>`).join('')}</table></div>
@@ -187,7 +187,7 @@ function vImpact(){
   return G('pad s12',`${ico('🛡','Performance profile','Per game')}<div class="grid2" style="grid-template-columns:repeat(3,1fr)">${pt('Shots',(sh/ap).toFixed(1),sh+' total')}${pt('Key passes',(clubSS(me,'kp')/ap).toFixed(1),clubSS(me,'kp')+' total')}${pt('Pass accuracy',clubSS(me,'pa')?Math.round(clubSS(me,'pc')/clubSS(me,'pa')*100)+'%':'-',clubSS(me,'pc')+'/'+clubSS(me,'pa'))}${pt('xG',(+clubSS(me,'xg')).toFixed(1),'vs '+clubSS(me,'g')+' goals')}${pt('xA',(+clubSS(me,'xa')).toFixed(1),'vs '+clubSS(me,'a')+' assists')}${pt('Clean sheets',clubSS(me,'cs'),'team, when you play')}</div>`);
 }
 function vHofCard(){
-  return G('pad s12',`${ico('🏆','Past seasons across Europe')}${ST.hof.length?`<div style="overflow-x:auto"><table class="tb"><tr><th></th><th>Champions League</th><th>Europa League</th><th>Conference League</th><th>Ballon d'Or</th></tr>${ST.hof.slice().reverse().map(h=>`<tr><td>${h.s}</td><td>${esc(h.ucl)}</td><td>${esc(h.uel)}</td><td>${esc(h.uecl||'–')}</td><td class="${h.bdo.me?'b':''}">${esc(h.bdo.n)} <span class="m">${esc(h.bdo.c)}</span></td></tr>`).join('')}</table></div>`:'<div class="m sm">History builds season by season.</div>'}`);
+  return G('pad s12',`${ico('🏆','Past seasons across Europe')}${ST.hof.length?`<div style="overflow-x:auto"><table class="tb"><tr><th></th><th>Champions League</th><th>Europa League</th><th>Conference League</th><th>Ballon d'Or</th></tr>${ST.hof.slice().reverse().map(h=>`<tr><td>${h.s}</td><td>${esc(h.ucl)}</td><td>${esc(h.uel)}</td><td>${esc(h.uecl||'–')}</td><td class="${h.bdo&&h.bdo.me?'b':''}">${h.bdo?esc(h.bdo.n)+' <span class="m">'+esc(h.bdo.c)+'</span>':'–'}</td></tr>`).join('')}</table></div>`:'<div class="m sm">History builds season by season.</div>'}`);
 }
 
 let SMF='all';

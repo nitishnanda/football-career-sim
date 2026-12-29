@@ -111,7 +111,7 @@ function euAdvance(k){
 }
 
 /* ---------- where it stands ---------- */
-const euLabel=(k,s)=>EUN[k]+' · '+(s.p==='lp'?euPhase(k)+', game '+s.m:euRound(k,s.rd)+(s.rd<4?(s.leg===1?' · 1st leg':' · 2nd leg'):''));
+const euLabel=(k,s)=>EUN[k]+' · '+(s.p==='lp'?euPhase(k)+', game '+s.m:euRound(k,s.rd)+(oneLeg(ST.season,s.rd)?'':s.leg===1?' · 1st leg':' · 2nd leg'));
 function euAlive(k,id){
   const e=ST.eu[k],n=e.rounds.length;if(!inEu(k,id)||e.win!=null)return false;if(!n)return true;
   return e.rounds[n-1].some(t=>(t.h===id||t.a===id)&&(t.w==null||t.w===id))||(n===1&&(e.wait||e.rank.slice(0,8)).includes(id));
@@ -140,15 +140,16 @@ function playEuSlot(s,inSen,decide,report){
       }
       if(s.m===e.lp.fx.length)euPhaseOver(k);
     }else{
-      const ties=e.rounds[s.rd]||[],fin=s.rd===4;
+      const ties=e.rounds[s.rd]||[],fin=s.rd===4,one=oneLeg(ST.season,s.rd)&&!ties.some(t=>t.l1);
+      if(one&&!fin&&s.leg===2)continue;
       for(const t of ties){
-        const mine=inSen(t.h,t.a),first=s.leg===1&&!fin,hid=first||fin?t.h:t.a,aid=first||fin?t.a:t.h,hc=club(hid),ac=club(aid),rk=ST.season+'|'+k+s.rd+s.leg+'|'+t.h+'|'+t.a,pl=mine?decide('eu',rk):null;
-        const o={detail:mine,scorers:true,eu:true,drop:e.drop,me:mine?me:null,play:pl,side:mine?(me.cl===hid?0:1):-1,neutral:fin};
-        if(fin){const res=koPlay(hc,ac,rk,o);t.hg=res.hg;t.ag=res.ag;t.pen=res.pen?1:0;t.w=res.w;crowned(EUN[k],t);if(mine)rep=report(res,'eu',euLabel(k,s),hc,ac,pl);continue}
+        const mine=inSen(t.h,t.a),first=s.leg===1&&!one,hid=first||one?t.h:t.a,aid=first||one?t.a:t.h,hc=club(hid),ac=club(aid),rk=ST.season+'|'+k+s.rd+s.leg+'|'+t.h+'|'+t.a,pl=mine?decide('eu',rk):null;
+        const o={detail:mine,scorers:true,eu:true,drop:e.drop,me:mine?me:null,play:pl,side:mine?(me.cl===hid?0:1):-1,neutral:one};
+        if(one){const res=koPlay(hc,ac,rk,o);t.hg=res.hg;t.ag=res.ag;t.pen=res.pen?1:0;t.w=res.w;if(fin)crowned(EUN[k],t);if(mine)rep=report(res,'eu',euLabel(k,s),hc,ac,pl);continue}
         const res=first?playMatch(hc,ac,rk,o):secondLeg(t,hc,ac,rk,o,e.aw,1);if(first)t.l1=[res.hg,res.ag];
         if(mine)rep=report(res,'eu',euLabel(k,s),hc,ac,pl);
       }
-      if(ties.length&&(fin||s.leg===2))euAdvance(k);
+      if(ties.length&&(one||s.leg===2))euAdvance(k);
     }
   }
   return rep;

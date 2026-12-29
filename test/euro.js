@@ -1,7 +1,7 @@
 // The clubs from other countries in the European competitions: real places and squads by season, on their own after the last real one, and apart from
 // leagues, transfers and offers. Loads the engine files with no DOM, like bridge.js. Usage: node test/euro.js
 const fs=require('fs'),path=require('path'),assert=require('assert/strict'),root=path.join(__dirname,'..'),rd=f=>fs.readFileSync(path.join(root,f),'utf8');
-const REAL=JSON.parse(rd('data/world.json'));for(const[k,f]of[['rating','rating'],['wages','wages'],['logos','logos'],['hist','historical'],['euro','euro']])REAL[k]=JSON.parse(rd('data/'+f+'.json'));
+const REAL=JSON.parse(rd('data/world.json'));for(const[k,f]of[['rating','rating'],['wages','wages'],['logos','logos'],['hist','historical'],['euro','euro'],['winners','winners'],['managers','managers']])REAL[k]=JSON.parse(rd('data/'+f+'.json'));
 const js='const REAL='+JSON.stringify(REAL)+';\n'+fs.readdirSync(path.join(root,'src')).filter(f=>/^([0-4]\d-.*|54-pack|55-migrate|56-bridge)\.js$/.test(f)).sort().map(f=>rd('src/'+f)).join('\n');
 const engine=()=>new Function(js+'\nreturn{G:GAME,st:()=>ST,ev:s=>eval(s)}')();
 const mean=a=>a.reduce((x,y)=>x+y,0)/a.length;

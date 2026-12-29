@@ -142,6 +142,7 @@ function genMgr(c){const g=R('mgr|'+c.id+'|'+ST.season),p=POOLS[poolOf(LGN[c.lg]
 function appoint(c,g,depth){
   const W=ST.W;W.mfree=W.mfree||[];
   // first choice: a manager overachieving at a smaller club; then the best recently-sacked one; then a new face
+  if(depth&&(c.id===ST.me.cl||c.id===ST.me.parent))newEyes();   // another club took his manager
   const poach=depth<1?W.clubs.filter(x=>x.id!==c.id&&x.mgr&&!sackedHere(c,x.mgr)&&x.base<c.base-2&&x.base>c.base-14&&posOf(x)<=boardGoal(x).max-2).sort((a,b)=>b.base-a.base)[0]:null;
   const fa=W.mfree.filter(m=>m.lvl>=c.base-8&&ST.season-m.s<=4&&!sackedHere(c,m.n)).sort((a,b)=>b.lvl-a.lvl)[0];
   if(poach&&g.chance(.55)){c.mgr=poach.mgr;poach.mgr=null;appoint(poach,g,depth+1);return'from '+poach.name}
@@ -155,10 +156,10 @@ function sack(c,g,why){
   const how=appoint(c,g,0);c.ea=(c.ea||0)+.04;   // a small new-manager bounce
   W.mchanges=(W.mchanges||0)+1;
   if(c.lg<NTOP||c.id===me.cl)addNews('mg',`${c.name} sack ${old} ${why}; ${c.mgr} takes over (${how})`);
-  if(c.id===me.cl||(me.parent>=0&&c.id===me.parent)){addMsg('club','New manager: '+c.mgr,`${old} has been sacked ${why}. ${c.mgr} takes over (${how}). Everyone starts again in his eyes.`);me.trust=clamp(55+((me.trust||60)-55)*.4,30,75)}
+  if(c.id===me.cl||(me.parent>=0&&c.id===me.parent)){addMsg('club','New manager: '+c.mgr,`${old} has been sacked ${why}. ${c.mgr} takes over (${how}). Everyone starts again in his eyes.`);newEyes()}
 }
 // run at the end of a season (mid=false) and at the in-season reviews (mid=true). At the end it leaves out clubs where next season's real manager is known: he takes over whatever happened
-const realNext=c=>{const H=REAL.hist&&REAL.hist[String(ST.season+1)];return!!(H&&H[c.id]&&H[c.id].mgr)};
+const realNext=c=>{const H=REAL.hist&&REAL.hist[String(ST.season+1)];return!!(H&&H[c.id]&&H[c.id].mgr||mgrThen(ST.season+1,c.id))};
 function managerReview(mid){
   const W=ST.W,g=R(ST.seed+'|L|mgr|'+ST.season+(mid?'|'+ST.si:''));
   for(const c of W.clubs){

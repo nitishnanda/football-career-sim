@@ -30,6 +30,11 @@ final class Engine: NSObject {
     private(set) var progress: Double?
     /// What came of the last action, in the engine's words. Shown until the next one.
     private(set) var note: String?
+    /// Set for a moment when the next match goes from club to country, or back.
+    var moment: Moment?
+    enum Moment: Equatable { case away(String, Int?, String, String), back(String, Int?, String) }
+    /// What the last Sim 3 or Sim 10 played.
+    private(set) var sim: Sim?
     /// Goes up once when play, skip or a whole season is done, for the tap that is felt. Shone is a match on its own that I scored or assisted in.
     private(set) var finished = Finished()
     struct Finished: Equatable { var count = 0; var shone = false }
@@ -165,9 +170,16 @@ final class Engine: NSObject {
     func act(_ name: String, _ value: Any? = nil) async {
         await work {
             let before = self.season?.last?.report
-            self.note = try await self.send(name, value).note
+            let abroad = self.season?.next?.intl != nil, was = self.season?.next != nil
+            let state = try await self.send(name, value)
+            self.note = state.note
+            self.sim = state.sim
             try await self.changed()
-            guard ["next", "blk"].contains(name), let last = self.season?.last, last.report != before else { return }
+            // not while simming, where nobody is watching each match go by
+            if ["next", "blk"].contains(name), was, let next = self.season?.next, (next.intl != nil) != abroad {
+                self.moment = next.intl.map { .away($0.nat, $0.natId, $0.opp, $0.comp) } ?? .back(self.season?.player.club ?? "", self.season?.player.clubId, next.title)
+            }
+            guard ["next", "blk", "sim"].contains(name), let last = self.season?.last, last.report != before else { return }
             self.finished = Finished(count: self.finished.count + 1, shone: name == "next" && last.goals + last.assists > 0)
         }
     }
@@ -215,6 +227,7 @@ final class Engine: NSObject {
         guard status == .ready, !busy else { return }
         busy = true
         note = nil
+        sim = nil
         defer { busy = false; progress = nil }
         do { try await body() } catch {
             // after a crash the delegate below brings back the last save. Any other failure may have stopped the engine halfway, so do the same

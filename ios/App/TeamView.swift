@@ -98,10 +98,11 @@ private struct Chance: View {
                     .lineLimit(1).minimumScaleFactor(0.5).padding(.vertical, -size * 0.1)   // the font leaves room for accents
                     Text("chance to start").foregroundStyle(Theme.secondary)
                     Text(start.status).fontWeight(.semibold)
+                    if let reason = start.reason { Text(reason).font(.footnote).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(start.pct) percent chance to start the next match. \(start.status)")
+                .accessibilityLabel("\(start.pct) percent chance to start the next match. \(start.status)" + (start.reason.map { ". \($0)" } ?? ""))
                 .accessibilityIdentifier("chance")
                 let about = [start.place, start.comp].compactMap(\.self)
                 PageLink(page: start.oppNo.map { .club(id: $0, name: start.opp) }, spoken: "Next match: \(start.opp), " + about.joined(separator: ", "), identifier: "opponent") {

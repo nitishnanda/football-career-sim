@@ -55,6 +55,9 @@ jobs:
       - name: Every domestic cup and super cup in every season
         run: node test/cups.js
 
+      - name: Careers saved by an older version still play
+        run: node test/saves.js
+
       - name: Build
         run: |
           python3 scripts/build.py

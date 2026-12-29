@@ -141,7 +141,7 @@ private struct SeasonEnd: View {
             Card(title: "Champions", inset: .rows) { ForEach(champions, id: \.name) { Row(label: $0.name, value: $0.club, first: $0.name == champions.first?.name) } }
         }
         if let voted = choice.ballonDor, !voted.isEmpty {
-            Card(title: "Ballon d'Or", inset: .rows) {
+            Card(title: choice.ballonDorName ?? "Ballon d'Or", inset: .rows) {
                 ForEach(Array(voted.enumerated()), id: \.offset) { Row(label: "\($0 + 1)  \($1.name)", value: $1.club, strong: $1.me, first: $0 == 0) }
             }
         }

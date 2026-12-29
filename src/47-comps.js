@@ -4,6 +4,7 @@ const cupOpen=cp=>{const t=cp.rounds[cp.rounds.length-1];return!!t&&t.some(x=>x.
 const cupLabel=(k,rd,leg)=>CUPS[k].n+' · '+rd.n+(rd.two?leg?' · 2nd leg':' · 1st leg':leg?' replay':'');
 // the fixture my club plays in a slot, if any (null when not involved)
 function slotFixture(s,id){
+  if(s.t==='po')return poFixture(id);
   if(s.t==='cup')for(const k in ST.cups){
     const cp=ST.cups[k],open=cupOpen(cp),r=cp.rounds.length-(open?1:0),rd=cp.R[r],leg=rd?rd.w.indexOf(s.w):-1;if(leg<0||leg&&!open&&!rd.two)continue;   // nobody knows yet whether there will be a replay
     const t=(open?cp.rounds[r]:cupDraw(k).ties).find(x=>(x.h===id||x.a===id)&&x.w==null);

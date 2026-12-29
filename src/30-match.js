@@ -94,7 +94,7 @@ const SUBW={ST:3,W:3,AM:2.5,CM:2,DM:1.2,FB:1.1,CB:.5,GK:0};
 function addSubs(xi,c,g){
   if(!c||!c.sq||!c.sq.length)return;
   const used=new Set(xi.map(x=>x.p.id)),bp=byPos(c),me=xi.find(x=>x.me),outs=[];
-  let k=3+(g.chance(.9)?1:0)+(g.chance(.6)?1:0);   // about 4.5 changes a game, as in the real data
+  let k=Math.min(3+(g.chance(.9)?1:0)+(g.chance(.6)?1:0),subsMax(c.lg,ST.season,((ST.slots&&ST.slots[ST.si-1])||{}).w||0));   // as many as the rules of the year allow, about 4.5 with five
   if(me&&!me.sub&&me.min<90){outs.push({x:me,F:me.min});k--}
   if(me&&me.sub){const o=xi.filter(x=>!x.me&&!x.sub&&x.pos===me.pos);const v=o.length?o[0]:null;if(v){v.min=me.from-1;used.add(-1)}k--}
   const cand=xi.filter(x=>!x.me&&!x.sub&&x.pos!=='GK'&&x.min>=90);
@@ -141,7 +141,7 @@ function playMatch(hc,ac,rk,o){
     const ox=(o.side===0?ax:hx).find(x=>x.pos===o.me.pos);if(ox)duel={n:ox.p.n||'Opponent',ovr:ox.p.ovr};
   }
   const sh=strength(hx),sa=strength(ax),nz=()=>Math.exp(g.norm(0,.05));
-  const DL=LGN[hc.lg],gh=o.neutral?1.3:DL&&DL.gh!=null?DL.gh*.97:1.42,ga=o.neutral?1.3:DL&&DL.ga!=null?DL.ga*.97:1.14;
+  const DL=LGN[hc.lg],flat=o.neutral||closedDoors(),gh=flat?1.3:DL&&DL.gh!=null?DL.gh*.97:1.42,ga=flat?1.3:DL&&DL.ga!=null?DL.ga*.97:1.14;
   let lh=gh*Math.exp(SLOPE*(sh.o-sa.d)+(hc.ea||0)-(ac.ed||0))*nz(),la=ga*Math.exp(SLOPE*(sa.o-sh.d)+(ac.ea||0)-(hc.ed||0))*nz();
   const sfc=l=>l<2.4?l:2.4+Math.tanh((l-2.4)/2.6)*2.3;lh=sfc(lh);la=sfc(la);
   let hg=Math.min(g.pois(lh),8),ag=Math.min(g.pois(la),8);
@@ -167,7 +167,7 @@ function playMatch(hc,ac,rk,o){
     res.evs=eh.concat(ea).sort((x,y)=>x.t-y.t);
     if(o.eu)for(const e of res.evs)if(!e.sc.me){const p=e.sc.p;p.eg=(p.eg||0)+1;if(o.drop&&o.drop.includes(p.cl))p.ed=(p.ed||0)+1}   // ed: the ones after coming down from the competition above
     if(o.detail){
-      const ph=possOf(sh,sa,g,o.neutral),rt=[],lu=[[],[]],keep=!!o.me,fg=res.hg,fa=res.ag;   // lineups and team stats are only kept for the user's matches
+      const ph=possOf(sh,sa,g,o.neutral||closedDoors()),rt=[],lu=[[],[]],keep=!!o.me,fg=res.hg,fa=res.ag;   // lineups and team stats are only kept for the user's matches
       for(let sd=0;sd<2;sd++){
         const xi=sd?ax:hx,gf=sd?fa:fg,ga=sd?fg:fa;
         for(const x of xi){
