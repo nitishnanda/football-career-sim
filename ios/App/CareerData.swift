@@ -34,7 +34,7 @@ struct CareerData: Decodable, Sendable {
              "bdo": "soccerball", "kopa": "sparkles", "gboy": "figure.soccer", "yashin": "hand.raised.fill", "gboot": "shoe.fill"][key] ?? (kind == "award" ? "medal.fill" : "trophy.fill")
         }
     }
-    struct Country: Decodable, Sendable { var name: String; var caps: Int; var goals: Int; var assists: Int; var cleanSheets: Int?; var avg: Double?; var since: String?
+    struct Country: Decodable, Sendable { var name: String; var badge: Int?; var caps: Int; var goals: Int; var assists: Int; var cleanSheets: Int?; var avg: Double?; var since: String?
         /// "First choice", "In the squad" and so on. Nil as a child and once retired.
         var status: String?
     }
@@ -62,6 +62,9 @@ struct CareerData: Decodable, Sendable {
     var when: String
     var name: String
     var position: String
+    /// "Striker · Poacher · Age 29".
+    var about: String
+    var ovr: Int
     /// Nil until the coaches have seen what it is.
     var style: String?
     /// "Injured, 3 matchdays out"

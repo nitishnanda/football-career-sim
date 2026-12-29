@@ -43,7 +43,8 @@ struct CareerContent: View {
     }
 }
 
-/// Who he is, with how he is today when that is out of the ordinary.
+/// His card: who he is and what he is rated, with how he is today when that is out of the ordinary.
+/// Before the U18s he has no rating, so it is only his name and position.
 private struct Player: View {
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(Engine.self) private var engine
@@ -51,13 +52,43 @@ private struct Player: View {
 
     var body: some View {
         let about = career.position + " · " + career.country.name, today = career.injured ?? (engine.season?.phase == "retired" ? career.when : nil)
-        VStack(alignment: .leading, spacing: 2) {
-            Text(career.name).font(.title2.bold())
-            Text(about.stacked(textSize)).foregroundStyle(Theme.secondary)
-            if let today { Label(today, systemImage: career.injured == nil ? "flag.checkered" : "cross.case.fill").font(.subheadline.weight(.semibold)).padding(.top, 6) }
+        let latest = career.seasons.first { $0.ovr != nil }, big = textSize.isAccessibilitySize
+        VStack(alignment: .leading, spacing: 12) {
+            if let latest {
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(alignment: .leading, spacing: -6) {
+                        Text("\(career.ovr)").display(80, .largeTitle).monospacedDigit().foregroundStyle(Theme.accent)
+                        Text("overall").font(.footnote.weight(.semibold)).foregroundStyle(Theme.secondary)
+                    }
+                    Spacer(minLength: 0)
+                    if !big {
+                        ClubBadge(name: career.country.name, clubId: career.country.badge, size: 48)
+                        ClubBadge(name: latest.club, clubId: latest.clubId, size: 48)
+                    }
+                }
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(career.name).display(name: career.name, 40)
+                Text((latest == nil ? about : [career.about, latest?.club ?? ""].joined(separator: " · ")).stacked(textSize)).font(.subheadline).foregroundStyle(Theme.secondary)
+            }
+            if latest != nil {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .leading), count: big ? 2 : 3), alignment: .leading, spacing: 8) {
+                    ForEach(career.attributes, id: \.key) { group in
+                        HStack(spacing: 6) {
+                            Text("\(group.value)").font(.title3.weight(.bold)).monospacedDigit()
+                            Text(group.label).font(.footnote).foregroundStyle(Theme.secondary)
+                        }
+                    }
+                }
+            }
+            if let today { Label(today, systemImage: career.injured == nil ? "flag.checkered" : "cross.case.fill").font(.subheadline.weight(.semibold)) }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Theme.padding)
+        .background(Theme.card, in: .rect(cornerRadius: Theme.radius))
+        .overlay { RoundedRectangle(cornerRadius: Theme.radius).strokeBorder(Theme.accent, lineWidth: 1.5) }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([career.name, career.position, career.country.name, today].compactMap(\.self).joined(separator: ", "))
+        .accessibilityLabel(([career.name, career.position, career.country.name, today].compactMap(\.self) + (latest.map { _ in ["overall \(career.ovr)"] + career.attributes.map { "\($0.label) \($0.value)" } } ?? [])).joined(separator: ", "))
         .accessibilityIdentifier("player")
     }
 }
