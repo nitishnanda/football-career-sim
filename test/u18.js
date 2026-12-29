@@ -3,6 +3,8 @@
 const fs=require('fs'),path=require('path'),assert=require('assert/strict'),root=path.join(__dirname,'..'),rd=f=>fs.readFileSync(path.join(root,f),'utf8');
 const REAL=JSON.parse(rd('data/world.json'));for(const[k,f]of[['rating','rating'],['wages','wages'],['logos','logos'],['hist','historical'],['euro','euro'],['winners','winners'],['managers','managers']])REAL[k]=JSON.parse(rd('data/'+f+'.json'));
 const js='const REAL='+JSON.stringify(REAL)+';\n'+fs.readdirSync(path.join(root,'src')).filter(f=>/^([0-4]\d-.*|54-pack|55-migrate|56-bridge)\.js$/.test(f)).sort().map(f=>rd('src/'+f)).join('\n');
+// clubs are shown by their everyday names (src/56-bridge.js)
+const EVERYDAY=new Function('return '+/const EVERYDAY=(\{[^}]*\})/.exec(rd('src/56-bridge.js'))[1])(),shown=t=>Object.entries(EVERYDAY).reduce((x,[k,v])=>x.split(k).join(v),t);
 const engine=()=>new Function(js+'\nreturn{G:GAME,st:()=>ST,LGN,SLOTS,club,u18Rounds,u18Squad,u18Side,u18Table,u18Clubs,pickXI,R,unpackSave}')();
 
 // a boy at the academy of the club `at` picks, who stays in the U18s until he is 20
@@ -31,11 +33,11 @@ const T={
       const plan=G.view('team').fixtures;assert.equal(plan.length,games);assert.ok(plan.some(f=>f.home)&&plan.some(f=>!f.home));
       while(!G.view('pending')){
         const next=G.view('season').next;G.act('next');const s=G.view('season'),l=s.last;if(!l||seen.includes(l.report))continue;seen.push(l.report);if(!/ U18$/.test(l.home))continue;
-        assert.deepEqual([next.home?l.home:l.away,next.home?l.away:l.home],[mine.name+' U18',next.opp]);
+        assert.deepEqual([next.home?l.home:l.away,next.home?l.away:l.home],[shown(mine.name)+' U18',next.opp]);
         const[gf,ga]=next.home?[l.hg,l.ag]:[l.ag,l.hg];t.gf+=gf;t.ga+=ga;if(gf>ga){t.w++;t.p+=3}else if(gf<ga)t.l++;else{t.d++;t.p++}
         if(!l.minutes&&!l.you.startsWith('You missed it')){missed++;assert.equal(l.you,'You were not in the squad');assert.equal(s.recent[0].note,'U18 League · not in the squad')}
         const row=G.view('league').table.find(x=>x.me);assert.deepEqual([row.w,row.d,row.l,row.gd,row.pts],[t.w,t.d,t.l,t.gf-t.ga,t.p],seed);assert.deepEqual(E.u18Table(mine.lg).find(x=>x.id===mine.id).t,t);
-        const team=new Set(E.u18Clubs(mine.lg).map(c=>c.name+' U18'));assert.ok(team.has(l.home)&&team.has(l.away));
+        const team=new Set(E.u18Clubs(mine.lg).map(c=>shown(c.name)+' U18'));assert.ok(team.has(l.home)&&team.has(l.away));
       }
       assert.equal(t.w+t.d+t.l,games,seed+' plays '+(t.w+t.d+t.l));for(const x of G.view('league').table)assert.equal(x.p,games,x.club);
     }
