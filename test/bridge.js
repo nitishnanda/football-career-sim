@@ -972,7 +972,7 @@ const H=engine();assert.equal(H.load(unpack(good)),true,'the plain JSON file the
     assert.ok(seen,'no cup fixture ever listed');
   },
   'the league screen: a line under every group of places, and the clubs above and below it really go there'(){
-    const{G,where}=new Function(js+'\nreturn{G:GAME,where:n=>{const c=ST.W.clubs.find(x=>x.name===n);return{lg:LGN[c.lg].n,eu:["ucl","uel","uecl"].find(k=>ST.eu[k].teams.includes(c.id))||null}}}')();
+    const{G,where}=new Function('shown',js+'\nreturn{G:GAME,where:n=>{const c=ST.W.clubs.find(x=>shown(x.name)===n);return{lg:LGN[c.lg].n,eu:["ucl","uel","uecl"].find(k=>ST.eu[k].teams.includes(c.id))||null}}}')(shown);
     G.start({name:'Lines',nat:'England',pos:'ST',tier:3,seed:'bridge'});toPro(G);
     const ids=G.view('league').leagues.filter(l=>l.id<100).map(l=>l.id);
     // how many clubs each kind of place has: Champions League, Europa League, up, down
