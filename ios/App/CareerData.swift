@@ -10,6 +10,8 @@ struct CareerData: Decodable, Sendable {
         /// It has run out this summer, so any club can sign him.
         var free: Bool
     }
+    /// A record or a round number he is on the way to, or has passed.
+    struct Chase: Decodable, Sendable { var title: String; var detail: String; var mine: Int; var target: Int }
     struct Move: Decodable, Sendable {
         var season: String; var from: String; var to: String
         /// "transfer", "loan", or "return" from one.
@@ -74,6 +76,7 @@ struct CareerData: Decodable, Sendable {
     var moves: [Move]
     /// The biggest first.
     var trophies: [Trophy]
+    var chase: [Chase]
     var keeper: Bool
     var club: Club
     var country: Country

@@ -608,6 +608,39 @@ const GAME=(()=>{
   const style=me=>me.archHidden?null:Object.keys(ARX[me.pos]).find(n=>ARX[me.pos][n]===archOf(me))||null;
   // the ages at which each side of his game is within 1% of its best. These depend on his style and personal timing, never on how good he can get
   const peaks=me=>{const w=peakWindows(me);return[['ph','Physical'],['st','Output'],['te','Technical'],['iq','Football IQ']].map(([key,label])=>({key,label,from:w[key][0],to:w[key][1]}))};
+  /* ---------- records and milestones to chase ---------- */
+  // Real records as they stood on 1 August: [from season, goals, holder]. After 2026 the last one stands.
+  // From Wikipedia's scorer lists and England records (read December 2026). Serie A's all-time list and other countries' records were not confirmed, so they are left out
+  const RECORDS={
+    ucl:[[2013,71,'Raúl'],[2015,77,'Messi and Ronaldo'],[2016,93,'Cristiano Ronaldo'],[2017,105,'Cristiano Ronaldo'],[2018,120,'Cristiano Ronaldo'],[2019,126,'Cristiano Ronaldo'],[2020,130,'Cristiano Ronaldo'],[2021,134,'Cristiano Ronaldo'],[2022,140,'Cristiano Ronaldo']],
+    uclSeason:[[2013,14,'Lionel Messi'],[2014,17,'Cristiano Ronaldo']],
+    'Premier League':[[2013,260,'Alan Shearer']],'La Liga':[[2013,251,'Telmo Zarra'],[2015,286,'Lionel Messi'],[2016,312,'Lionel Messi'],[2017,349,'Lionel Messi'],[2018,383,'Lionel Messi'],[2019,419,'Lionel Messi'],[2020,444,'Lionel Messi'],[2021,474,'Lionel Messi']],
+    'Bundesliga':[[2013,365,'Gerd Müller']],'Ligue 1':[[2013,299,'Delio Onnis']],
+    'Premier League season':[[2013,34,'Andy Cole and Alan Shearer'],[2023,36,'Erling Haaland']],'La Liga season':[[2013,50,'Lionel Messi']],
+    'Bundesliga season':[[2013,40,'Gerd Müller'],[2021,41,'Robert Lewandowski']],'Serie A season':[[2013,35,'Gunnar Nordahl'],[2016,36,'Gonzalo Higuaín and Ciro Immobile']],'Ligue 1 season':[[2013,44,'Josip Skoblar']],
+    England:[[2013,49,'Bobby Charlton'],[2016,53,'Wayne Rooney'],[2023,58,'Harry Kane'],[2024,66,'Harry Kane'],[2025,73,'Harry Kane'],[2026,85,'Harry Kane']]
+  };
+  const recordAt=(key,season)=>(RECORDS[key]||[]).filter(r=>r[0]<=season).pop()||null;
+  const MARKS={apps:[1,50,100,200,300,400,500,600,700,800],goals:[1,10,25,50,100,150,200,250,300,400,500,600],assists:[1,10,25,50,100,150,200,300],caps:[1,10,25,50,75,100,150,200],sheets:[1,10,25,50,100,150,200,300]};
+  function chase(tot){
+    const me=ST.me,out=[],on=live(),lists=me.rows.map(r=>r.by).filter(Boolean);
+    if(me.ss&&me.ss.by&&!lists.includes(me.ss.by))lists.push(me.ss.by);
+    const goals=(comp,ls=lists)=>ls.reduce((t,b)=>t+(b.c[comp]?b.c[comp][2]:0),0),now=on&&me.ss&&me.ss.by?[me.ss.by]:[];
+    const record=(key,title,mine)=>{const r=recordAt(key,ST.season);if(!r)return;const[,n,who]=r,past=ST.season>2026?' in 2026':'';
+      out.push({title,detail:mine>n?'Yours: you passed '+who+', '+n:mine===n?'Level with '+who:who+', '+n+past,mine,target:n})};
+    if(!keeper()){
+      const lg=me.cl>=0?LGN[club(me.cl).lg].n:null;
+      if(lg){record(lg,lg+' all-time goals',goals(lg));if(on)record(lg+' season',lg+' goals in a season',goals(lg,now))}
+      if(goals('Champions League')){record('ucl','Champions League all-time goals',goals('Champions League'));if(on)record('uclSeason','Champions League goals in a season',goals('Champions League',now))}
+      if(me.nat==='England'&&me.caps)record('England','England all-time goals',me.ig);
+    }
+    const mark=(kind,mine,word)=>{const n=MARKS[kind].find(x=>x>mine);if(n)out.push({title:n===1?'First '+word[0]:n+' '+word[1],detail:(n-mine)+' to go',mine,target:n})};
+    mark('apps',tot.apps,['club appearance','club appearances']);
+    if(keeper())mark('sheets',tot.cleanSheets||0,['clean sheet','clean sheets']);
+    else{mark('goals',tot.goals,['club goal','club goals']);mark('assists',tot.assists,['club assist','club assists'])}
+    mark('caps',me.caps,['cap for '+me.nat,'caps for '+me.nat]);
+    return out;
+  }
   function career(){
     const me=ST.me,T=trophies(),rows=seasons(T),cs=clubStats(),ns=countryStats(),A=me.gd||me.attr,ages=[];for(let a=16;a<=40;a++)ages.push([a,fOf(me,a)*archAge(me,a)]);const top=Math.max(...ages.map(x=>x[1]));
     // the seasons count from the U18 team on: before that he has no rating
@@ -616,7 +649,7 @@ const GAME=(()=>{
       attributes:groups().map(([k,l])=>({key:k,label:KL[k],value:A[k],parts:l.map(j=>({key:j,label:SL[j],value:me.sub[j]}))})),
       curve:ages.map(([age,x])=>({age,ability:Math.round(x/top*100)})),   // per cent of his own best, so it does not give away his hidden potential
       contract:{until:me.ct?me.ct.exp:null,wage:me.ct?me.ct.w:null,free:pend()==='offers'&&!!me.ct&&me.ct.exp<=ST.season+1},moves:moves(),   // free: the contract has run out this summer
-      trophies:T,keeper:keeper(),club:Object.assign({since:cs.since},cs.total),country:{name:me.nat,caps:me.caps,goals:me.ig,assists:me.ina||0,cleanSheets:ns.total.cleanSheets,avg:ns.total.avg,since:ns.since,
+      trophies:T,keeper:keeper(),chase:chase(cs.total),club:Object.assign({since:cs.since},cs.total),country:{name:me.nat,caps:me.caps,goals:me.ig,assists:me.ina||0,cleanSheets:ns.total.cleanSheets,avg:ns.total.avg,since:ns.since,
         status:ST.phase!=='play'?null:me.nr==='starter'?'First choice':me.nr==='squad'?'In the squad':me.age<16?'Not eligible yet':'Not selected'},seasons:rows};
   }
 

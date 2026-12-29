@@ -35,6 +35,7 @@ struct CareerContent: View {
             }
         }
         .onChange(of: career.seasons.first?.season) { picked = nil }
+        Chase(chase: career.chase)
         Trophies(trophies: career.trophies)
         Attributes(attributes: career.attributes)
         AllTime(career: career)
@@ -58,6 +59,32 @@ private struct Player: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([career.name, career.position, career.country.name, today].compactMap(\.self).joined(separator: ", "))
         .accessibilityIdentifier("player")
+    }
+}
+
+/// What he is on the way to: real records as they stood that season, then round numbers. The ones he has passed are filled.
+private struct Chase: View {
+    let chase: [CareerData.Chase]
+
+    var body: some View {
+        if !chase.isEmpty {
+            Card(title: "To chase") {
+                ForEach(Array(chase.enumerated()), id: \.offset) { at, one in
+                    if at > 0 { Line() }
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(alignment: .firstTextBaseline, spacing: 12) {
+                            Text(one.title).fontWeight(.semibold).frame(maxWidth: .infinity, alignment: .leading)
+                            Text("\(one.mine) / \(one.target)").monospacedDigit().foregroundStyle(Theme.secondary)
+                        }
+                        ProgressView(value: Double(min(one.mine, one.target)), total: Double(max(one.target, 1))).tint(Theme.accent)
+                        Text(one.detail).font(.footnote).foregroundStyle(Theme.secondary)
+                    }
+                    .padding(.vertical, 10)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("chase")
+                }
+            }
+        }
     }
 }
 
