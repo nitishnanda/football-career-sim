@@ -29,6 +29,8 @@ final class UITests: XCTestCase {
         while played < 10 {
             presses += 1
             XCTAssertLessThan(presses, 20, "stuck after \(played) matches")
+            // the international break covers the screen for a moment, and a tap on it only closes it
+            XCTAssertTrue(app.descendants(matching: .any)["break-moment"].firstMatch.waitForNonExistence(timeout: 10))
             if canPlay(app) {
                 let match = next()
                 XCTAssertTrue(match.hasPrefix("Play next match: "), match)
@@ -64,7 +66,7 @@ final class UITests: XCTestCase {
         func rows(_ id: String) -> [XCUIElement] { app.descendants(matching: .any).matching(identifier: id).allElementsBoundByIndex }
 
         let expected = [("last-match", 1, "^Last match, .+, .+\\. .+ \\d+, .+ \\d+"), ("recent-match", 4, "^(Won|Drew|Lost) \\d+ to \\d+ against .+\\. .+\\. (Your rating [\\d.]+|No rating)$"),
-                        ("table-row", 3, "^Number \\d+, .+, \\d+ points, goal difference [+-]?\\d+(\\. Your club)?$")]
+                        ("table-row", 3, "^Number \\d+, .+, \\d+ points, played \\d+, goal difference [+-]?\\d+(\\. Your club)?$")]
         for (id, count, pattern) in expected {
             let found = rows(id)
             XCTAssertEqual(found.count, count, id)
