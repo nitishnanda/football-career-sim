@@ -17,6 +17,7 @@ struct SeasonView: View {
                     if season.pending != nil { WaitingCard() }
                     if season.phase == "youth", season.pending == nil { ActionButton("Next year") { await engine.act("yr") } }
                     if playing, season.pending == nil { NextMatch(next: season.next); SimButtons() }
+                    if playing, let line = season.callUp { Text(line).font(.subheadline).foregroundStyle(Theme.secondary).accessibilityIdentifier("call-up") }
                     if let sim = engine.sim { SimCard(sim: sim) }
                     if let last = season.last { ScoreCard(match: last, isLast: true) }
                     if let check = season.check { CheckIn(check: check, season: season) }
@@ -572,7 +573,7 @@ private struct LeagueTable: View {
             Heading(name)
             VStack(spacing: 0) {
                 if !textSize.isAccessibilitySize {
-                    columns("#", "Club", "GD", "Pts", quiet: Theme.secondary, strong: .semibold)
+                    columns("#", "Club", "P", "GD", "Pts", quiet: Theme.secondary, strong: .semibold)
                         .font(.footnote.weight(.semibold)).foregroundStyle(Theme.secondary)
                         .padding(.top, 12).padding(.bottom, 8)
                         .accessibilityHidden(true)   // each row says what its numbers are
@@ -585,10 +586,11 @@ private struct LeagueTable: View {
     }
 
     /// quiet is for the numbers that matter less: the place and the goal difference.
-    private func columns(_ position: String, _ club: String, _ difference: String, _ points: String, quiet: Color, strong: Font.Weight) -> some View {
+    private func columns(_ position: String, _ club: String, _ played: String, _ difference: String, _ points: String, quiet: Color, strong: Font.Weight) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 0) {
             Text(position).foregroundStyle(quiet).frame(width: place, alignment: .leading)
             Text(club).frame(maxWidth: .infinity, alignment: .leading)
+            Text(played).foregroundStyle(quiet).frame(width: number * 0.6, alignment: .trailing)
             Text(difference).foregroundStyle(quiet).frame(width: number, alignment: .trailing)
             Text(points).fontWeight(strong).frame(width: number, alignment: .trailing)
         }
@@ -602,14 +604,14 @@ private struct LeagueTable: View {
             if textSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("\(place.pos)  \(place.club)")
-                    Text("GD \(difference) · \(place.pts) pts".stacked(textSize)).foregroundStyle(place.me ? .white : Theme.secondary)
+                    Text("P \(place.p) · GD \(difference) · \(place.pts) pts".stacked(textSize)).foregroundStyle(place.me ? .white : Theme.secondary)
                 }
                 .fontWeight(place.me ? .bold : .regular)
                 .monospacedDigit()
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Theme.padding).padding(.vertical, 12)
             } else {
-                columns("\(place.pos)", place.club, difference, "\(place.pts)", quiet: place.me ? .white : Theme.secondary, strong: place.me ? .bold : .semibold)
+                columns("\(place.pos)", place.club, "\(place.p)", difference, "\(place.pts)", quiet: place.me ? .white : Theme.secondary, strong: place.me ? .bold : .semibold)
                     .fontWeight(place.me ? .bold : .regular)
                     .padding(.vertical, 11)
             }
@@ -617,7 +619,7 @@ private struct LeagueTable: View {
         }
         .mine(place.me)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Number \(place.pos), \(place.club), \(place.pts) points, goal difference \(difference)" + (place.me ? ". Your club" : ""))
+        .accessibilityLabel("Number \(place.pos), \(place.club), \(place.pts) points, played \(place.p), goal difference \(difference)" + (place.me ? ". Your club" : ""))
         .accessibilityIdentifier("table-row")
     }
 }

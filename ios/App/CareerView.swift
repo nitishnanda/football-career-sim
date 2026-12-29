@@ -295,8 +295,7 @@ private struct AllTime: View {
         let club = career.club, country = career.country, home = part == .country, apps = home ? country.caps : club.apps, since = home ? country.since : club.since
         let total = home ? StatLine(name: "", apps: country.caps, goals: country.goals, assists: country.assists, cleanSheets: country.cleanSheets, avg: country.avg)
             : StatLine(name: "", apps: club.apps, goals: club.goals, assists: club.assists, cleanSheets: club.cleanSheets, avg: club.avg)
-        VStack(alignment: .leading, spacing: 0) {
-            Heading("All time").padding(.bottom, 14)
+        Card(title: "All time", inset: EdgeInsets(top: Theme.padding, leading: Theme.padding, bottom: apps > 0 ? 0 : Theme.padding, trailing: Theme.padding)) {
             Picker("Show", selection: $part) { ForEach(Part.allCases, id: \.self) { Text($0.rawValue) } }.pickerStyle(.segmented).controlSize(.large)
             if apps == 0 { Text(home ? "No matches for \(country.name) yet" : "No club matches yet").foregroundStyle(Theme.secondary).padding(.vertical, 16) } else {
                 Tiles(facts: total.facts(keeper: career.keeper, apps: home ? "Caps" : "Apps"))

@@ -77,8 +77,8 @@ final class TeamUITests: XCTestCase {
         check("spot-row", 4...4, "(Overall|Average rating|Goals a game|Assists a game): .+ ([\\d.]+|none yet), .+ ([\\d.]+|none yet)")
         check("chance", 1...1, "\\d+ percent chance to start the next match\\. (Starter|Rotation|Squad player|Suspended|Injured, \\d+ matchdays? out)")
         check("opponent", 1...1, "Next match: .+, (Home|Away|Neutral ground), .+")
-        check("trust", 1...1, "Manager trust: (Full trust|Key man|Trusted|Neutral|Doubtful), \\d+ out of 100")
-        check("target", 1...1, "Board target: .+\\. \\d+(st|nd|rd|th) now, (\\d+ points? (clear|short)|level on points with \\d+(st|nd|rd|th))")
+        check("trust", 1...1, "Manager trust: (Full trust|Trusts you off the bench|Key man|Trusted|Neutral|Doubtful), \\d+ out of 100")
+        check("target", 1...1, "Board target: .+\\. \\d+(st|nd|rd|th), (\\d+ points? (behind|clear of|inside|from) .+|level on points with .+)")
         check("line-up", 11...11, "[A-Z][a-z -]+, .+, overall \\d+")
         try shoot(app, name + "-squad")
         let opponent = app.buttons["opponent"].firstMatch

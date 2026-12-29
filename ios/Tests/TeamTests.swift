@@ -68,7 +68,7 @@ import UIKit
         #expect(ByPoints(points: Array(20...43), size: 30).spots(width: 361).map(\.row).max()! <= 2, "a whole table takes too much height")
     }
 
-    /// His club on top, then the clubs from the top to below it, the table with the last results, the top scorers and his own goals.
+    /// His club on top, then the clubs from the top to below it, the table, the top scorers and his own goals.
     @Test(arguments: [false, true]) func readsTheTable(largestText: Bool) async throws {
         try turnAccessibilityOn()
         let engine = await opened()
@@ -79,7 +79,7 @@ import UIKit
         let start = try #require(read.firstIndex { $0.hasPrefix("Your club is \(mine.place) of 20, with \(mine.pts) point") }, "\(read)")
         #expect(read[start].hasSuffix([mine.top, mine.next].compactMap(\.self).joined(separator: ". ")))
         #expect(read[start + 1].hasPrefix("From the top to the clubs below you: ") && read[start + 1].contains("your club"))
-        #expect(read[(start + 2)..<(start + 22)].allSatisfy { $0.contains(/^Number \d+, .+, last results (won|drawn|lost)( (won|drawn|lost)){4}/) }, "\(read)")
+        #expect(read[(start + 2)..<(start + 22)].allSatisfy { $0.contains(/^Number \d+, .+, \d+ points?, played \d+, won \d+/) }, "\(read)")
         let scorers = Array(read.drop { $0 != "Top scorers" }.dropFirst())
         #expect(scorers.prefix(5).allSatisfy { $0.hasPrefix("Number ") })
         #expect(scorers.dropFirst(5).first == (league.leaders.goals.prefix(5).contains(where: \.me) ? nil : "You, \(own.goals) goal\(own.goals == 1 ? "" : "s")"))

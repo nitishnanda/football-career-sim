@@ -244,7 +244,7 @@ function runSlot(){
   }else if(s.t==='eu'){
     rep=playEuSlot(s,inSen,decidePlay,mkReport);
   }else if(s.t==='int'&&me.nr){
-    const rk=ST.season+'|int'+s.w,g=R(ST.seed+'|L|int|'+rk),on=g.pick(Object.keys(NSTR).filter(n=>n!==me.nat));
+    const rk=ST.season+'|int'+s.w,on=intOpp(s.w);
     rep=natMatch(rk,me.nat,on,me.nat+' · '+breakName(INTW.indexOf(s.w),ST.season),false,false).rep;
   }else if(s.t==='tour'&&me.nr){
     rep=tourSlot(s);

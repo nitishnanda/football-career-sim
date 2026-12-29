@@ -67,6 +67,9 @@ function natMatch(rk,own,opp,lab,neutral,ko){
   const res=(ko?koPlay:playMatch)(hc,ac,rk,{detail:true,me,play:pl,side:0,neutral});
   return{res,rep:mkReport(res,'nat',lab,hc,ac,pl)};
 }
+// who my country plays: in a break by the week, in a tournament from the draws g of its round. The screens name the same side the match engine will pick
+const intOpp=w=>R(ST.seed+'|L|int|'+ST.season+'|int'+w).pick(Object.keys(NSTR).filter(n=>n!==ST.me.nat));
+function tourOpp(s,g){const names=Object.keys(NSTR).filter(n=>n!==ST.me.nat);return g.pick(s.r>=3?names.sort((a,b)=>NSTR[b]-NSTR[a]).slice(0,12):names)}
 function tourSlot(s){
   const me=ST.me,t=tourOf(ST.season),y=t.y,nm=t.name,T=ST.tour=ST.tour||{q:null,alive:true,pts:0,gd:0},g=R(ST.seed+'|L|tour|'+y+'|'+s.r);
   if(s.r===0){
@@ -75,8 +78,7 @@ function tourSlot(s){
     addMsg('national',nm+(T.q?': squad named':': failed to qualify'),T.q?me.nat+' head into the '+nm+' with you in the squad.':me.nat+' missed out on the '+nm+'.');
   }
   if(!T.alive)return null;
-  const names=Object.keys(NSTR).filter(n=>n!==me.nat),ko=s.r>=3,final=ST.slots.filter(x=>x.t==='tour').length-1;   // counted: a World Cup begun in an older save keeps its seven
-  const on=ko?g.pick(names.sort((a,b)=>NSTR[b]-NSTR[a]).slice(0,12)):g.pick(names);
+  const ko=s.r>=3,final=ST.slots.filter(x=>x.t==='tour').length-1,on=tourOpp(s,g);   // the weeks counted: a World Cup begun in an older save keeps its seven
   const lab=nm+' · '+(ko?['Round of 32','Round of 16','Quarter-final','Semi-final','Final'].slice(final===7?0:1)[s.r-3]:'Group match '+(s.r+1));
   const{res,rep}=natMatch(ST.season+'|tour'+s.r,me.nat,on,lab,true,ko);
   if(!ko){

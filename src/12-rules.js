@@ -64,3 +64,30 @@ const nameIn=(name,s)=>{const L=NAMED[name];return L?L.reduce((a,[y,n])=>y<=s?n:
 const namesIn=(text,s)=>text.replace(/\b(League Cup|EFL Trophy|Conference League|Ligue 3|Primera Federación)\b/g,m=>nameIn(m,s));
 // back to the game's own name, from any season's
 const ownName=text=>Object.keys(NAMED).find(k=>NAMED[k].some(x=>x[1]===text))||text;
+
+/* where a club stands, in words. rows: a table from the top, each {name, pts, left (games still to play), zone}. i: my row. Returns what comes after "2nd, ".
+   Until the last third of the season it names the club one place above (below, for the leaders). In the last third it speaks of the closest race that is still open:
+   a race already won or lost is never mentioned. title: there is a title to win (not in European groups) */
+function posLine(rows,i,games,title){
+  const me=rows[i],n=(d,word)=>d+' point'+(d===1?'':'s')+' '+word,max=r=>r.pts+3*r.left;
+  const near=()=>{const o=rows[i?i-1:1];if(!o)return'';const d=Math.abs(o.pts-me.pts);return d?n(d,(i?'behind ':'clear of ')+o.name):'level on points with '+o.name};
+  if(me.left>games/3)return near();
+  const ks=[];
+  rows.forEach((r,j)=>{const z=rows[j+1]&&rows[j+1].zone;if(r.zone&&!/^Releg/.test(r.zone)&&r.zone!==z)ks.push({k:j+1,z:r.zone})});
+  if(title&&!ks.some(b=>b.k===1))ks.unshift({k:1,z:'title'});else if(title)ks[0]={k:1,z:'title'};
+  const down=rows.findIndex(r=>/^Releg/.test(r.zone||''));if(down>0)ks.push({k:down,z:'safety'});
+  const over=rows.every(r=>!r.left);
+  let best=null;
+  for(const b of ks){
+    const inside=i<b.k,other=rows[inside?b.k:b.k-1];if(!other)continue;
+    const won=rows.filter(r=>r!==me&&max(r)>=me.pts).length<b.k,lost=rows.filter(r=>r!==me&&r.pts>max(me)).length>=b.k;
+    if(over||won||lost)continue;
+    const d=Math.abs(me.pts-other.pts),near=Math.abs(b.k-.5-i);if(!best||d<best.d||d===best.d&&near<best.near)best={d,near,inside,other,z:b.z};   // level gaps: the line nearest his place
+  }
+  if(!best)return near();
+  const{d,inside,other,z}=best,places=z.replace(/ place$/,' places').replace(/^(Promotion|Relegation|Play-off)/,w=>w.toLowerCase());
+  if(!d)return'level on points with '+other.name+(z==='title'?' in the title race':z==='safety'?' in the fight against relegation':' for '+(z==='Promotion place'?'promotion':'the '+places));
+  if(z==='title')return n(d,(inside?'clear of ':'behind ')+other.name+' in the title race');
+  if(z==='safety')return n(d,inside?'clear of relegation':'from safety');
+  return n(d,(inside?'inside ':'behind ')+(z==='Promotion place'?'the promotion places':'the '+places));
+}
