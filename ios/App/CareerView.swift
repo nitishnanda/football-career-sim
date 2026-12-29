@@ -52,6 +52,7 @@ struct CareerContent: View {
         AllTime(career: career)
         LinkRow(page: .contract, title: "Contract and transfers", first: false)
         LinkRow(page: .matches, title: "Matches and head-to-head", first: false)
+        if career.seasons.count > 1 { LinkRow(page: .compare, title: "Compare seasons", first: false) }
     }
 }
 
