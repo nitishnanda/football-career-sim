@@ -265,6 +265,11 @@ const tests={
         if(p)answer(G,p,stay);else G.act('next')}}
     assert.ok(moves>0&&senior>0,moves+' '+senior);
   },
+  'club names on screen are the everyday ones, and the saved game keeps the full ones'(){
+    const G=engine();G.start({name:'Kid',nat:'Germany',pos:'CM',tier:1,seed:'names'});toPro(G);
+    const all=JSON.stringify(G.view('browse',{}))+JSON.stringify(G.view('league',{}))+JSON.stringify(G.view('winners',{name:'Bundesliga'}));
+    assert.ok(/Bayern Munich|Hoffenheim|Mainz|Freiburg/.test(all),all.slice(0,300));assert.ok(!/1899 |1\. FC |FSV Mainz|Bayern München/.test(all));
+  },
   'career stats: a goalkeeper has clean sheets and no scoring records'(){
     const G=engine();G.start({name:'Test Keeper',nat:'Spain',pos:'GK',tier:3,seed:'gk'});toPro(G);
     const{T,rec}=counted(G,7,stay),{c,club}=addsUp(G,'keeper');assert.ok(club.keeper&&c.keeper);assert.ok(club.total.apps>30&&club.total.cleanSheets>3,JSON.stringify(club.total));

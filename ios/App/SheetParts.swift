@@ -43,7 +43,7 @@ struct SheetFrame<Content: View>: View {
             .background(Theme.background)
             .modifier(MainButton(title: main, press: press))
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(leave, systemImage: "xmark") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(leave, systemImage: "xmark") { dismiss() }.tint(.white) }
             }
             .navigationBarTitleDisplayMode(.inline)
         }

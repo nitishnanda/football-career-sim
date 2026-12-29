@@ -17,7 +17,7 @@ const GAME=(()=>{
   const comp=c=>{const m=/^(.+)( · Matchday \d+)$/.exec(c),l=m&&LGN.find(x=>x.s===m[1]);return l?l.n+m[2]:c};
   const pend=()=>ST&&ST.pend?PEND[ST.pend.t]:null;
   let note=null,summary=null;
-  const state=()=>Object.assign({phase:ST?ST.phase:null,pending:pend(),note},summary&&{sim:summary});
+  const state=()=>Object.assign({phase:ST?ST.phase:null,pending:pend(),note:note&&everyday(note)},summary&&{sim:summary});
   const mine=()=>ST.me.cl>=0?club(ST.me.cl):null;
   const clubName=()=>mine()?mine().name:'Local club';
   const wdl=(gf,ga)=>gf>ga?'W':gf<ga?'L':'D';
@@ -845,8 +845,11 @@ const GAME=(()=>{
     return ST?renamed(VIEWS[name](params||{}),ST.season):name==='choices'||name==='about'?VIEWS[name](params||{}):null;
   }
   // competitions by the names of the season on show: a row of a past season uses that season's. Keys the app hands back stay as they are
+  // the names people use for clubs, on screen only: saves, logos and lookups keep the data's own
+  const EVERYDAY={'1899 Hoffenheim':'Hoffenheim','1. FC Heidenheim':'Heidenheim','1. FC Kaiserslautern':'Kaiserslautern','1. FC Köln':'Köln','1. FC Magdeburg':'Magdeburg','1. FC Nürnberg':'Nürnberg','FSV Mainz 05':'Mainz','FC Schalke 04':'Schalke','SC Freiburg':'Freiburg','VfB Stuttgart':'Stuttgart','VfL Wolfsburg':'Wolfsburg','VfL Bochum':'Bochum','VfL Osnabrück':'Osnabrück','FC Augsburg':'Augsburg','FC St. Pauli':'St. Pauli','SV Darmstadt 98':'Darmstadt','SC Paderborn 07':'Paderborn','Hannover 96':'Hannover','FC Ingolstadt 04':'Ingolstadt','Karlsruher SC':'Karlsruhe','SV Elversberg':'Elversberg','SV Meppen':'Meppen','SV Wehen':'Wehen','FC Saarbrücken':'Saarbrücken','SpVgg Greuther Fürth':'Greuther Fürth','FC Viktoria Köln':'Viktoria Köln','Bayern München':'Bayern Munich','AS Roma':'Roma','Stade Brestois 29':'Brest','Granada CF':'Granada','FC Cartagena':'Cartagena','RED Star FC 93':'Red Star','Bourg-en-bresse 01':'Bourg-en-Bresse'};
+  const LONG=new RegExp(Object.keys(EVERYDAY).map(k=>k.replace(/\./g,'\\.')).join('|'),'g'),everyday=t=>t.replace(LONG,k=>EVERYDAY[k]);
   function renamed(v,s){
-    if(typeof v==='string')return namesIn(v,s);
+    if(typeof v==='string')return everyday(namesIn(v,s));
     if(!v||typeof v!=='object')return v;
     if(Array.isArray(v))return v.map(x=>renamed(x,s));
     const own=/^(\d{4})\/\d\d/.exec(v.season||v.when||''),o={};for(const k in v)o[k]=k==='key'||k==='report'?v[k]:renamed(v[k],own?+own[1]:s);return o;
