@@ -85,7 +85,7 @@ function tourSlot(s){
   const{res,rep}=natMatch(ST.season+'|tour'+s.r,me.nat,on,lab,true,ko);
   if(!ko){
     T.pts+=res.hg>res.ag?3:res.hg===res.ag?1:0;T.gd+=res.hg-res.ag;
-    if(s.r===2&&!(T.pts>=4||(T.pts===3&&T.gd>=0&&g.chance(.5)))){T.alive=false;addMsg('national',nm+': out in the group stage',me.nat+' finished on '+T.pts+' points and go home.')}
+    if(s.r===2&&!(T.pts>=4||(T.pts===3&&T.gd>=0&&g.chance(.5)))){T.alive=false;addMsg('national',nm+': out in the group stage',me.nat+' finished on '+plural(T.pts,'point')+' and go home.')}
   }else if(res.w!==-1){T.alive=false;addMsg('national',nm+': knocked out',me.nat+' lose in the '+lab.split(' · ')[1].toLowerCase()+'.')}
   else if(s.r===final){T.win=true;me.hon.push({t:nm,s:label(ST.season),c:me.nat});addMsg('national',nm+' winners!',me.nat+' are champions of the world of football.')}
   return rep;

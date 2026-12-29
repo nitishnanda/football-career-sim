@@ -43,7 +43,7 @@ function vSeasonHero(){
   const fm=me.form.slice(-5).map(r=>rb(r)).join('');
   const f=me.focus||keysOf(me)[0];
   const ss=me.ss,S=k=>me.role==='youth'?((ss.yth&&ss.yth[k])||0):clubSS(me,k),sAp=S('ap'),sG=S('g'),sA=S('a'),sRn=S('rn'),sAvg=sRn?S('rs')/sRn:0;
-  const avgBox=`<div class="box"><span class="k">Season avg</span><b>${sAvg?sAvg.toFixed(2):'-'}</b><span class="k">${sG}G ${sA}A · ${sAp} apps</span></div>`;
+  const avgBox=`<div class="box"><span class="k">Season avg</span><b>${sAvg?sAvg.toFixed(2):'-'}</b><span class="k">${sG}G ${sA}A · ${plural(sAp,'app')}</span></div>`;
   const lr=ST.last;let lastBox='';
   if(lr){
     const gf=lr.sd?lr.ag:lr.hg,ga=lr.sd?lr.hg:lr.ag,res=gf>ga?'W':gf<ga?'L':'D',opp=lr.sd?lr.h:lr.a;
@@ -131,14 +131,14 @@ function vAverages(){
   ${tile('Goals',g,ap+' games · '+p90(g)+' per 90',lspark(cum('g'),200,46),last&&last.ap?`<span class="dl m">${last.g} last yr</span>`:'')}
   ${tile('Assists',a,ap+' games · '+p90(a)+' per 90',lspark(cum('a'),200,46),last&&last.ap?`<span class="dl m">${last.a} last yr</span>`:'')}
   ${tile('Avg rating',avg?avg.toFixed(2):'-',log.length+' rated games',lspark(log.map(l=>l.rt),200,46),arrow(dl))}
-  ${tile('Minutes / game',ap?Math.round(mn/ap):0,S('st')+' starts · '+ap+' apps · '+mn+' min',lspark(log.map(l=>l.mn||0),200,46),'',roleBadge())}</div>
+  ${tile('Minutes / game',ap?Math.round(mn/ap):0,plural(S('st'),'start')+' · '+plural(ap,'app')+' · '+mn+' min',lspark(log.map(l=>l.mn||0),200,46),'',roleBadge())}</div>
   ${vCompRows()}
   <div class="tile mt"><div class="row sp"><span class="k">Attributes</span><span class="k">${esc(String(me.tier))}</span></div><div class="bars">${kl.map(k=>`<div class="br"><span>${KL[k]}</span><div class="track"><i style="width:${A[k]}%"></i></div><b>${A[k]}</b></div>`).join('')}</div></div>
   <div class="row mt wr"><span class="pill">Pass accuracy ${S('pa')?Math.round(S('pc')/S('pa')*100)+'%':'-'}</span><span class="pill">Shots ${S('sh')}</span><span class="pill">Key passes ${S('kp')}</span><span class="pill">xG ${(+S('xg')).toFixed(1)}</span></div>`);
 }
 function vWire(){
   const ic={hat:'⚽',big:'🔥',me:'★',inj:'✚',tr:'💸',mg:'🪑',cup:'🥇'},mc=club(ST.me.cl),n=(ST.news||[]).slice(0,5),t=table(mc.lg),p=posOf(mc);
-  return G('pad s6',`${ico('📡','League wire','after '+(mc.t.w+mc.t.d+mc.t.l)+' games')}${n.map(x=>`<div class="nrow"><span>${ic[x.k]||'•'}</span><span>${esc(x.t)}</span></div>`).join('')}
+  return G('pad s6',`${ico('📡','League wire','after '+plural(mc.t.w+mc.t.d+mc.t.l,'game'))}${n.map(x=>`<div class="nrow"><span>${ic[x.k]||'•'}</span><span>${esc(x.t)}</span></div>`).join('')}
   <div class="nrow"><span>🥇</span><span>${esc(t[0].name)} lead the ${esc(LGN[mc.lg].n)} on ${t[0].t.p} points.</span></div><div class="nrow"><span>📍</span><b>You are ${ord(p)} in the ${esc(LGN[mc.lg].n)} (${mc.t.w}-${mc.t.d}-${mc.t.l}).</b></div>`);
 }
 function careerTotals(){
@@ -184,7 +184,7 @@ function vHome(){
 function vImpact(){
   const me=ST.me,ss=me.ss,ap=Math.max(1,clubSS(me,'ap')),A=me.attr,kl=keysOf(me),sh=clubSS(me,'sh');
   const pt=(k,v,sub)=>`<div class="stile">${kk(k)}<span class="n">${v}</span><span class="m">${sub}</span></div>`;
-  return G('pad s12',`${ico('🛡','Performance profile','Per game')}<div class="grid2" style="grid-template-columns:repeat(3,1fr)">${pt('Shots',(sh/ap).toFixed(1),sh+' total')}${pt('Key passes',(clubSS(me,'kp')/ap).toFixed(1),clubSS(me,'kp')+' total')}${pt('Pass accuracy',clubSS(me,'pa')?Math.round(clubSS(me,'pc')/clubSS(me,'pa')*100)+'%':'-',clubSS(me,'pc')+'/'+clubSS(me,'pa'))}${pt('xG',(+clubSS(me,'xg')).toFixed(1),'vs '+clubSS(me,'g')+' goals')}${pt('xA',(+clubSS(me,'xa')).toFixed(1),'vs '+clubSS(me,'a')+' assists')}${pt('Clean sheets',clubSS(me,'cs'),'team, when you play')}</div>`);
+  return G('pad s12',`${ico('🛡','Performance profile','Per game')}<div class="grid2" style="grid-template-columns:repeat(3,1fr)">${pt('Shots',(sh/ap).toFixed(1),sh+' total')}${pt('Key passes',(clubSS(me,'kp')/ap).toFixed(1),clubSS(me,'kp')+' total')}${pt('Pass accuracy',clubSS(me,'pa')?Math.round(clubSS(me,'pc')/clubSS(me,'pa')*100)+'%':'-',clubSS(me,'pc')+'/'+clubSS(me,'pa'))}${pt('xG',(+clubSS(me,'xg')).toFixed(1),'vs '+plural(clubSS(me,'g'),'goal'))}${pt('xA',(+clubSS(me,'xa')).toFixed(1),'vs '+plural(clubSS(me,'a'),'assist'))}${pt('Clean sheets',clubSS(me,'cs'),'team, when you play')}</div>`);
 }
 function vHofCard(){
   return G('pad s12',`${ico('🏆','Past seasons across Europe')}${ST.hof.length?`<div style="overflow-x:auto"><table class="tb"><tr><th></th><th>Champions League</th><th>Europa League</th><th>Conference League</th><th>Ballon d'Or</th></tr>${ST.hof.slice().reverse().map(h=>`<tr><td>${h.s}</td><td>${esc(h.ucl)}</td><td>${esc(h.uel)}</td><td>${esc(h.uecl||'–')}</td><td class="${h.bdo&&h.bdo.me?'b':''}">${h.bdo?esc(h.bdo.n)+' <span class="m">'+esc(h.bdo.c)+'</span>':'–'}</td></tr>`).join('')}</table></div>`:'<div class="m sm">History builds season by season.</div>'}`);
@@ -225,8 +225,8 @@ function vProfile(){
     <div class="bkmeta"><div class="bkstrip">${strip}</div><span class="m sm">${gp}% green · ${rp}% below par</span></div>`}).join('');
   // other roles he has played, newest last
   const roles=Object.values(me.bkr||{}).filter(o=>o.v===5&&o.n>=3);
-  const cmp=roles.length>=2?`<h3 class="mt">How reinventing changed your game</h3><div style="overflow-x:auto"><table class="tb"><tr><th></th>${roles.map(o=>`<th class="r">${esc(o.arch)}<br><span class="m sm">${o.n} games</span></th>`).join('')}<th class="r">Change</th></tr>
+  const cmp=roles.length>=2?`<h3 class="mt">How reinventing changed your game</h3><div style="overflow-x:auto"><table class="tb"><tr><th></th>${roles.map(o=>`<th class="r">${esc(o.arch)}<br><span class="m sm">${plural(o.n,'game')}</span></th>`).join('')}<th class="r">Change</th></tr>
     ${cats.map(([lab,i])=>{const zs=roles.map(o=>o.sum[i]/o.n),d=zs[zs.length-1]-zs[zs.length-2];
       return`<tr><td>${lab}</td>${roles.map((o,k)=>`<td class="r"><span class="rb ${bkCls(zs[k])}">${sgn(zs[k])}</span> <span class="m sm">${Math.round(o.g[i]/o.n*100)}%</span></td>`).join('')}<td class="r"><b style="color:var(--${d>.05?'good':d<-.05?'badc':'tx'})">${d>.05?'▲':d<-.05?'▼':'–'} ${Math.abs(d).toFixed(2)}</b></td></tr>`}).join('')}</table></div><div class="m sm mt">Average category score per game (-1 to +1), and the share of games where it was 0.3 or better. Change is the difference between your last two roles.</div>`:'';
-  return G('pad s12',`${ico('🎨','Your average game',esc(me.arch)+' · '+(cur?cur.n:0)+' games')}<div class="bkhead"><span class="m sm">Each square is one match, newest on the right</span><span class="mono sm">average score</span></div>${rows}${cmp}`);
+  return G('pad s12',`${ico('🎨','Your average game',esc(me.arch)+' · '+plural(cur?cur.n:0,'game'))}<div class="bkhead"><span class="m sm">Each square is one match, newest on the right</span><span class="mono sm">average score</span></div>${rows}${cmp}`);
 }

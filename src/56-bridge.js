@@ -591,7 +591,10 @@ const GAME=(()=>{
   // what he was worth at the end of each season and is now. A season played before this was kept has no point: nothing is made up
   function values(){
     const me=ST.me,L=me.rows.filter(r=>!r.youth&&r.v!=null).map(r=>({season:r.s,v:r.v}));
-    if(ST.phase==='play'&&me.cl>=0&&me.role!=='youth'&&(!L.length||L[L.length-1].season!==label(ST.season)))L.push({season:label(ST.season),v:worth(me)});
+    if(ST.phase==='play'&&me.role!=='youth'){   // this season's point is always today's value, the one shown everywhere else
+      const now={season:label(ST.season),v:worth(me)};
+      if(L.length&&L[L.length-1].season===now.season)L[L.length-1]=now;else if(me.cl>=0)L.push(now);
+    }
     return L.map(x=>{const y=parseInt(x.season,10);return{season:x.season,amount:Math.round(eraM(x.v,y)*100)/100,text:fmtM(x.v,y)}});
   }
 

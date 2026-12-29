@@ -370,7 +370,7 @@ private struct SeasonTable: View {
         }
     }
 
-    private var about: String { "\(compare.games) game\(compare.games == 1 ? "" : "s") · \(compare.minutes) minutes" + (compare.avg.map { " · average rating \($0.formatted(.number.precision(.fractionLength(2))))" } ?? "") }
+    private var about: String { "\(compare.games) game\(compare.games == 1 ? "" : "s") · \(compare.minutes) minute\(compare.minutes == 1 ? "" : "s")" + (compare.avg.map { " · average rating \($0.formatted(.number.precision(.fractionLength(2))))" } ?? "") }
 
     private func line(_ label: some View, _ total: some View, _ per: some View, _ his: (some View)?) -> some View {
         HStack(alignment: .lastTextBaseline, spacing: 8) {
@@ -625,7 +625,7 @@ private struct LeagueTable: View {
         }
         .mine(place.me)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Number \(place.pos), \(place.club), \(place.pts) points, played \(place.p), goal difference \(difference)" + (place.me ? ". Your club" : ""))
+        .accessibilityLabel("Number \(place.pos), \(place.club), \(place.pts) point\(place.pts == 1 ? "" : "s"), played \(place.p), goal difference \(difference)" + (place.me ? ". Your club" : ""))
         .accessibilityIdentifier("table-row")
     }
 }

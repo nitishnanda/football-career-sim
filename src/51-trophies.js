@@ -189,7 +189,7 @@ function vCabinet(){
   const me=ST.me,hon=me.hon,years=hon.map(h=>parseInt(h.s)),lastYr=years.length?Math.max(...years):null;
   const since=lastYr!=null?ST.season-lastYr:null,seniorSsn=me.rows.filter(r=>!r.youth).length;
   const stale=(since!=null&&since>=3)||(lastYr==null&&seniorSsn>=3);
-  return G('pad s6',`<h2>Trophy cabinet ${hon.length?kk(hon.length+' trophies'):''}</h2>${cabinet(hon.map(h=>({k:trophyKey(h.t,h.s),t:h.t,s:h.s,c:h.c})),stale,'Empty shelves. Win something and it goes in here.')}`);
+  return G('pad s6',`<h2>Trophy cabinet ${hon.length?kk(hon.length+(hon.length===1?' trophy':' trophies')):''}</h2>${cabinet(hon.map(h=>({k:trophyKey(h.t,h.s),t:h.t,s:h.s,c:h.c})),stale,'Empty shelves. Win something and it goes in here.')}`);
 }
 function vAwardCabinet(){
   const me=ST.me,won=me.aw.filter(a=>!/: #/.test(a.t)),near=me.aw.filter(a=>/: #/.test(a.t)),bd=won.filter(a=>/Ballon d'Or$/.test(a.t)).length;
