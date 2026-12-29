@@ -10,8 +10,8 @@ function addMsg(t,title,body){
 const plural=(n,w)=>n+' '+w+(n===1?'':'s');
 const logArch=t=>{ST.archive.unshift({s:label(ST.season),t});if(ST.archive.length>200)ST.archive.pop()};
 function mgr(c){if(c.mgr)return c.mgr;const g=R('mgr|'+c.id),p=POOLS[poolOf(LGN[c.lg].country)]||POOLS[MGRP[0]];return g.pick(p[0]).slice(0,1)+'. '+g.pick(p[1])}
-// what his trust does to minutes: nothing at the 60 he starts with, half as much again at the top, half at the bottom
-const trustK=()=>clamp(((ST.me.trust||60)-60)/80,-.5,.5);
+// what his trust does to minutes: nothing at 75, about where a youngster's settles, so the average stays put; a third more at the top, half at the bottom
+const trustK=()=>clamp(((ST.me.trust||60)-75)/80,-.5,.5);
 // a new manager makes up his own mind
 const newEyes=()=>{ST.me.trust=clamp(55+((ST.me.trust||60)-55)*.4,30,75)};
 const trustWord=v=>v>=75&&(ST.me.role==='bench'||ST.me.role==='rotation')?'Trusts you off the bench':v>=90?'Full trust':v>=75?'Key man':v>=60?'Trusted':v>=40?'Neutral':'Doubtful';
