@@ -253,6 +253,18 @@ const tests={
       if(p)answer(G,p,stay);else G.act('next')}
     assert.equal(seen,3);
   },
+  'offers: the club never refuses to sell a player it has no plans for, and academy pay is academy pay'(){
+    let moves=0,senior=0;
+    for(const seed of['o1','o2','o3','o4']){const G=engine();G.start({name:'Kid',nat:'England',pos:'CM',tier:1,seed});toPro(G);let n=0,seen=0;
+      while(seen<6&&n++<1800){const p=G.view('pending');
+        if(p&&p.type==='offers'){seen++;const age=G.view('season').player.age;
+          for(const o of p.options){if(o.kind==='transfer'){moves++;assert.ok(!(/reluctant|not for sale/.test(o.text)&&/not in their plans/.test(o.text)),o.text);assert.equal(!!o.blocked,!o.canAccept,o.text)}
+            if(o.role==='Youth team')assert.ok(o.wage<=10||o.kind==='keep'||o.kind==='return',age+': '+o.text);
+            if(o.kind!=='retire')assert.ok(o.wage>0&&o.text.includes(o.stance||''),o.text)}
+          const last=G.view('career').seasons[0];if(last&&!last.youth&&last.apps>=10){senior++;assert.ok(!p.options.some(o=>o.kind==='stay'&&o.role==='Youth team'),'youth terms after '+last.apps+' senior games')}}
+        if(p)answer(G,p,stay);else G.act('next')}}
+    assert.ok(moves>0&&senior>0,moves+' '+senior);
+  },
   'career stats: a goalkeeper has clean sheets and no scoring records'(){
     const G=engine();G.start({name:'Test Keeper',nat:'Spain',pos:'GK',tier:3,seed:'gk'});toPro(G);
     const{T,rec}=counted(G,7,stay),{c,club}=addsUp(G,'keeper');assert.ok(club.keeper&&c.keeper);assert.ok(club.total.apps>30&&club.total.cleanSheets>3,JSON.stringify(club.total));

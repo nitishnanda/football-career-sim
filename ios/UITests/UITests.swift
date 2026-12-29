@@ -361,8 +361,17 @@ final class UITests: XCTestCase {
             wait(for: [expectation(for: NSPredicate(format: "exists == true AND label MATCHES %@", pattern), evaluatedWith: note)], timeout: 10)
             XCTAssertTrue(note.isHittable, "the outcome is out of sight")
         }
+        func openDetails() {   // the other choices are inside each offer
+            for index in 0..<8 {
+                let more = app.descendants(matching: .any)["more-\(index)"].firstMatch
+                guard more.exists else { continue }
+                reach(app, more)
+                more.tap()
+            }
+        }
         _ = press("cons")
         said(".+ sees you as .+")
+        openDetails()
         _ = press("ctr-")
         said(".+ (withdrew their offer|refused to improve their terms|agreed to pay more: .+)\\.")
         XCTAssertFalse(app.buttons["cons"].exists, "there are no decisions left")

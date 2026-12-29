@@ -3,6 +3,7 @@ import Foundation
 /// Whatever is waiting for a choice: an academy, what to train, or the end of the season with its offers.
 struct PendingData: Decodable, Sendable {
     struct Option: Decodable, Sendable {
+        var stance: String?, blocked: String?
         // every kind
         var title: String; var text: String
         var index: Int?
@@ -12,6 +13,7 @@ struct PendingData: Decodable, Sendable {
         var kind: String?; var club: String?; var clubId: Int?; var league: String?
         /// What is behind an offer: the wage against his own, his place among what the club pays, the bids and the money.
         var more: [Fact]?
+        var wage: Double?; var years: Int?; var role: String?; var fee: String?
         // which buttons an offer has
         var canAccept: Bool?; var canReject: Bool?; var canCounter: Bool?; var canPush: Bool?; var canAsk: Bool?
     }

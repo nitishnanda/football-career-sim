@@ -32,7 +32,7 @@ struct SeasonReview: View {
                                 .id("top")
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.horizontal, Theme.padding)
-                                .padding(.bottom, 56)   // clear of the page dots
+                                .padding(.bottom, step == .offers ? 140 : 56)   // the last offer scrolls clear of the bottom; elsewhere, clear of the page dots
                         }
                         .scrollEdgeEffectStyle(.hard, for: .top)
                         .onChange(of: engine.revision) {   // what came of a choice is at the top

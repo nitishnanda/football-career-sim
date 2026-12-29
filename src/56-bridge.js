@@ -760,12 +760,15 @@ const GAME=(()=>{
     const c=club(o.c),move=o.k==='transfer',talk=ST.bud>=1,ok=!move||!o.sell||o.sell==='ok',from=club(me.parent>=0?me.parent:me.cl).name;
     const title=(o.k==='loan'?'Loan to ':move?(o.free?'Free transfer to ':'Transfer to '):o.k==='return'?'Return to ':o.k==='keep'?'Stay on your deal at ':'New contract at ')+c.name;
     let text=ROLEN[o.role]+' · €'+o.w+'k a week · '+plural(o.y,'year')+(o.cur?' left':'')+'.';
+    const head=text.length;
     if(move&&o.free)text+=' Your contract has run out, so there is no fee.';
     else if(move)text+=' Bid: '+fmtM(o.fee)+'. '+(ok?from+' have agreed to sell you':o.sell==='ask'?from+' are reluctant to sell':from+' say you are not for sale')+': '+sellWhy(o,worth(me))+'.';
     else if(o.k==='keep'&&o.y===1)text+=' Next summer you can leave for free.';
     // a free agent can run out of offers, and the career could not go on: the last one he can take cannot be turned down or put at risk
     const spare=ST.pend.opts.some(x=>x!==o&&!x.rej&&(x.k!=='transfer'||!x.sell||x.sell==='ok'));
-    return Object.assign(base,{title,text,club:c.name,clubId:logo(c.name),league:LGN[c.lg].n,role:ROLEN[o.role],wage:o.w,years:o.y,fee:o.fee?fmtM(o.fee):null,more:offerMore(o),
+    // the part of the text that the card's columns do not already say, and why Accept is not there
+    const stance=text.slice(head).replace(/^ Bid: [^ ]+\./,'').trim()||null,blocked=ok?null:'Not yet: '+from+' must agree to sell. Push the bid or ask to leave'+(talk?'.':', once you have a decision left.');
+    return Object.assign(base,{title,text,stance,blocked,club:c.name,clubId:logo(c.name),league:LGN[c.lg].n,role:ROLEN[o.role],wage:o.w,years:o.y,fee:o.fee?fmtM(o.fee):null,more:offerMore(o),
       canAccept:ok,canReject:(move||o.k==='loan')&&spare,canCounter:talk&&!o.cnt&&!o.cur&&(!move||spare),canPush:!!(talk&&move&&spare&&o.bids&&!o.maxed&&o.bi<o.bids.length-1),canAsk:talk&&move&&!ok&&!o.asked});
   }
   // the season that has just ended, set against the one before, and what the rest of football did in it
