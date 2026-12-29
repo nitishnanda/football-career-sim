@@ -60,9 +60,12 @@ import UIKit
             if !won.isEmpty { grid.append("\(title), \(won.reduce(0) { $0 + $1.count }) in all") }
             grid += won.map { "\($0.name), won (once|\\d+ times): collapsed" }
         }
-        let expected = ["Test Kid, \(career.position), England(, Injured, \\d+ matchdays? out)?", "Overall \(now.ovr ?? 0) in \(now.season), ((up|down) \\d+|no change) since 20\\d\\d/\\d\\d\\. Peak so far \(career.peak)"]
+        let expected = ["Test Kid, \(career.position), England(, Injured, \\d+ matchdays? out)?, overall \(career.ovr)" + career.attributes.map { ", \($0.label) \($0.value)" }.joined(), "Overall \(now.ovr ?? 0) in \(now.season), ((up|down) \\d+|no change) since 20\\d\\d/\\d\\d\\. Peak so far \(career.peak)"]
             + line.map { "\($0.season), age \($0.age), overall \($0.ovr ?? 0)" }
-            + ["\(now.season), age \(now.age), .+, \(counted), (rating [\\d.]+|no rating)(\\. Won .+)?", "Trophies"] + (grid.isEmpty ? ["Nothing won yet"] : grid)
+            + ["\(now.season), age \(now.age), .+, \(counted), (rating [\\d.]+|no rating)(\\. Won .+)?", "Season by season", "(Show, )?Appearances"]
+            + line.map { "\($0.season): \\d+ Appearances" }
+            + ["To chase"] + career.chase.map { "\($0.title), \($0.mine) / \($0.target), .+" }
+            + ["Trophies"] + (grid.isEmpty ? ["Nothing won yet"] : grid)
             + ["Your game", "When you peak"] + career.attributes.map { "\($0.label): \\d+" + ($0.parts.isEmpty ? "" : ", collapsed") }
             + ["All time", "Club", "Country"] + (largestText ? tiles.map { "\($0), [\\d.,]+" } : [tiles.map { "\($0) [\\d.,]+" }.joined(separator: ", ")])
             + (who.keeper && career.club.since != nil ? ["Clean sheets count from .+"] : []) + ["Full club stats", "Contract and transfers"]
@@ -96,7 +99,7 @@ import UIKit
         hurt.club.apps = 0
         hurt.contract = .init(until: nil, wage: nil, free: false)
         read = try await reading(engine, hurt, largestText: largestText)
-        #expect(read.contains { $0.hasSuffix("England, Injured, 3 matchdays out") } && read.contains("Nothing won yet") && read.contains("No club matches yet"), "\(read)")
+        #expect(read.contains { $0.contains("England, Injured, 3 matchdays out") } && read.contains("Nothing won yet") && read.contains("No club matches yet"), "\(read)")
     }
 
     /// Every kind of move, and a contract that has run out.
