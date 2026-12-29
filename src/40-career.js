@@ -128,7 +128,7 @@ function setupSeason(){
     EUKOW.forEach((ws,rd)=>{const li=ws.indexOf(w);if(li>=0)ST.slots.push({t:'eu',p:'ko',rd,leg:li+1,w})});
     ST.slots.push({t:'lg',w});
     if(w%2===0)ST.slots.push({t:'yth',w});
-    if(INTW.includes(w))ST.slots.push({t:'int',w});
+    if(INTW.includes(w)&&!(ST.season===2019&&w>=31))ST.slots.push({t:'int',w});   // Covid: internationals stopped from March 2020
     if(w===14&&T&&T.winter)for(let r=0;r<tourRounds(T);r++)ST.slots.push({t:'tour',r,w});
   }
   ST.po=null;for(let r=0;r<PO_LEGS;r++)ST.slots.push({t:'po',r,w:PO_WEEK+r});
