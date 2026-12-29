@@ -63,12 +63,67 @@ struct ContractPage: View {
                 Row(label: "Market value", value: career.value)
             }
         }
+        ValueChart(values: career.values, moves: career.moves)
         Card(title: "Transfers", inset: .rows) {
             if career.moves.isEmpty { Text("No moves yet").foregroundStyle(Theme.secondary).frame(minHeight: 48) }
             ForEach(Array(career.moves.enumerated()), id: \.offset) { index, move in
                 let how = ["loan": "Loan", "return": "Back from loan"][move.kind]
                 LinkRow(page: nil, title: "\(move.from) → \(move.to)", note: [move.season, how].compactMap(\.self).joined(separator: " · "), value: move.fee, first: index == 0,
                         spoken: "\(move.season), from \(move.from) to \(move.to), " + (how?.lowercased() ?? (move.fee == "Free" ? "free transfer" : "for \(move.fee ?? "")")), identifier: "move")
+            }
+        }
+    }
+}
+
+/// His market value season by season, with a line at each transfer that says where he went and for what.
+private struct ValueChart: View {
+    let values: [CareerData.Value]
+    let moves: [CareerData.Move]
+
+    /// Where on the line each move was made.
+    private var marks: [(at: Double, move: CareerData.Move)] {
+        moves.filter { $0.kind != "return" }.compactMap { move in values.firstIndex { $0.season == move.season }.map { (Double($0), move) } }
+    }
+
+    var body: some View {
+        if !values.isEmpty {
+            Card(title: "Market value") {
+                Chart {
+                    ForEach(marks, id: \.at) { mark in
+                        RuleMark(x: .value("Season", mark.at)).foregroundStyle(Theme.divider)
+                            .annotation(position: .top, spacing: 2, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
+                                VStack(spacing: 0) {
+                                    Text(mark.move.to).lineLimit(1)
+                                    Text(mark.move.fee ?? "Loan").foregroundStyle(Theme.accent)
+                                }
+                                .font(.caption2.weight(.semibold))
+                            }
+                            .accessibilityLabel("\(mark.move.season), from \(mark.move.from) to \(mark.move.to), \(mark.move.fee ?? "loan")")
+                    }
+                    ForEach(Array(values.enumerated()), id: \.offset) { at, point in
+                        LineMark(x: .value("Season", Double(at)), y: .value("Value in millions", point.amount)).foregroundStyle(Theme.dash)
+                        PointMark(x: .value("Season", Double(at)), y: .value("Value in millions", point.amount)).foregroundStyle(Theme.accent)
+                            .accessibilityLabel(point.season).accessibilityValue(point.text)
+                    }
+                }
+                .chartXScale(domain: values.count == 1 ? -1...1 : 0...Double(values.count - 1), range: .plotDimension(padding: 12))
+                .chartXAxis {
+                    AxisMarks(values: values.count == 1 ? [0] : [0, Double(values.count - 1)]) { mark in
+                        AxisValueLabel(anchor: values.count == 1 ? .top : mark.index == 0 ? .topLeading : .topTrailing, collisionResolution: .disabled) {
+                            Text(values[Int(mark.as(Double.self) ?? 0)].season)
+                        }
+                    }
+                }
+                .chartYAxis {
+                    AxisMarks(values: .automatic(desiredCount: 3)) { mark in
+                        AxisGridLine().foregroundStyle(Theme.divider)
+                        AxisValueLabel { if let amount = mark.as(Double.self) { Text("€\(amount.formatted())M") } }
+                    }
+                }
+                .frame(height: 220)
+                .padding(.top, 28)
+                .accessibilityIdentifier("value-chart")
+                Text("Each point is a season, kept from \(values[0].season).").font(.footnote).foregroundStyle(Theme.secondary).padding(.top, 8)
             }
         }
     }

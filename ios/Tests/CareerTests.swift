@@ -112,6 +112,7 @@ import UIKit
         try turnAccessibilityOn()
         let engine = try await engine()
         var career = try #require(try await engine.view("career") as CareerData?)
+        career.values = []   // the value line has its own test in the game
         career.contract = .init(until: 2036, wage: 85.5, free: true)
         career.moves = [.init(season: "2033/34", from: "Everton", to: "Chelsea", kind: "transfer", fee: "€45M"), .init(season: "2032/33", from: "Arsenal", to: "Everton", kind: "transfer", fee: "Free"),
                         .init(season: "2030/31", from: "Everton", to: "Arsenal", kind: "return", fee: nil), .init(season: "2029/30", from: "Arsenal", to: "Everton", kind: "loan", fee: nil)]

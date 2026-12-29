@@ -33,7 +33,7 @@ const SHAPE={
     rounds:[{round:'n',name:'s'}],matches:[{round:'n',name:'s',date:'s',home:'s',homeId:'n?',homeNo:'n',away:'s',awayId:'n?',awayNo:'n',hg:'n?',ag:'n?',pens:'b',note:'s?',played:'b',me:'b'}],matchNote:'s?',
     leaders:{goals:'L',assists:'L',rating:'L',mine:['?',{goals:['?',{id:'n?',name:'s',club:'s',clubId:'n?',value:'n',me:'b',rank:'n'}],assists:['?',{id:'n?',name:'s',club:'s',clubId:'n?',value:'n',me:'b',rank:'n'}]}]},
     cups:[{name:'s',rows:[{title:'s',text:'s?',value:'s',club:['?',{id:'n',name:'s'}]}],draw:['?',{name:'s',round:'s?',ties:[{home:'s',homeId:'n?',homeNo:'n',away:'s',awayId:'n?',awayNo:'n',hg:'n?',ag:'n?',pens:'b',note:'s?',played:'b',winner:'s?',me:'b'}]}]}],race:'M',young:'M',cupNames:[{country:'s',names:['s']}]},
-  career:{when:'s',name:'s',about:'s',position:'s',injured:'s?',moves:[{season:'s',from:'s',to:'s',kind:'s',fee:'s?'}],ovr:'n',peak:'n',style:'s?',value:'s',peaks:[{key:'s',label:'s',from:'n',to:'n'}],attributes:[{key:'s',label:'s',value:'n',parts:[{key:'s',label:'s',value:'n'}]}],curve:[{age:'n',ability:'n'}],chase:[{title:'s',broken:'b',detail:'s',mine:'n',target:'n'}],contract:{until:'n?',wage:'n?',free:'b'},
+  career:{when:'s',name:'s',about:'s',position:'s',injured:'s?',moves:[{season:'s',from:'s',to:'s',kind:'s',fee:'s?'}],values:[{season:'s',amount:'n',text:'s'}],ovr:'n',peak:'n',style:'s?',value:'s',peaks:[{key:'s',label:'s',from:'n',to:'n'}],attributes:[{key:'s',label:'s',value:'n',parts:[{key:'s',label:'s',value:'n'}]}],curve:[{age:'n',ability:'n'}],chase:[{title:'s',broken:'b',detail:'s',mine:'n',target:'n'}],contract:{until:'n?',wage:'n?',free:'b'},
     trophies:[{key:'s',name:'s',kind:'s',count:'n',won:[{league:'s?',seasons:['s']}]}],keeper:'b',club:Object.assign({since:'s?'},LINE),country:{name:'s',badge:'n?',caps:'n',goals:'n',assists:'n',cleanSheets:'n?',avg:'n?',since:'s?',status:'s?'},
     seasons:[{trophies:[{key:'s',name:'s',kind:'s',league:'s?'}],stats:['?',[{label:'s',value:'s'}]],season:'s',age:'n',club:'s',clubId:'n?',apps:'n',goals:'n',assists:'n',cleanSheets:'n?',avg:'n?',ovr:'n?',youth:'b',loan:'b',groups:['?',[{name:'s?',rows:[LINE]}]]}]},
   winners:{names:['s'],rows:[{season:'s',winner:'s',club:'s?',me:'b',clubId:'n?',title:'s?'}],cup:['?',{name:'s',rows:[{title:'s',text:'s?',value:'s',club:['?',{id:'n',name:'s'}]}],draw:['?',{name:'s',round:'s?',ties:[{home:'s',homeId:'n?',homeNo:'n',away:'s',awayId:'n?',awayNo:'n',hg:'n?',ag:'n?',pens:'b',note:'s?',played:'b',winner:'s?',me:'b'}]}]}]},
@@ -671,6 +671,12 @@ const tests={
       const was=H.view('season').player.club;H.act('acc',{v:go.index});if(go.kind==='transfer'||go.kind==='loan'&&go.club!==was)went.unshift([go.club,go.kind,go.kind==='loan'?null:go.fee||'Free']);
     }
     const all=H.view('career').moves;assert.ok(went.length>2,went.length+' moves');assert.deepEqual(all.filter(m=>m.kind!=='return').map(m=>[m.to,m.kind,m.fee]),went);assert.ok(all.every(m=>m.from!==m.to));
+  },
+  'market value: a point for each senior season and one for now, at the prices of the year, and none made up for an old save'(){
+    const{G,st}=new Function(js+'\nreturn{G:GAME,st:()=>ST}')();G.start({name:'Worth',nat:'England',pos:'ST',tier:3,seed:'chase',startYear:'2013'});toPro(G);
+    let n=0;while(n++<200&&st().me.rows.filter(r=>!r.youth).length<2){const p=G.view('pending');if(p)answer(G,p,stay);else G.act('ssn')}
+    const v=G.view('career').values;assert.ok(v.length>=2);assert.equal(new Set(v.map(x=>x.season)).size,v.length);
+    for(const r of st().me.rows)delete r.v;assert.ok(G.view('career').values.length<=1,'old seasons have no value');
   },
   'style, market value and peak ages, with the hidden potential kept hidden'(){
     const{G,pot}=new Function(js+'\nreturn{G:GAME,pot:v=>{const o=ST.me.pa;ST.me.pa=v;return o}}')();G.start({name:'Secret',nat:'England',pos:'W',side:'L',arch:'random',tier:2,seed:'pot'});

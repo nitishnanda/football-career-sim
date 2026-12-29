@@ -1,4 +1,6 @@
-const fmtM=v=>v>=1?'€'+(v>=10?Math.round(v):v.toFixed(1))+'M':'€'+Math.round(v*1000)+'k';
+// valueFor() is fitted to 2024-25 prices. What was paid in an earlier summer was lower: values and fees are shown at that year's level. Only the shown number: the market itself is unchanged
+const ERAV={2013:.6,2014:.65,2015:.7,2016:.8,2017:.9,2020:.9},eraM=(v,y)=>v*(ERAV[y]??1);
+const fmtM=(x,y=ST&&ST.season)=>{const v=eraM(x,y);return v>=1?'€'+(v>=10?Math.round(v):v.toFixed(1))+'M':'€'+Math.round(v*1000)+'k'};
 /* Transfer market: clubs bid within their means, the selling club decides, wages follow what each club can pay. */
 // Biggest fee a club can pay (EUR m): fitted on the largest fee each real club paid in 2021-26 (Transfermarkt transfers),
 // against club strength, per division tier, with some headroom; capped near the world record.

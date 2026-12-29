@@ -579,9 +579,16 @@ const GAME=(()=>{
     let own=null;const L=[];
     for(const m of ST.me.moves){
       const back=m.k==='return',from=back?m.from:own||m.from,stays=m.k==='loan'&&m.from===m.to;own=m.k==='loan'?from:null;
-      if(!stays)L.push({season:m.s,from,to:m.to,kind:m.k,fee:m.k!=='transfer'?null:m.fee?fmtM(m.fee):'Free'});
+      if(!stays)L.push({season:m.s,from,to:m.to,kind:m.k,fee:m.k!=='transfer'?null:m.fee?fmtM(m.fee,parseInt(m.s,10)-1):'Free'});   // the price of the summer it was made in
     }
     return L.reverse();
+  }
+
+  // what he was worth at the end of each season and is now. A season played before this was kept has no point: nothing is made up
+  function values(){
+    const me=ST.me,L=me.rows.filter(r=>!r.youth&&r.v!=null).map(r=>({season:r.s,v:r.v}));
+    if(ST.phase==='play'&&me.cl>=0&&me.role!=='youth'&&(!L.length||L[L.length-1].season!==label(ST.season)))L.push({season:label(ST.season),v:worth(me)});
+    return L.map(x=>{const y=parseInt(x.season,10);return{season:x.season,amount:Math.round(eraM(x.v,y)*100)/100,text:fmtM(x.v,y)}});
   }
 
   /* ---------- career stats, from the totals of src/41-career-stats.js ---------- */
@@ -670,7 +677,7 @@ const GAME=(()=>{
       ovr:me.ovr,peak:me.peak,style:style(me),value:fmtM(worth(me)),peaks:peaks(me),   // peak is the best rating so far
       attributes:groups().map(([k,l])=>({key:k,label:KL[k],value:A[k],parts:l.map(j=>({key:j,label:SL[j],value:me.sub[j]}))})),
       curve:ages.map(([age,x])=>({age,ability:Math.round(x/top*100)})),   // per cent of his own best, so it does not give away his hidden potential
-      contract:{until:me.ct?me.ct.exp:null,wage:me.ct?me.ct.w:null,free:pend()==='offers'&&!!me.ct&&me.ct.exp<=ST.season+1},moves:moves(),   // free: the contract has run out this summer
+      contract:{until:me.ct?me.ct.exp:null,wage:me.ct?me.ct.w:null,free:pend()==='offers'&&!!me.ct&&me.ct.exp<=ST.season+1},moves:moves(),values:values(),   // free: the contract has run out this summer
       trophies:T,keeper:keeper(),chase:chase(cs.total),club:Object.assign({since:cs.since},cs.total),country:{name:me.nat,badge:logo(me.nat),caps:me.caps,goals:me.ig,assists:me.ina||0,cleanSheets:ns.total.cleanSheets,avg:ns.total.avg,since:ns.since,
         status:ST.phase!=='play'?null:me.nr==='starter'?'First choice':me.nr==='squad'?'In the squad':me.age<16?'Not eligible yet':'Not selected'},seasons:rows};
   }
