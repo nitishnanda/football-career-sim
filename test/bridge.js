@@ -181,6 +181,16 @@ const tests={
     let p=G.view('pending');if(p)answer(G,p,stay);G.act('next');const b=G.view('season').injury;if(b)assert.equal(b.id,a.id);
     st().me.inj=0;assert.equal(G.view('season').injury,null);
   },
+  'matches: every one is kept over the seasons, the records add up, and an old save starts from the season it is on':()=>{
+    const{G,st}=new Function(js+'\nreturn{G:GAME,st:()=>ST}')();G.start({name:'Log',nat:'England',pos:'ST',tier:3,seed:'chase'});toPro(G);
+    let n=0;while(n++<300&&(G.view('matches').seasons.length<2)){const p=G.view('pending');if(p)answer(G,p,stay);else G.act('next')}
+    const m=G.view('matches');assert.ok(m.seasons.length>=2,'two seasons');assert.equal(m.from,null);
+    const all=m.seasons.flatMap(s=>s.matches).filter(x=>x.club);assert.equal(m.against.reduce((a,x)=>a+x.played,0),all.length);
+    for(const x of m.against)assert.equal(x.won+x.drawn+x.lost,x.played);
+    assert.ok(m.seasons[0].matches.some(x=>x.report),'the latest have their report');
+    delete st().me.log;assert.equal(G.load(G.save()),true);const o=G.view('matches');
+    assert.ok(o.from);assert.ok(o.seasons.length<=1,'only this season');
+  },
   'feats: the debut and the trophies each have an id that stays':()=>{
     const G=engine();G.start({name:'Feat',nat:'England',pos:'ST',tier:3,seed:'chase'});assert.deepEqual(G.view('season').feats,[]);
     toPro(G);for(let i=0;i<400&&!G.view('season').feats.some(f=>f.id==='debut');i++){const p=G.view('pending');if(p)answer(G,p,stay);else G.act('next')}

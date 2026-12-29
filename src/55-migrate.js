@@ -68,6 +68,10 @@ function upgradeSave(){
   }
   if(toEraScale())notes.push('ratings now follow the season being played');
   if(me.first==null&&(me.rows.some(r=>r.ap)||S.phase==='play'&&me.role!=='youth'))me.first=S.season;   // in the first team before this was kept
+  if(!me.log){   // before every match was kept: only this season's are still here
+    me.log=[];me.logFrom=label(S.season);
+    for(const l of S.mineLog){const r=(S.hist||[]).find(x=>x.c===l.c&&x.wk===l.wk);keepMatch(l,r?matchKey(r):null)}
+  }
   refresh(me);if(!me.s0)me.s0=Object.assign({},me.sub||{});   // builds the sub-attributes for saves from before they existed
   if(S._from&&S._from<VER||notes.length)addMsg('club','Game updated',notes.length?'Your save was brought up to date: '+notes.join(', ')+'. Your career history is unchanged.':'Your save was brought up to date. Nothing in your career changed.');
   delete S._from;

@@ -23,6 +23,9 @@ enum Page: Hashable {
     /// A competition or a prize: its current round if it is a cup, and its winners by season.
     case history(String)
     case awards
+    /// Every match I have had, and my record against each club.
+    case matches
+    case versus(String)
 }
 
 struct PageView: View {
@@ -57,6 +60,10 @@ struct PageView: View {
                     Loaded(name: "team", params: first ? ["side": "first"] : [:]) { SquadPage(team: $0) }
                 case .history(let name):
                     Loaded(name: "winners", params: ["name": name]) { HistoryPage(name: name, history: $0) }
+                case .matches:
+                    Loaded(name: "matches") { MatchesPage(history: $0) }
+                case .versus(let name):
+                    Loaded(name: "matches") { VersusPage(history: $0, name: name) }
                 case .awards:
                     Loaded(name: "winners") { AwardsPage(winners: $0) }
                 }
@@ -78,7 +85,7 @@ struct PageView: View {
         }
     }
 
-    private var title: String { switch page { case .player(_, let name), .club(_, let name), .place(_, let name): name; case .match: "Match report"; case .inbox: "Inbox"; case .message: "Message"; case .season(let name): name; case .peaks: "When you peak"; case .contract: "Contract and transfers"; case .squad: "Full squad"; case .history(let name): name; case .awards: "Awards" } }
+    private var title: String { switch page { case .player(_, let name), .club(_, let name), .place(_, let name): name; case .match: "Match report"; case .inbox: "Inbox"; case .message: "Message"; case .season(let name): name; case .peaks: "When you peak"; case .contract: "Contract and transfers"; case .squad: "Full squad"; case .history(let name): name; case .awards: "Awards"; case .matches: "Matches"; case .versus(let name): name } }
 }
 
 // MARK: - The pages. Every text comes ready-made from GAME.view('player'), 'club' and 'place'

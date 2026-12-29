@@ -41,6 +41,7 @@ struct CareerContent: View {
         Attributes(attributes: career.attributes)
         AllTime(career: career)
         LinkRow(page: .contract, title: "Contract and transfers", first: false)
+        LinkRow(page: .matches, title: "Matches and head-to-head", first: false)
     }
 }
 

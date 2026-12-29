@@ -9,6 +9,10 @@ const sumLine=(o,k,x)=>{const l=o[k]=o[k]||x.map(()=>0);x.forEach((v,i)=>{l[i]=M
 const logKind=l=>/^U18 /.test(l.c)?'y':l.c.startsWith(ST.me.nat+' · ')||/^(World Cup|European Championship) · /.test(l.c)?'n':'c';
 // "PL · Matchday 3" is the Premier League, and the groups of a division are one competition
 const logComp=l=>{const[c,part]=l.c.split(' · '),k=logKind(l);if(k==='n')return c===ST.me.nat?part:c;const lg=/ · Matchday \d+$/.test(l.c)&&LGN.find(x=>x.s===c);return lg?lg.n.replace(/ G\d$/,''):c};
+// every match of my clubs and country, for good: the season's own log is emptied each summer. key names its report while that is kept
+const matchKey=r=>[r.c,r.wk,r.h,r.a,r.hg,r.ag].join('|');
+function keepMatch(l,key){(ST.me.log=ST.me.log||[]).push([ST.season,l.c,l.o,l.gf,l.ga,l.h,l.rt,l.g,l.a,l.mn,key,l.nt?1:0])}
+
 // l is a line of ST.mineLog for a match I played in, boss my club's manager that day, best whether I was the player of the match
 function careerAdd(l,boss,best){
   const me=ST.me,by=me.ss.by;if(!by)return;

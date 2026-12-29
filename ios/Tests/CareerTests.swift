@@ -73,7 +73,7 @@ import UIKit
             + ["Trophies"] + (grid.isEmpty ? ["Nothing won yet"] : grid)
             + ["Your game", "When you peak"] + career.attributes.map { "\($0.label): \\d+" + ($0.parts.isEmpty ? "" : ", collapsed") }
             + ["All time", "Club", "Country"] + (largestText ? tiles.map { "\($0), [\\d.,]+" } : [tiles.map { "\($0) [\\d.,]+" }.joined(separator: ", ")])
-            + (who.keeper && career.club.since != nil ? ["Clean sheets count from .+"] : []) + ["Full club stats", "Contract and transfers"]
+            + (who.keeper && career.club.since != nil ? ["Clean sheets count from .+"] : []) + ["Full club stats", "Contract and transfers", "Matches and head-to-head"]
         let start = try #require(read.firstIndex { $0.hasPrefix("Test Kid, ") }, "\(read)"), found = Array(read[start...].prefix(expected.count))
         try #require(found.count == expected.count, "\(read)")
         for (item, pattern) in zip(found, expected) { #expect(item.range(of: "^(\(pattern))$", options: .regularExpression) != nil, "\(item) is not \(pattern)") }

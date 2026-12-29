@@ -205,8 +205,6 @@ const GAME=(()=>{
   }
   // what he can train, by group. A goalkeeper has one group with no name
   const focuses=()=>{const sub=groups().filter(([,l])=>l.length),one=k=>({key:k,label:fLabel(k)});return sub.length?sub.map(([g,l])=>({name:KL[g],options:l.map(one)})):[{name:null,options:focusKeys().map(one)}]};
-  // names a match in my history. Its place in the list would not do: that moves with every match
-  const matchKey=l=>[l.c,l.wk,l.h,l.a,l.hg,l.ag].join('|');
   function scoreOut(l){
     const id=n=>logo(n),own=l.sd?l.a:l.h;
     return{result:l.pen?l.wn===own?'W':'L':l.sd?wdl(l.ag,l.hg):wdl(l.hg,l.ag),home:l.h,homeId:id(l.h),away:l.a,awayId:id(l.a),comp:comp(l.c),hg:l.hg,ag:l.ag,rating:l.st?l.st.rating:null,goals:l.st?l.st.g:0,assists:l.st?l.st.a:0,minutes:l.min,
@@ -796,7 +794,21 @@ const GAME=(()=>{
       month:back?{rows:rows(back.v),note:t.length>4?null:back.w?'Tracked since matchday '+back.w+'.':null}:{rows:[],note:'Tracking starts now.'},
       season:{rows:start?rows(start):[],note:start?null:'Tracking starts now.'},note};
   }
-  const VIEWS={progress,about,season,match,inbox,message,team,league,career,stats,search,browse,place,player,club:clubView,pending,choices,winners:winnersView};
+  // every match, newest season first, and the record against each senior club
+  function matches(){
+    const me=ST.me,kept=new Set((ST.hist||[]).map(matchKey)),S=[],C=new Map(),H=me.log||[];
+    for(let i=H.length-1;i>=0;i--){
+      const[y,c,o,gf,ga,h,rating,goals,assists,minutes,key,nt]=H[i],nat=c.startsWith(me.nat+' · ')||/^(World Cup|European Championship) · /.test(c),senior=!nat&&!/ U(18|21)$/.test(o),season=label(y),result=wdl(gf,ga);
+      if(!S.length||S[S.length-1].season!==season)S.push({season,matches:[]});
+      S[S.length-1].matches.push({opp:o,oppId:logo(o),comp:comp(c),home:!!h,neutral:!!nt,club:senior,gf,ga,result,rating,goals,assists,minutes,report:key&&kept.has(key)?key:null});
+      if(!senior)continue;   // youth games and countries are in the history, not in the record against a club
+      const x=C.get(o)||{opp:o,oppId:logo(o),played:0,won:0,drawn:0,lost:0,gf:0,ga:0,goals:0,assists:0};C.set(o,x);
+      x.played++;x[{W:'won',D:'drawn',L:'lost'}[result]]++;x.gf+=gf;x.ga+=ga;x.goals+=goals;x.assists+=assists;
+    }
+    return{from:me.logFrom||null,seasons:S,against:[...C.values()].sort((a,b)=>b.played-a.played||a.opp.localeCompare(b.opp))};
+  }
+
+  const VIEWS={progress,matches,about,season,match,inbox,message,team,league,career,stats,search,browse,place,player,club:clubView,pending,choices,winners:winnersView};
   function view(name,params){
     if(!Object.prototype.hasOwnProperty.call(VIEWS,name))throw new Error('Unknown view: '+name);
     return ST?renamed(VIEWS[name](params||{}),ST.season):name==='choices'||name==='about'?VIEWS[name](params||{}):null;
