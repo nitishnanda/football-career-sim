@@ -813,8 +813,8 @@ const GAME=(()=>{
     const me=ST.me,r=p.row,at=me.rows.map(x=>x.s).lastIndexOf(p.s),before=me.rows.slice(0,Math.max(0,at)).filter(x=>!x.youth),prev=before[before.length-1],y=parseInt(p.s,10);
     const u18=!r.ap&&r.y,g=u18?r.y:r,line=(x,k)=>x&&x.by&&x.by.c?Object.values(x.by.c).reduce((a,l)=>a+l[k],0):null;
     const tile=(label,now,was,rating=null)=>{const d=was==null||now==null?null:Math.round((now-was)*100)/100;return{label,value:now==null?'–':rating!=null?now.toFixed(2):String(now),change:d==null?null:d===0?'Same':(d>0?'+':'−')+(rating!=null?Math.abs(d).toFixed(2):Math.abs(d)),up:!d?null:d>0,rating}};
-    const tiles=u18?[tile('Apps',g.ap),tile('Goals',g.g),tile('Assists',g.a)]
-      :[tile('Apps',r.ap,prev&&prev.ap),tile('Starts',line(r,1),line(prev,1)),tile('Minutes',line(r,5),line(prev,5)),tile('Goals',r.g,prev&&prev.g),tile('Assists',r.a,prev&&prev.a),tile('Rating',r.avg||null,prev&&prev.avg||null,r.avg||null)];
+    const tiles=u18?[tile('Apps',g.ap),tile('Goals',g.g),tile('Assists',g.a),tile('Average rating',r.avg||null,null,r.avg||null)]
+      :[tile('Apps',r.ap,prev&&prev.ap),tile('Starts',line(r,1),line(prev,1)),tile('Minutes',line(r,5),line(prev,5)),tile('Goals',r.g,prev&&prev.g),tile('Assists',r.a,prev&&prev.a),tile('Average rating',r.avg||null,prev&&prev.avg||null,r.avg||null)];
     const headline=p.rank===1?'The best in the world':p.hon.length?'Champions: '+p.hon[0]:!g.ap?'A season on the sidelines':u18?'A year in the U18s':r.avg>=7.4?'A season to remember':g.g>=20?g.g+' goals':r.avg>=6.9?'A strong season':'A season of work';
     const table_=!u18&&me.cl>=0?table(club(me.cl).lg):null,pos=table_?table_.findIndex(c=>c.id===me.cl)+1:0,standing=[];
     if(pos)standing.push({label:LGN[club(me.cl).lg].n,value:ordE(pos)});
@@ -822,10 +822,10 @@ const GAME=(()=>{
     if(r.v!=null)standing.push({label:'Market value',value:prev&&prev.v!=null?fmtM(prev.v,y-1)+' → '+fmtM(r.v,y):fmtM(r.v,y)});
     const milestones=[],passed=(k,marks,one,many)=>{const was=before.reduce((a,x)=>a+x[k],0),now=was+(u18?0:r[k]);for(const m of marks)if(was<m&&now>=m)milestones.push(m===1?one:m+' '+many)};
     passed('ap',[1,50,100,200,300,400,500,600],'First senior game','senior games');passed('g',[1,50,100,200,300,400,500],'First senior goal','senior goals');passed('a',[50,100,200,300],null,'senior assists');
-    const young=(ST.won||[]).filter(w=>(w.k==='gboy'||w.k==='kopa')&&w.s===p.s).map(w=>({name:w.t,winner:w.n,club:w.c,clubId:logo(w.c),mine:w.r==null?null:w.r?'You finished '+ordE(w.r):'Not shortlisted'}));
+    const young=(ST.won||[]).filter(w=>(w.k==='gboy'||w.k==='kopa')&&w.s===p.s).map(w=>({name:w.t,winner:w.n,club:w.c,clubId:logo(w.c),mine:w.r==null?null:w.r?'You: finished '+ordE(w.r):'You: not shortlisted'}));
     const mg=u18||!me.ss?0:me.ss.lg.g,my=me.cl>=0?club(me.cl).lg:-1;
-    const scorers=p.H.boots.slice(0,NTOP).map((b,lg)=>({league:LGN[lg].n,name:b.n,goals:b.g,mine:lg!==my?null:mg?'You: '+ordE(1+ST.W.pl.filter(x=>x&&x.cl>=0&&club(x.cl).lg===lg&&x.g>mg).length)+', '+plural(mg,'goal'):'You: not shortlisted'}));
-    return{headline,tiles,standing,milestones,young,scorers,vote:p.rank?'You finished '+ordE(p.rank):'Not shortlisted'};
+    const scorers=p.H.boots.slice(0,NTOP).map((b,lg)=>({league:LGN[lg].n,name:b.n,goals:b.g,mine:lg===my&&mg?'You: '+plural(mg,'goal'):null}));
+    return{headline,tiles,standing,milestones,young,scorers,vote:p.rank?'You: finished '+ordE(p.rank):'You: not shortlisted'};
   }
   function pending(){
     const p=ST.pend,me=ST.me,type=pend();if(!type)return null;

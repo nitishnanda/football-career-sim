@@ -97,14 +97,18 @@ struct SeasonReview: View {
             title("Young players")
             ForEach(choice.recap?.young ?? [], id: \.name) { prize in
                 Card(title: prize.name, inset: .rows) {
-                    LinkRow(page: nil, title: prize.winner, note: [prize.club, prize.mine].compactMap(\.self).joined(separator: " · "), first: true) { ClubBadge(name: prize.club, clubId: prize.clubId, size: 40) }
+                    LinkRow(page: nil, title: prize.winner, note: prize.club, first: true) { ClubBadge(name: prize.club, clubId: prize.clubId, size: 40) }
+                    if let mine = prize.mine {   // apart from the winner, so it cannot be read as theirs
+                        Line()
+                        Text(mine).font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                    }
                 }
             }
         case .scorers:
             title("Top scorers")
             Card(inset: .rows) {
                 ForEach(Array((choice.recap?.scorers ?? []).enumerated()), id: \.offset) { at, one in
-                    LinkRow(page: nil, title: one.name, note: [one.league, one.mine].compactMap(\.self).joined(separator: " · "), value: "\(one.goals)", first: at == 0)
+                    LinkRow(page: nil, title: one.name, note: [one.league, one.mine].compactMap(\.self).joined(separator: "\n"), value: "\(one.goals)", first: at == 0)
                 }
             }
         case .offers:
