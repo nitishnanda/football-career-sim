@@ -26,6 +26,8 @@ struct SeasonData: Decodable, Sendable {
         /// What opens its report.
         var report: String
     }
+    /// Something worth a screen of its own: a debut, a trophy or an award. kind is "debut", "trophy" or "award".
+    struct Feat: Decodable, Equatable, Sendable { var id: String; var kind: String; var title: String; var detail: String }
     struct Stats: Decodable, Equatable, Sendable { var apps: Int; var goals: Int; var assists: Int; var avg: Double? }
     /// His season next to that of the player he competes with: his total, then both per 90 minutes. best is 0 when he has more, 1 when the other does, nil when they are level or there is nothing to compare.
     struct Compare: Decodable, Sendable {
@@ -81,6 +83,7 @@ struct SeasonData: Decodable, Sendable {
     var recent: [Match]
     var table: [Place]
     var next: Fixture?
+    var feats: [Feat]
     /// Why he is not playing for his country in the break that comes.
     var callUp: String?
     /// The badges of the next opponents, up to a whole block of matches, to load before they are needed.

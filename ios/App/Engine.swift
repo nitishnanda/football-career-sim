@@ -34,6 +34,10 @@ final class Engine: NSObject {
     var moment: Moment?
     /// The match just played, while it is being told.
     var matchday: MatchData?
+    /// Debuts, trophies and awards that have just come, while they are on screen.
+    var feats: [SeasonData.Feat] = []
+    /// Those the career already had. Nil until it has been looked at, so that opening a career celebrates nothing.
+    @ObservationIgnored private var had: Set<String>?
     /// The competition of the last next match that was seen.
     @ObservationIgnored private var competition: Moment.Competition?
     /// The full-screen moments, which the screenshot demo and the UI tests leave out unless they ask for them.
@@ -136,6 +140,7 @@ final class Engine: NSObject {
                 for text in saves where !opened { opened = try await call("load", ["text": text]) }
                 if !opened { message = "Your saved career could not be opened." }
                 competition = nil
+                had = nil
                 try await refresh()
                 announce()
                 status = .ready
@@ -170,6 +175,7 @@ final class Engine: NSObject {
             let _: GameState = try await self.call("start", player)
             self.sheet = nil
             self.competition = nil
+            self.had = nil
             try await self.changed()
             onStarted()
         }
@@ -221,7 +227,7 @@ final class Engine: NSObject {
     func importCareer(_ text: String) async {
         await work {
             let ok: Bool = try await self.call("load", ["text": text])
-            if ok { self.competition = nil; try await self.changed() } else { self.message = "That file is not a career save." }
+            if ok { self.competition = nil; self.had = nil; try await self.changed() } else { self.message = "That file is not a career save." }
         }
     }
 
@@ -258,6 +264,11 @@ final class Engine: NSObject {
 
     /// Looks at the competition of the next match, and says so when it is not the one before. Not while a decision is waiting: it covers what comes after.
     private func announce() {
+        if let season {
+            let new = season.feats.filter { had?.contains($0.id) == false }
+            if moments, !new.isEmpty { feats += new }
+            had = Set(season.feats.map(\.id))
+        }
         guard let season, season.pending == nil, season.promotion == nil, let next = season.next, let now = Moment.Competition(next) else { return }
         if moments, let competition, competition != now { moment = Moment(next: next, to: now, from: competition, club: season.player) }
         competition = now

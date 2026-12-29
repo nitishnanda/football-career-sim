@@ -249,7 +249,7 @@ const GAME=(()=>{
       focus:me.focus?{key:me.focus,label:fLabel(me.focus)}:null,focuses:focuses(),
       recent:(ST.mineLog||[]).slice(-14).reverse().map((l,i)=>Object.assign(logRow(l),{goals:l.g||0,assists:l.a||0,note:short(l.c)+(HOW[l.m]?' · '+(l.m==='dnp'&&logKind(l)==='y'?'not in the squad':HOW[l.m]):''),report:H[i]&&H[i].c===l.c&&H[i].wk===l.wk?matchKey(H[i]):null})),   // both lists get every match; one from an old save can lack a report
       table:T.map((x,i)=>({pos:i+1,club:x.name,clubId:logo(x.name),p:played(x.t),gd:x.t.gf-x.t.ga,pts:x.t.p,me:x.id===me.cl})),
-      next:nextUp(),callUp:leftOut(),ahead:[...new Set(upcoming(12).map(f=>f.oppId).filter(Boolean))],unread:urgent().length,mail:urgent().slice(0,3).map(m=>({id:m.id,title:m.title,from:FROM[m.t]||'Club'})),news:(ST.news||[]).map(x=>({kind:x.k,text:x.t,when:week(x.s)}))};
+      next:nextUp(),feats:feats(),callUp:leftOut(),ahead:[...new Set(upcoming(12).map(f=>f.oppId).filter(Boolean))],unread:urgent().length,mail:urgent().slice(0,3).map(m=>({id:m.id,title:m.title,from:FROM[m.t]||'Club'})),news:(ST.news||[]).map(x=>({kind:x.k,text:x.t,when:week(x.s)}))};
   }
 
   /* ---------- inbox ---------- */
@@ -537,6 +537,15 @@ const GAME=(()=>{
     };
     return list('trophy',HONOURS,ST.me.hon.map(h=>[h.t,null,h.s])).concat(list('award',AWARDS,ST.me.aw.filter(a=>!/: #\d+$/.test(a.t)).map(a=>[...split(a.t),a.s])));   // a place on the Ballon d'Or list is not a prize
   }
+  // what is worth a screen of its own, each with an id that stays: the first game for his club and for his country, every trophy and every award
+  function feats(){
+    const me=ST.me,out=[],add=(id,kind,title,detail)=>out.push({id,kind,title,detail});
+    if(me.cl>=0&&(me.rows.some(r=>!r.youth&&r.ap)||(me.ss&&clubSS(me,'ap'))))add('debut','debut','Your debut','Your first senior game');
+    if(me.caps)add('cap','debut','First cap','You have played for '+me.nat);
+    for(const h of me.hon)add('h|'+h.t+'|'+h.s,'trophy',h.t,h.s+' · '+h.c);
+    for(const a of me.aw)if(!/: #\d+$/.test(a.t))add('a|'+a.t+'|'+a.s,'award',a.t,a.s);   // a place on a list is not a prize
+    return out;
+  }
   const live=()=>ST.phase==='play'&&pend()!=='offers',keeper=()=>ST.me.pos==='GK';   // once the offers are in, the season has its row
   // this season's club games, or the U18 ones, in more detail. The game keeps none of it for older seasons
   function detail(u18){
@@ -626,8 +635,8 @@ const GAME=(()=>{
   const MARKS={apps:[1,50,100,200,300,400,500,600,700,800],goals:[1,10,25,50,100,150,200,250,300,400,500,600],assists:[1,10,25,50,100,150,200,300],caps:[1,10,25,50,75,100,150,200],sheets:[1,10,25,50,100,150,200,300]};
   function chase(tot){
     const me=ST.me,out=[],on=live(),lists=me.rows.map(r=>r.by).filter(Boolean);
-    if(me.ss&&me.ss.by&&!lists.includes(me.ss.by))lists.push(me.ss.by);
-    const goals=(comp,ls=lists)=>ls.reduce((t,b)=>t+(b.c[comp]?b.c[comp][2]:0),0),now=on&&me.ss&&me.ss.by?[me.ss.by]:[];
+    if(on&&me.ss.by)lists.push(me.ss.by);   // once the offers are in the season has its row, and a loaded save holds that row apart from me.ss
+    const goals=(comp,ls=lists)=>ls.reduce((t,b)=>t+(b.c[comp]?b.c[comp][2]:0),0),now=on&&me.ss.by?[me.ss.by]:[];
     const record=(key,title,mine)=>{const r=recordAt(key,ST.season);if(!r)return;const[,n,who]=r,past=ST.season>2026?' in 2026':'';
       out.push({title,detail:mine>n?'Yours: you passed '+who+', '+n:mine===n?'Level with '+who:who+', '+n+past,mine,target:n})};
     if(!keeper()){
@@ -651,7 +660,7 @@ const GAME=(()=>{
       attributes:groups().map(([k,l])=>({key:k,label:KL[k],value:A[k],parts:l.map(j=>({key:j,label:SL[j],value:me.sub[j]}))})),
       curve:ages.map(([age,x])=>({age,ability:Math.round(x/top*100)})),   // per cent of his own best, so it does not give away his hidden potential
       contract:{until:me.ct?me.ct.exp:null,wage:me.ct?me.ct.w:null,free:pend()==='offers'&&!!me.ct&&me.ct.exp<=ST.season+1},moves:moves(),   // free: the contract has run out this summer
-      trophies:T,keeper:keeper(),chase:chase(cs.total),club:Object.assign({since:cs.since},cs.total),country:{name:me.nat,caps:me.caps,goals:me.ig,assists:me.ina||0,cleanSheets:ns.total.cleanSheets,avg:ns.total.avg,since:ns.since,
+      trophies:T,keeper:keeper(),chase:chase(cs.total),club:Object.assign({since:cs.since},cs.total),country:{name:me.nat,badge:logo(me.nat),caps:me.caps,goals:me.ig,assists:me.ina||0,cleanSheets:ns.total.cleanSheets,avg:ns.total.avg,since:ns.since,
         status:ST.phase!=='play'?null:me.nr==='starter'?'First choice':me.nr==='squad'?'In the squad':me.age<16?'Not eligible yet':'Not selected'},seasons:rows};
   }
 
