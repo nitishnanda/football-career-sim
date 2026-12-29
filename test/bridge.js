@@ -592,7 +592,7 @@ const tests={
   },
   'the career screen has its texts ready'(){
     const G=engine();G.start({name:'Words',nat:'England',pos:'W',side:'L',arch:'random',tier:3,seed:'career'});
-    let c=G.view('career');assert.deepEqual([c.when,c.name,c.about,c.country],['Age 7','Words','Left winger · Age 7',{name:'England',caps:0,goals:0,assists:0,cleanSheets:null,avg:null,since:null,status:null}]);toPro(G);
+    let c=G.view('career');assert.deepEqual([c.when,c.name,c.about,c.country],['Age 7','Words','Left winger · Age 7',{name:'England',badge:null,caps:0,goals:0,assists:0,cleanSheets:null,avg:null,since:null,status:null}]);toPro(G);
     let n=0,capped=0;const awards=new Set();
     while(G.view('season').phase==='play'){
       assert.ok(++n<400,'stuck');c=G.view('career');const s=G.view('season'),played=c.seasons.filter(x=>x.ovr!==null).length;
