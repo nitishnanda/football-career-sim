@@ -50,6 +50,7 @@ struct CareerContent: View {
         Trophies(trophies: career.trophies)
         Attributes(attributes: career.attributes)
         AllTime(career: career)
+        LinkRow(page: .cabinet, title: "Trophy cabinet", first: false)
         LinkRow(page: .life, title: "Money and life", first: false)
         LinkRow(page: .boards, title: "All-time lists", first: false)
         LinkRow(page: .contract, title: "Contract and transfers", first: false)

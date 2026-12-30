@@ -591,15 +591,36 @@ const GAME=(()=>{
   // the biggest first, in the order of the website's cabinet: Europe and the national team, the top divisions, the cups, the lower divisions, then the super cups
   const HONOURS=[['ucl','Champions League'],['wc','World Cup'],['euro','European Championship'],...LGN.filter(l=>l.tier===1).map(l=>['league',l.n]),['uel','Europa League'],['uecl','Conference League'],...[0,2,3].flatMap(t=>Object.values(CUPS).filter(c=>(c.t||0)===t).map(c=>[t?'lcup':'cup',c.n])),...LGN.filter(l=>l.tier>1).sort((a,b)=>a.tier-b.tier).map(l=>['league',l.n]),...Object.values(CUPS).filter(c=>c.t===4).map(c=>['scup',c.n])];
   const AWARDS=[['bdo',"Ballon d'Or"],['bdo',"FIFA Ballon d'Or"],['kopa','Kopa Trophy'],['gboy','Golden Boy'],['yashin','Yashin Trophy'],['gboot','Golden Boot'],['potsn','Player of the Season']];
+  // an award of a league is stored as "PL Golden Boot": the leagues share one tile, and each says when he won it there
+  const split=t=>{const m=/^(.+) (Golden Boot|Player of the Season)$/.exec(t);return m?[m[2],(LGN.find(x=>x.s===m[1])||{n:m[1]}).n]:[t,null]};
   function trophies(){
-    // an award of a league is stored as "PL Golden Boot": the leagues share one tile, and each says when he won it there
-    const split=t=>{const m=/^(.+) (Golden Boot|Player of the Season)$/.exec(t);return m?[m[2],(LGN.find(x=>x.s===m[1])||{n:m[1]}).n]:[t,null]};
     const list=(kind,order,won)=>{
       const by=new Map();for(const[name,league,s]of won){const t=by.get(name)||by.set(name,new Map()).get(name);t.set(league,(t.get(league)||[]).concat(s))}
       const at=n=>{const i=order.findIndex(x=>x[1]===n);return i<0?order.length:i};
       return[...by].sort((a,b)=>at(a[0])-at(b[0])).map(([name,t])=>{const w=[...t].map(([league,seasons])=>({league,seasons}));return{key:(order[at(name)]||[kind])[0],name,kind,count:w.reduce((n,x)=>n+x.seasons.length,0),won:w}});
     };
     return list('trophy',HONOURS,ST.me.hon.map(h=>[h.t,null,h.s])).concat(list('award',AWARDS,ST.me.aw.filter(a=>!/: #\d+$/.test(a.t)).map(a=>[...split(a.t),a.s])));   // a place on the Ballon d'Or list is not a prize
+  }
+  // every prize he has, with when and where, and an empty place for each one still within reach: those of his club's country, Europe,
+  // his national team and himself. A prize won somewhere he has since left keeps its place
+  const EUROPEAN=['England','France','Spain','Germany','Portugal','Italy','Netherlands','Belgium','Croatia','Denmark','Switzerland','Norway','Turkey','Poland','Scotland'];
+  function cabinet(){
+    const me=ST.me,country=me.cl>=0?LGN[club(me.cl).lg].country:null,at=s=>(me.rows.find(r=>r.s===s)||{}).club||(me.cl>=0?club(me.cl).name:'');
+    const wins=new Map(),add=(name,w)=>wins.set(name,(wins.get(name)||[]).concat(w));
+    for(const h of me.hon)add(h.t,{season:h.s,club:h.c,note:null});
+    for(const a of me.aw)if(!/: #\d+$/.test(a.t)){const[n,league]=split(a.t);add(n.replace(/^FIFA /,''),{season:a.s,club:at(a.s),note:league})}
+    const cups=t=>Object.values(CUPS).filter(c=>c.c===country&&(c.t||0)===t&&!(c.last&&ST.season>c.last)).map(c=>[t===4?'scup':t?'lcup':'cup',c.n]);
+    const team=[['ucl','Champions League'],['uel','Europa League'],['uecl','Conference League'],['wc','World Cup'],...(EUROPEAN.includes(me.nat)?[['euro','European Championship']]:[]),
+      ...LGN.filter(l=>l.country===country&&l.tier===1).map(l=>['league',l.n]),...cups(0),...cups(2),['scup','UEFA Super Cup'],...cups(4)];
+    const young=me.age<21,own=[['bdo',"Ballon d'Or"],...(young?[['gboy','Golden Boy'],['kopa','Kopa Trophy']]:[]),...(keeper()?[['yashin','Yashin Trophy']]:[['gboot','Golden Boot']]),['potsn','Player of the Season']];
+    const fill=(list,won)=>{
+      for(const[name,key]of won)if(!list.some(x=>x[1]===name))list.push([key,name]);
+      return list.map(([key,name])=>({key,name,wins:wins.get(name)||[]}));
+    };
+    const keyOf=(order,name,other)=>(order.find(x=>x[1]===name)||[other])[0];
+    const mine=(list,order,other)=>[...new Set(list)].map(n=>[n,keyOf(order,n,other)]);
+    return{team:fill(team,mine(me.hon.map(h=>h.t),HONOURS,'cup')),
+      personal:fill(own,mine(me.aw.filter(a=>!/: #\d+$/.test(a.t)).map(a=>split(a.t)[0].replace(/^FIFA /,'')),AWARDS,'medal'))};
   }
   // what is worth a screen of its own, each with an id that stays: the first game for his club and for his country, every trophy and every award
   function feats(){
@@ -939,7 +960,7 @@ const GAME=(()=>{
       staff:pro?Object.entries(STAFF).map(([key,s])=>({key,label:s.label,text:s.text+' '+euros(staffCost(key))+' a season.',on:!!l[key]})):[],
       last:p?kv([['Season',label(p.season)],['Wages',euros(p.wages)],['Sponsors',euros(p.sponsor)],['Tax',euros(p.tax)],['Living',euros(p.living)],['Staff',euros(p.staff)],['Saved',(p.net<0?'−':'')+euros(Math.abs(p.net))]]):[]};
   }
-  const VIEWS={life:lifeOut,boards,progress,matches,about,season,match,inbox,message,team,league,career,stats,search,browse,place,player,club:clubView,pending,choices,winners:winnersView};
+  const VIEWS={cabinet,life:lifeOut,boards,progress,matches,about,season,match,inbox,message,team,league,career,stats,search,browse,place,player,club:clubView,pending,choices,winners:winnersView};
   function view(name,params){
     if(!Object.prototype.hasOwnProperty.call(VIEWS,name))throw new Error('Unknown view: '+name);
     return ST?renamed(VIEWS[name](params||{}),ST.season):name==='choices'||name==='about'?VIEWS[name](params||{}):null;
