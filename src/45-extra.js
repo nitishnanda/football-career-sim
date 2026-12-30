@@ -63,31 +63,38 @@ function fakeXI(g,b,nat){
 }
 function natMatch(rk,own,opp,lab,neutral,ko){
   const me=ST.me,g=R(ST.seed+'|L|nm|'+rk),pl=decidePlay('nat',rk);
-  const hc={id:-1,name:own,xi:fakeXI(g,NSTR[own]||72,own)},ac={id:-2,name:opp,xi:fakeXI(g,NSTR[opp]||72,opp)};
+  const hc={id:-1,name:own,xi:fakeXI(g,natStr(own),own)},ac={id:-2,name:opp,xi:fakeXI(g,natStr(opp),opp)};
   const res=(ko?koPlay:playMatch)(hc,ac,rk,{detail:true,me,play:pl,side:0,neutral});
   return{res,rep:mkReport(res,'nat',lab,hc,ac,pl)};
 }
 // who my country plays: in a break by the week, in a tournament from the draws g of its round. The screens name the same side the match engine will pick
-const intOpp=w=>R(ST.seed+'|L|int|'+ST.season+'|int'+w).pick(Object.keys(NSTR).filter(n=>n!==ST.me.nat));
-function tourOpp(s,g){const names=Object.keys(NSTR).filter(n=>n!==ST.me.nat);return g.pick(s.r>=3?names.sort((a,b)=>NSTR[b]-NSTR[a]).slice(0,12):names)}
+const natStr=n=>NSTR[n]||Object.assign({},...Object.values(CONF).map(c=>c.more))[n]||72;
+// his own confederation, or the whole world
+const sides=cup=>{const c=CONF[confOf(ST.me.nat)];return(cup?c.nats.concat(Object.keys(c.more||{})):Object.keys(NSTR)).filter(n=>n!==ST.me.nat)};
+const intOpp=w=>R(ST.seed+'|L|int|'+ST.season+'|int'+w).pick(sides(intName(INTW.indexOf(w),ST.season,ST.me.nat)!=='International friendly'));
+function tourOpp(s,g){const names=sides(tourName(s)!=='World Cup');return g.pick(s.r>=3?names.sort((a,b)=>natStr(b)-natStr(a)).slice(0,12):names)}
+// a slot from a save made before it carried its tournament was for the World Cup or the Euro
+const tourName=s=>s.n||tourOf(ST.season).name;
 // "Group match 2", "Quarter-final": what week r of a tournament with that many weeks is
 const tourRound=(r,weeks)=>r<3?'Group match '+(r+1):['Round of 32','Round of 16','Quarter-final','Semi-final','Final'].slice(weeks===8?0:1)[r-3];
 function tourSlot(s){
-  const me=ST.me,t=tourOf(ST.season),y=t.y,nm=t.name,T=ST.tour=ST.tour||{q:null,alive:true,pts:0,gd:0},g=R(ST.seed+'|L|tour|'+y+'|'+s.r);
+  const me=ST.me,nm=tourName(s),y=s.y||tourOf(ST.season).y,g=R(ST.seed+'|L|tour|'+y+'|'+s.r);
+  if(s.r===0||!ST.tour)ST.tour={q:null,alive:true,pts:0,gd:0};
+  const T=ST.tour;T.n=nm;
   if(s.r===0){
-    const rank=Object.keys(NSTR).sort((a,b)=>NSTR[b]-NSTR[a]).indexOf(me.nat);
-    T.q=R(ST.seed+'|L|tq|'+y).r()<(rank<14?.95:rank<20?.6:.3);T.alive=T.q;
+    const rank=Object.keys(NSTR).sort((a,b)=>NSTR[b]-NSTR[a]).indexOf(me.nat),cont=nm===CONF[confOf(me.nat)].cup;
+    T.q=R(ST.seed+'|L|tq|'+y).r()<(cont?(nm==='Copa América'?1:.95):rank<14?.95:rank<20?.6:.3);T.alive=T.q;
     addMsg('national',nm+(T.q?': squad named':': failed to qualify'),T.q?me.nat+' head into the '+nm+' with you in the squad.':me.nat+' missed out on the '+nm+'.');
   }
   if(!T.alive)return null;
-  const ko=s.r>=3,final=ST.slots.filter(x=>x.t==='tour').length-1,on=tourOpp(s,g);   // the weeks counted: a World Cup begun in an older save keeps its seven
+  const ko=s.r>=3,final=ST.slots.filter(x=>x.t==='tour'&&tourName(x)===nm).length-1,on=tourOpp(s,g);   // the weeks counted: a World Cup begun in an older save keeps its seven
   const lab=nm+' · '+tourRound(s.r,final+1);
-  const{res,rep}=natMatch(ST.season+'|tour'+s.r,me.nat,on,lab,true,ko);
+  const{res,rep}=natMatch(ST.season+'|tour'+s.r+(s.w===22?'|w':''),me.nat,on,lab,true,ko);
   if(!ko){
     T.pts+=res.hg>res.ag?3:res.hg===res.ag?1:0;T.gd+=res.hg-res.ag;
     if(s.r===2&&!(T.pts>=4||(T.pts===3&&T.gd>=0&&g.chance(.5)))){T.alive=false;addMsg('national',nm+': out in the group stage',me.nat+' finished on '+plural(T.pts,'point')+' and go home.')}
   }else if(res.w!==-1){T.alive=false;addMsg('national',nm+': knocked out',me.nat+' lose in the '+lab.split(' · ')[1].toLowerCase()+'.')}
-  else if(s.r===final){T.win=true;me.hon.push({t:nm,s:label(ST.season),c:me.nat});buzzTrophies([nm],me.nat);addMsg('national',nm+' winners!',me.nat+' are champions of the world of football.')}
+  else if(s.r===final){T.win=true;me.hon.push({t:nm,s:label(ST.season),c:me.nat});buzzTrophies([nm],me.nat);addMsg('national',nm+' winners!',me.nat+' win the '+nm+'.')}
   return rep;
 }
 

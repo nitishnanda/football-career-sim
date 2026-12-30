@@ -28,13 +28,45 @@ function tourOf(s){
   if(y===0||y%2||y===2022)return null;
   return{y,name:y%4===0?'European Championship':'World Cup'};
 }
-// the World Cup has had a round of 32 since 2026
-const tourRounds=t=>t.name==='World Cup'&&t.y>=2026?8:7;
+// Each confederation has its own championship. A country that is only ever an opponent is here with its strength.
+const CONF={
+  uefa:{nats:['England','France','Spain','Germany','Portugal','Italy','Netherlands','Belgium','Croatia','Denmark','Switzerland','Norway','Turkey','Poland','Scotland']},
+  conmebol:{cup:'Copa América',nats:['Brazil','Argentina','Uruguay','Colombia'],more:{Chile:74,Ecuador:74,Paraguay:71,Peru:70,Venezuela:68,Bolivia:65}},
+  caf:{cup:'Africa Cup of Nations',short:'AFCON',nats:['Morocco','Senegal','Nigeria','Ghana'],more:{'Ivory Coast':75,Egypt:74,Algeria:74,Cameroon:73,Tunisia:71,Mali:71,'South Africa':68}},
+  afc:{cup:'Asian Cup',nats:['Japan','South Korea'],more:{Iran:72,Australia:71,'Saudi Arabia':69,Uzbekistan:67,Qatar:66,Iraq:66}},
+  concacaf:{cup:'Gold Cup',nats:['USA','Mexico'],more:{Canada:73,'Costa Rica':68,Panama:68,Jamaica:68,Honduras:65}}
+};
+const confOf=nat=>Object.keys(CONF).find(k=>CONF[k].nats.includes(nat))||'uefa';
+// every tournament name, for telling a country's match from a club's
+const TOURRE=/^(World Cup|European Championship|Copa América|Africa Cup of Nations|Asian Cup|Gold Cup)( · |$| winners)/;
+/* The continental championship of season s (y is the edition's own year), as played or announced by the end of 2026: the 2027 Asian Cup
+   moved to December 2027, and the Africa Cup of Nations stays two-yearly, with 2028, 2031 and 2033 next. After that each keeps its cycle.
+   A January tournament comes in week 22 of the season, a summer one after it */
+function contOf(s,nat){
+  const k=confOf(nat),name=CONF[k].cup,summer=y=>({y,name,w:47}),winter=y=>({y,name,w:22});
+  if(k==='conmebol'){const y={2014:2015,2015:2016,2018:2019,2020:2021,2023:2024}[s]||(s>=2027&&(s-2027)%4===0?s+1:0);return y?summer(y):null}
+  if(k==='caf'){
+    const jan={2014:2015,2016:2017,2021:2021,2023:2023,2025:2025}[s];if(jan)return winter(jan);
+    return s===2018||s===2026||s===2027||s>=2030&&s%2===0?summer(s+1):null}
+  if(k==='afc'){const y={2014:2015,2018:2019,2023:2023,2027:2027}[s]||(s>=2030&&(s-2030)%4===0?s+1:0);return y?winter(y):null}
+  if(k==='concacaf')return s>=2014&&s%2===0?summer(s+1):null;
+  return null;
+}
+// all of season s for a player of nat, in the order they are played. The Euro is Europe's alone
+function toursOf(s,nat){
+  const c=contOf(s,nat),t=tourOf(s),world=t&&(t.name==='World Cup'||confOf(nat)==='uefa')?{y:t.y,name:t.name,w:t.winter?14:47}:null;
+  return[c,world].filter(Boolean).sort((a,b)=>a.w-b.w);
+}
+// the World Cup has had a round of 32 since 2026. Copa América and the Gold Cup go from the groups to the quarter-finals, as did the earlier African and Asian cups of 16
+const tourRounds=t=>t.name==='World Cup'&&t.y>=2026?8:t.name==='Copa América'||t.name==='Gold Cup'||t.name==='Asian Cup'&&t.y<2019||t.name==='Africa Cup of Nations'&&t.y<2019?6:7;
 // the Nations League began in 2018
-const breakName=(i,s)=>['Qualifier','Friendly','Qualifier',s>=2018?'Nations League':'Friendly'][i];
+const breakName=(i,s,nat)=>{const k=confOf(nat);return['Qualifier','Friendly','Qualifier',k==='uefa'&&s>=2018||k==='concacaf'&&s>=2019?'Nations League':'Friendly'][i]};
 // the same with the tournament a qualifier is for: the next one, past the Covid season's own summer and a winter World Cup already being played
-const intName=(i,s)=>{const n=breakName(i,s);if(n==='Friendly')return'International friendly';if(n!=='Qualifier')return n;
-  let x=s===2020||s===2022?s+1:s;while(!tourOf(x))x++;return(tourOf(x).name==='World Cup'?'World Cup':'Euro')+' qualifier'};
+const intName=(i,s,nat)=>{const n=breakName(i,s,nat);if(n==='Friendly')return'International friendly';if(n!=='Qualifier')return n;
+  // South America's sides all play the Copa América, so their qualifiers are always for the World Cup
+  const next=x=>toursOf(x,nat).find(t=>!(confOf(nat)==='conmebol'&&t.name!=='World Cup')&&(x>s||t.w>INTW[i]));
+  let x=s===2020||s===2022?s+1:s;while(!next(x))x++;const t=next(x).name;
+  return(t==='European Championship'?'Euro':t==='Africa Cup of Nations'?'AFCON':t)+' qualifier'};
 // weeks a season stood still: Covid stopped play from March to June 2020, and the World Cup split 2022/23
 const gapWeeks=(s,w)=>s===2019&&w>=31?13:s===2022&&w>=15?6:0;
 // leagues ended early in 2020, after this many matches, and were settled on points a game

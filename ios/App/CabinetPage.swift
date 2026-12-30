@@ -71,7 +71,7 @@ struct CabinetPage: View {
 /// The app's own drawings, one for each kind of prize, on a 100 by 100 field. None copies a real trophy or logo.
 struct TrophyArt: Shape {
     /// The drawings whose inner shapes are holes.
-    static let cutOut: Set = ["league", "bdo", "gboot", "potsn", "medal"]
+    static let cutOut: Set = ["league", "bdo", "gboot", "potsn", "medal", "afcon", "gold"]
     let key: String
 
     func path(in rect: CGRect) -> Path {
@@ -92,6 +92,10 @@ struct TrophyArt: Shape {
         case "uecl": shape([(50, 6), (76, 34), (50, 78), (24, 34)]); shape([(50, 22), (38, 35), (50, 58), (62, 35)]); base()
         case "wc": circle(50, 30, 16); shape([(22, 20), (30, 52), (48, 62), (46, 80), (54, 80), (52, 62), (70, 52), (78, 20), (68, 46), (50, 54), (32, 46)]); base()
         case "euro": shape([(30, 14), (70, 14), (60, 30), (70, 46), (30, 46), (40, 30)]); box(47, 46, 6, 34); base()
+        case "copa": circle(50, 30, 15); for i in 0..<8 { let a = CGFloat(i) * .pi / 4; circle(50 + cos(a) * 24, 30 + sin(a) * 24, 4) }; box(46, 56, 8, 24); base()
+        case "afcon": shape([(50, 6), (78, 62), (22, 62)]); shape([(50, 30), (64, 56), (36, 56)]); box(46, 62, 8, 18); base()
+        case "asian": for i in 0..<3 { shape([(50, 8 + CGFloat(i) * 20), (74 - CGFloat(i) * 8, 24 + CGFloat(i) * 20), (50, 32 + CGFloat(i) * 20), (26 + CGFloat(i) * 8, 24 + CGFloat(i) * 20)]) }; box(46, 72, 8, 10); base()
+        case "gold": shape([(36, 10), (64, 10), (78, 34), (64, 58), (36, 58), (22, 34)]); circle(50, 34, 12); box(46, 58, 8, 22); base()
         case "league": circle(50, 46, 40); circle(50, 46, 30); star(50, 46, 20); box(30, 90, 40, 8)
         case "cup": shape([(24, 14), (76, 14), (68, 46), (56, 56), (44, 56), (32, 46)]); box(46, 56, 8, 24); base()
         case "lcup": shape([(32, 20), (68, 20), (62, 56), (38, 56)]); box(16, 24, 12, 6); box(16, 24, 6, 22); box(72, 24, 12, 6); box(78, 24, 6, 22); box(46, 56, 8, 24); base()

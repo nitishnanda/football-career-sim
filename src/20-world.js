@@ -65,7 +65,9 @@ function peakWindows(p){
   return{ph:win(a=>compAt(0,a,sh[0])),te:win(a=>compAt(1,a,sh[1])),iq:win(a=>compAt(2,a,sh[2])),st:win(a=>curveAt(w,a,sh,SMUL)),ab:win(a=>curveAt(w,a,sh))};
 }
 const club=id=>id>=1000?ST.X.clubs[id-1000]:isU21(id)?u21Club(u21Of(id)):ST.W.clubs[id];   // from 1000: src/22-euro-clubs.js, under-21 teams: src/47-cups.js
-const poolOf=n=>POOLS[n]?n:(NATS.find(x=>x[0]===n)||NATS[0])[1];
+// countries only met at a continental cup, by the names their players would have
+const OPPOOL={Chile:'esp',Ecuador:'esp',Paraguay:'esp',Peru:'esp',Venezuela:'esp',Bolivia:'esp','Ivory Coast':'afr',Egypt:'afr',Algeria:'afr',Cameroon:'afr',Tunisia:'afr',Mali:'afr','South Africa':'afr',Iran:'asa',Australia:'eng','Saudi Arabia':'asa',Uzbekistan:'asa',Qatar:'asa',Iraq:'asa',Canada:'eng','Costa Rica':'esp',Panama:'esp',Jamaica:'eng',Honduras:'esp'};
+const poolOf=n=>POOLS[n]?n:(NATS.find(x=>x[0]===n)||[n,OPPOOL[n]||'eng'])[1];
 
 const SLOPE=.034,FSA=1.1,FSD=1.4,EFC=.6;   // FS undoes the shrinkage in the fitted strengths (right for forecasting one match, but it compresses a whole simulated league); EFC caps a club effect
 const MINSQ={GK:2,CB:3,FB:3,DM:1,CM:2,AM:1,W:3,ST:2};

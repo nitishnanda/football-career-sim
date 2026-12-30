@@ -121,7 +121,7 @@ function setupSeason(){
   }
   readyX();const old=ST.cups,oldEu=ST.eu;initEurope(euroField(big,cupPlaces(old,ST.season-1)));initCups(big,old,oldEu);
   const cupWks=new Set(Object.values(ST.cups).flatMap(c=>c.R.flatMap(r=>r.w)));
-  ST.slots=[];const T=tourOf(ST.season);
+  ST.slots=[];const tours=toursOf(ST.season,ST.me.nat),tour=t=>{for(let r=0;r<tourRounds(t);r++)ST.slots.push({t:'tour',r,w:t.w<47?t.w:47+r,n:t.name,y:t.y})};
   for(let w=1;w<=46;w++){
     if(cupWks.has(w))ST.slots.push({t:'cup',w});
     const lm=EULPW.indexOf(w);if(lm>=0)ST.slots.push({t:'eu',p:'lp',m:lm+1,w});
@@ -129,10 +129,10 @@ function setupSeason(){
     ST.slots.push({t:'lg',w});
     if(w%2===0)ST.slots.push({t:'yth',w});
     if(INTW.includes(w)&&!(ST.season===2019&&w>=31))ST.slots.push({t:'int',w});   // Covid: internationals stopped from March 2020
-    if(w===14&&T&&T.winter)for(let r=0;r<tourRounds(T);r++)ST.slots.push({t:'tour',r,w});
+    tours.filter(t=>t.w===w).forEach(tour);
   }
   ST.po=null;for(let r=0;r<PO_LEGS;r++)ST.slots.push({t:'po',r,w:PO_WEEK+r});
-  if(T&&!T.winter)for(let r=0;r<tourRounds(T);r++)ST.slots.push({t:'tour',r,w:47+r});
+  tours.filter(t=>t.w===47).forEach(tour);
   ST.si=0;ST.last=null;ST.mineLog=[];ST.tour=null;ST.bud=2;
   delete ST.yopp;ST.u18=ST.me.cl>=0?{sq:u18Squad(ST.me.cl),res:{}}:null;
   const me=ST.me;me.ss={lg:z0(),cup:z0(),eu:z0(),yth:z0(),nat:z0(),by:newBy()};me.a0=Object.assign({},me.attr);me.s0=Object.assign({},me.sub||{});me.trk=[{w:0,v:trainVals(me)}];
@@ -252,7 +252,7 @@ function runSlot(){
     rep=playEuSlot(s,inSen,decidePlay,mkReport);
   }else if(s.t==='int'&&me.nr){
     const rk=ST.season+'|int'+s.w,on=intOpp(s.w);
-    rep=natMatch(rk,me.nat,on,me.nat+' · '+intName(INTW.indexOf(s.w),ST.season),false,false).rep;
+    rep=natMatch(rk,me.nat,on,me.nat+' · '+intName(INTW.indexOf(s.w),ST.season,me.nat),false,false).rep;
   }else if(s.t==='tour'&&me.nr){
     rep=tourSlot(s);
   }else if(s.t==='yth'&&ST.u18){

@@ -189,7 +189,7 @@ const GAME=(()=>{
     for(let i=ST.si;i<ST.slots.length&&out.length<n;i++){
       const s=ST.slots[i];
       if(s.t==='int'){if(me.nr){add('nat',me.nat+' · International break',s.w,null,true,'International break');const f=out[out.length-1].f;f.oppId=logo(me.nat);f.neutral=true;out[out.length-1].on=intOpp(s.w);out[out.length-1].comp=intName(INTW.indexOf(s.w),ST.season)}continue}
-      if(s.t==='tour'){if(me.nr&&!(ST.tour&&!ST.tour.alive)){const nm=tourOf(ST.season).name;add('nat',me.nat+' · '+nm,s.w,null,true,'International break');const f=out[out.length-1].f;f.oppId=logo(me.nat);f.neutral=true;out[out.length-1].round=tourRound(s.r,ST.slots.filter(x=>x.t==='tour').length);out[out.length-1].on=tourOpp(s,R(ST.seed+'|L|tour|'+tourOf(ST.season).y+'|'+s.r))}continue}
+      if(s.t==='tour'){const nm=tourName(s);if(me.nr&&!(ST.tour&&!ST.tour.alive&&(ST.tour.n||nm)===nm)){add('nat',me.nat+' · '+nm,s.w,null,true,'International break');const f=out[out.length-1].f;f.oppId=logo(me.nat);f.neutral=true;out[out.length-1].round=tourRound(s.r,ST.slots.filter(x=>x.t==='tour'&&tourName(x)===nm).length);out[out.length-1].on=tourOpp(s,R(ST.seed+'|L|tour|'+(s.y||tourOf(ST.season).y)+'|'+s.r))}continue}
       if(yth){const f=s.t==='yth'&&u18Match(s);if(f)add('yth','U18 League · Match '+f.n,s.w,f.o,f.h,f.o!=null?club(f.o).name+' U18':null);continue}
       if(s.t==='lg'&&s.w<=LGN[lg].md&&s.w<=leagueStop(lg)){const f=fixtures(lg)[s.w-1].find(x=>x[0]===me.cl||x[1]===me.cl),h=f[0]===me.cl;add('lg',LGN[lg].n+' · Matchday '+s.w,s.w,h?f[1]:f[0],h)}
       if(s.t==='cup'||s.t==='eu'||s.t==='po'&&s.r===0){const f=slotFixture(s,me.cl);if(f)add(s.t,f.c,s.w,f.o,f.h,null,f)}
@@ -197,7 +197,7 @@ const GAME=(()=>{
     return out;
   }
   // matches already played this season, oldest first
-  const nation=l=>l.c.startsWith(ST.me.nat+' · ')||/^(World Cup|European Championship) · /.test(l.c);
+  const nation=l=>l.c.startsWith(ST.me.nat+' · ')||TOURRE.test(l.c);
   const logRow=l=>({opp:l.o,oppId:logo(l.o),comp:comp(l.c),home:!!l.h,neutral:!!l.nt,gf:l.gf,ga:l.ga,result:wdl(l.gf,l.ga),rating:l.rt});
   function results(yth=ST.me.role==='youth'){
     const me=ST.me;if(!ST.res||me.cl<0)return[];
@@ -436,7 +436,7 @@ const GAME=(()=>{
     }
     return t;
   }
-  const country=f=>f.comp.startsWith(ST.me.nat+' · ')||/^(World Cup|European Championship)/.test(f.comp);   // my country's games are not the club's
+  const country=f=>f.comp.startsWith(ST.me.nat+' · ')||TOURRE.test(f.comp);   // my country's games are not the club's
   // side 'first' shows the first team to a player of the U18s, who otherwise gets his own
   function team(o){
     const me=ST.me,c=mine(),inYouth=!!c&&in18(),yth=inYouth&&o.side!=='first';if(!c)return{empty:ST.phase==='youth'?'Your team shows up here once you have joined an academy.':ST.phase==='retired'?'You have retired.':'You have no club at the moment.',start:null,idle:null,trust:null,target:null,youth:false,inYouth,club:clubName(),clubNo:null,clubId:logo(clubName()),summary:null,manager:null,board:null,ground:null,spot:null,formation:null,xi:[],squad:[],stats:[],scorers:[],assists:[],fixtures:[]};
@@ -589,7 +589,7 @@ const GAME=(()=>{
   const groups=()=>ST.me.pos==='GK'||!ST.me.sub?(ST.me.pos==='GK'?GKK:OUTK).map(k=>[k,[]]):GROUPS;
   const focusKeys=()=>groups().flatMap(([k,l])=>l.length?l:[k]);
   // the biggest first, in the order of the website's cabinet: Europe and the national team, the top divisions, the cups, the lower divisions, then the super cups
-  const HONOURS=[['ucl','Champions League'],['wc','World Cup'],['euro','European Championship'],...LGN.filter(l=>l.tier===1).map(l=>['league',l.n]),['uel','Europa League'],['uecl','Conference League'],...[0,2,3].flatMap(t=>Object.values(CUPS).filter(c=>(c.t||0)===t).map(c=>[t?'lcup':'cup',c.n])),...LGN.filter(l=>l.tier>1).sort((a,b)=>a.tier-b.tier).map(l=>['league',l.n]),...Object.values(CUPS).filter(c=>c.t===4).map(c=>['scup',c.n])];
+  const HONOURS=[['ucl','Champions League'],['wc','World Cup'],['euro','European Championship'],['copa','Copa América'],['afcon','Africa Cup of Nations'],['asian','Asian Cup'],['gold','Gold Cup'],...LGN.filter(l=>l.tier===1).map(l=>['league',l.n]),['uel','Europa League'],['uecl','Conference League'],...[0,2,3].flatMap(t=>Object.values(CUPS).filter(c=>(c.t||0)===t).map(c=>[t?'lcup':'cup',c.n])),...LGN.filter(l=>l.tier>1).sort((a,b)=>a.tier-b.tier).map(l=>['league',l.n]),...Object.values(CUPS).filter(c=>c.t===4).map(c=>['scup',c.n])];
   const AWARDS=[['bdo',"Ballon d'Or"],['bdo',"FIFA Ballon d'Or"],['kopa','Kopa Trophy'],['gboy','Golden Boy'],['yashin','Yashin Trophy'],['gboot','Golden Boot'],['potsn','Player of the Season']];
   // an award of a league is stored as "PL Golden Boot": the leagues share one tile, and each says when he won it there
   const split=t=>{const m=/^(.+) (Golden Boot|Player of the Season)$/.exec(t);return m?[m[2],(LGN.find(x=>x.s===m[1])||{n:m[1]}).n]:[t,null]};
@@ -603,14 +603,13 @@ const GAME=(()=>{
   }
   // every prize he has, with when and where, and an empty place for each one still within reach: those of his club's country, Europe,
   // his national team and himself. A prize won somewhere he has since left keeps its place
-  const EUROPEAN=['England','France','Spain','Germany','Portugal','Italy','Netherlands','Belgium','Croatia','Denmark','Switzerland','Norway','Turkey','Poland','Scotland'];
   function cabinet(){
     const me=ST.me,country=me.cl>=0?LGN[club(me.cl).lg].country:null,at=s=>(me.rows.find(r=>r.s===s)||{}).club||(me.cl>=0?club(me.cl).name:'');
     const wins=new Map(),add=(name,w)=>wins.set(name,(wins.get(name)||[]).concat(w));
     for(const h of me.hon)add(h.t,{season:h.s,club:h.c,note:null});
     for(const a of me.aw)if(!/: #\d+$/.test(a.t)){const[n,league]=split(a.t);add(n.replace(/^FIFA /,''),{season:a.s,club:at(a.s),note:league})}
     const cups=t=>Object.values(CUPS).filter(c=>c.c===country&&(c.t||0)===t&&!(c.last&&ST.season>c.last)).map(c=>[t===4?'scup':t?'lcup':'cup',c.n]);
-    const team=[['ucl','Champions League'],['uel','Europa League'],['uecl','Conference League'],['wc','World Cup'],...(EUROPEAN.includes(me.nat)?[['euro','European Championship']]:[]),
+    const team=[['ucl','Champions League'],['uel','Europa League'],['uecl','Conference League'],['wc','World Cup'],HONOURS.find(x=>x[1]===(CONF[confOf(me.nat)].cup||'European Championship')),
       ...LGN.filter(l=>l.country===country&&l.tier===1).map(l=>['league',l.n]),...cups(0),...cups(2),['scup','UEFA Super Cup'],...cups(4)];
     const young=me.age<21,own=[['bdo',"Ballon d'Or"],...(young?[['gboy','Golden Boy'],['kopa','Kopa Trophy']]:[]),...(keeper()?[['yashin','Yashin Trophy']]:[['gboot','Golden Boot']]),['potsn','Player of the Season']];
     const fill=(list,won)=>{
@@ -675,7 +674,7 @@ const GAME=(()=>{
   }
 
   /* ---------- career stats, from the totals of src/41-career-stats.js ---------- */
-  const NATC={Qualifier:'Qualifiers','World Cup qualifier':'Qualifiers','Euro qualifier':'Qualifiers',Friendly:'Friendlies','International friendly':'Friendlies'},zero=()=>[0,0,0,0,0,0,0,0,0,0],plus=(a,b)=>a.map((x,i)=>x+b[i]),total=o=>Object.values(o).reduce(plus,zero());
+  const NATC={Qualifier:'Qualifiers','World Cup qualifier':'Qualifiers','Euro qualifier':'Qualifiers','AFCON qualifier':'Qualifiers','Asian Cup qualifier':'Qualifiers','Gold Cup qualifier':'Qualifiers',Friendly:'Friendlies','International friendly':'Friendlies'},zero=()=>[0,0,0,0,0,0,0,0,0,0],plus=(a,b)=>a.map((x,i)=>x+b[i]),total=o=>Object.values(o).reduce(plus,zero());
   // x is a line. Without the detail (a season from before it was saved) only matches, goals, assists and the rating are known
   const lineOut=(name,x,detail=true)=>{const d=i=>detail?x[i]:null;return{name,apps:x[0],goals:x[2],assists:x[3],cleanSheets:keeper()?d(4):null,minutes:d(5),avg:avg(x[6],x[0]),won:d(7),drawn:d(8),lost:d(9)}};
   const most=(a,b)=>b[1][0]-a[1][0]||(a[0]<b[0]?-1:1),linesOf=(o,sort=most)=>Object.entries(o).sort(sort).map(([k,x])=>lineOut(k,x));
@@ -918,7 +917,7 @@ const GAME=(()=>{
   function matches(){
     const me=ST.me,kept=new Set((ST.hist||[]).map(matchKey)),S=[],C=new Map(),H=me.log||[];
     for(let i=H.length-1;i>=0;i--){
-      const[y,c,o,gf,ga,h,rating,goals,assists,minutes,key,nt]=H[i],nat=c.startsWith(me.nat+' · ')||/^(World Cup|European Championship) · /.test(c),senior=!nat&&!/ U(18|21)$/.test(o),season=label(y),result=wdl(gf,ga);
+      const[y,c,o,gf,ga,h,rating,goals,assists,minutes,key,nt]=H[i],nat=c.startsWith(me.nat+' · ')||TOURRE.test(c),senior=!nat&&!/ U(18|21)$/.test(o),season=label(y),result=wdl(gf,ga);
       if(!S.length||S[S.length-1].season!==season)S.push({season,matches:[]});
       S[S.length-1].matches.push({opp:o,oppId:logo(o),comp:comp(c),home:!!h,neutral:!!nt,club:senior,gf,ga,result,rating,goals,assists,minutes,report:key&&kept.has(key)?key:null});
       if(!senior)continue;   // youth games and countries are in the history, not in the record against a club
