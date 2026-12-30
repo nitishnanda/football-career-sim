@@ -38,8 +38,9 @@ struct Screen<Content: View>: View {
                 .padding(.bottom, 24)
             }
             .background(Theme.background)
-            // the tab bar is glass, and over a white or lime block its labels would fade. Black on black cannot be seen
-            .overlay(alignment: .bottom) { if look == .bold { LinearGradient(colors: [.clear, .black.opacity(0.85)], startPoint: .top, endPoint: .center).frame(height: 96).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true) } }
+            // the tab bar is glass, and over a white or lime block its labels would fade. Black on black cannot be seen.
+            // Only as tall as the room the bar takes, or it dims the block above it
+            .overlay { if look == .bold { TabBarShade() } }
             .navigationTitle(title)
             .toolbarTitleDisplayMode(titleMode)
             .scrollEdgeEffectStyle(.hard, for: .top)
@@ -52,6 +53,19 @@ struct Screen<Content: View>: View {
             }
             .navigationDestination(for: Page.self) { PageView(page: $0) }
         }
+    }
+}
+
+private struct TabBarShade: View {
+    var body: some View {
+        GeometryReader { room in
+            LinearGradient(colors: [.clear, .black.opacity(0.85)], startPoint: .top, endPoint: .center)
+                .frame(height: room.safeAreaInsets.bottom)
+                .frame(maxHeight: .infinity, alignment: .bottom)
+                .ignoresSafeArea()
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
