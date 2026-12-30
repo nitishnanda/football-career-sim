@@ -686,7 +686,7 @@ const GAME=(()=>{
   const peaks=me=>{const w=peakWindows(me);return[['ph','Physical'],['st','Output'],['te','Technical'],['iq','Football IQ']].map(([key,label])=>({key,label,from:w[key][0],to:w[key][1]}))};
   /* ---------- records and milestones to chase ---------- */
   // Real records as they stood on 1 August: [from season, goals, holder]. After 2026 the last one stands.
-  // From Wikipedia's scorer lists and national team pages (read December 2026). A country whose history was not confirmed is left out,
+  // From Wikipedia's scorer lists and national team pages (read December 2026). Countries' totals are counted from the dated goal lists. A country whose history was not confirmed is left out,
   // and one whose holder is only known to stand since he stopped playing starts from that season
   const RECORDS={
     ucl:[[2013,71,'Raúl'],[2015,77,'Messi and Ronaldo'],[2016,93,'Cristiano Ronaldo'],[2017,105,'Cristiano Ronaldo'],[2018,120,'Cristiano Ronaldo'],[2019,126,'Cristiano Ronaldo'],[2020,130,'Cristiano Ronaldo'],[2021,134,'Cristiano Ronaldo'],[2022,140,'Cristiano Ronaldo']],
@@ -698,7 +698,15 @@ const GAME=(()=>{
     'Bundesliga season':[[2013,40,'Gerd Müller'],[2021,41,'Robert Lewandowski']],'Serie A season':[[2013,35,'Gunnar Nordahl'],[2016,36,'Gonzalo Higuaín and Ciro Immobile']],'Ligue 1 season':[[2013,44,'Josip Skoblar']],
     England:[[2013,49,'Bobby Charlton'],[2016,53,'Wayne Rooney'],[2023,58,'Harry Kane'],[2024,66,'Harry Kane'],[2025,73,'Harry Kane'],[2026,85,'Harry Kane']],
     Brazil:[[2013,77,'Pelé'],[2024,79,'Neymar'],[2026,80,'Neymar']],Italy:[[2013,35,'Gigi Riva']],Croatia:[[2013,45,'Davor Šuker']],Scotland:[[2013,30,'Kenny Dalglish and Denis Law']],
-    Germany:[[2015,71,'Miroslav Klose']],Spain:[[2018,59,'David Villa']],Uruguay:[[2025,69,'Luis Suárez']]
+    Germany:[[2015,71,'Miroslav Klose']],Spain:[[2018,59,'David Villa']],Uruguay:[[2025,69,'Luis Suárez']],
+    France:[[2013,51,'Thierry Henry'],[2023,54,'Olivier Giroud'],[2024,57,'Olivier Giroud'],[2026,66,'Kylian Mbappé']],
+    Portugal:[[2013,47,'Pauleta'],[2014,50,'Cristiano Ronaldo'],[2015,55,'Cristiano Ronaldo'],[2016,61,'Cristiano Ronaldo'],[2017,75,'Cristiano Ronaldo'],[2018,85,'Cristiano Ronaldo'],[2019,88,'Cristiano Ronaldo'],[2020,99,'Cristiano Ronaldo'],[2021,109,'Cristiano Ronaldo'],[2022,117,'Cristiano Ronaldo'],[2023,123,'Cristiano Ronaldo'],[2024,130,'Cristiano Ronaldo'],[2025,138,'Cristiano Ronaldo'],[2026,146,'Cristiano Ronaldo']],
+    // Argentina's FA counts 54 for Batistuta (FIFA 56, with two against an under-21 side), and Messi passed him with 55
+    Argentina:[[2013,54,'Gabriel Batistuta'],[2016,55,'Lionel Messi'],[2017,58,'Lionel Messi'],[2018,65,'Lionel Messi'],[2019,68,'Lionel Messi'],[2020,70,'Lionel Messi'],[2021,76,'Lionel Messi'],[2022,86,'Lionel Messi'],[2023,103,'Lionel Messi'],[2024,109,'Lionel Messi'],[2025,112,'Lionel Messi'],[2026,125,'Lionel Messi']],
+    Netherlands:[[2013,40,'Patrick Kluivert'],[2014,47,'Robin van Persie'],[2015,49,'Robin van Persie'],[2016,50,'Robin van Persie'],[2026,55,'Memphis Depay']],
+    Belgium:[[2013,30,'Paul Van Himst and Bernard Voorhoof'],[2018,40,'Romelu Lukaku'],[2019,48,'Romelu Lukaku'],[2020,52,'Romelu Lukaku'],[2021,64,'Romelu Lukaku'],[2022,68,'Romelu Lukaku'],[2023,75,'Romelu Lukaku'],[2024,85,'Romelu Lukaku'],[2025,89,'Romelu Lukaku'],[2026,93,'Romelu Lukaku']],
+    // Poland is not a nationality a player can have yet
+    Poland:[[2013,48,'Włodzimierz Lubański'],[2018,55,'Robert Lewandowski'],[2019,57,'Robert Lewandowski'],[2020,61,'Robert Lewandowski'],[2021,69,'Robert Lewandowski'],[2022,76,'Robert Lewandowski'],[2023,79,'Robert Lewandowski'],[2024,83,'Robert Lewandowski'],[2025,85,'Robert Lewandowski'],[2026,89,'Robert Lewandowski']]
   };
   const recordAt=(key,season)=>(RECORDS[key]||[]).filter(r=>r[0]<=season).pop()||null;
   const MARKS={apps:[1,50,100,200,300,400,500,600,700,800],goals:[1,10,25,50,100,150,200,250,300,400,500,600],assists:[1,10,25,50,100,150,200,300],caps:[1,10,25,50,75,100,150,200],sheets:[1,10,25,50,100,150,200,300]};
