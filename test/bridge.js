@@ -326,10 +326,10 @@ const tests={
     const later=addsUp(H,'gap, a season on');assert.equal(later.club.since,club.since);assert.ok(later.club.total.minutes>0);assert.equal(later.c.seasons[1].groups,null);
   },
   'career stats: matches of an old save go to the manager who was in charge at the time'(){
-    const E=new Function(js+'\nreturn{GAME,sack,mgr,R,club,getST:()=>ST}')(),G=E.GAME;G.start({name:'Boss',nat:'England',pos:'ST',tier:3,seed:'bridge'});toPro(G);
+    const E=new Function(js+'\nreturn{GAME,sack,mgr,R,club,getST:()=>ST}')(),G=E.GAME;G.start({name:'Boss',nat:'England',pos:'ST',tier:2,seed:'bridge'});toPro(G);
     const go=k=>{let n=0;const from=G.view('career').club.apps;const weekend=()=>/· Matchday/.test(E.getST().mineLog.at(-1).c);   // the game only sacks after a league match, and an old save knows the week but not the day
       while(n++<300&&(G.view('career').club.apps-from<k||G.view('pending')||!weekend())){const p=G.view('pending');if(p)answer(G,p,stay);else G.act('next')}};
-    go(5);const ST=E.getST(),c=E.club(ST.me.cl);E.sack(c,E.R('a'),'');go(4);E.sack(c,E.R('b'),'');go(3);
+    go(5);const ST=E.getST(),c=E.club(ST.me.cl),season=ST.season;E.sack(c,E.R('a'),'');go(4);E.sack(c,E.R('b'),'');go(3);assert.equal(ST.season,season,'the test needs all its games in one season');
     const want=byName(section(G.view('stats',{of:'club'}),'manager').rows);assert.ok(Object.keys(want).length>=3,Object.keys(want).join());
     const H=engine();assert.equal(H.load(JSON.stringify(forget(new Function(js+'\nreturn unpackSave')()(G.save())))),true);assert.deepEqual(byName(section(H.view('stats',{of:'club'}),'manager').rows),want);
   },
