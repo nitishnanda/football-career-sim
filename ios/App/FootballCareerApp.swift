@@ -74,7 +74,7 @@ extension Engine {
                 else if now.phase == "youth" { try await send("yr") }
                 else if ["promotion", "check-in", "u18", "question"].contains(until) { try await send("blk") }
                 else if until == "awards", now.player.role != "Youth team" { try await send("blk") }
-                else if now.player.role == "Youth team" || until != nil { try await send("ssn") }
+                else if now.player.role == "Youth team" || until != nil || now.player.age < 19 { try await send("ssn") }   // 19: old enough to have heard from his country
                 else { try await send("blk"); if until == nil { break } }
             }
         } catch { message = error.localizedDescription }
