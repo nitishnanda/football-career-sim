@@ -32,6 +32,17 @@ function keepClub(){
   addClub(C,squadOf(me.cl),s).last=s;
 }
 
+/* For the hidden records: what only the match itself can tell. me.tal = {cards, out, inj: a count per season, debut: a hat-trick on a club debut} */
+const outBox=p=>p[3]&1&&!(p[3]&2)&&!(p[1]<=17&&p[0]>=22&&p[0]<=78);
+function tallyMatch(r,m,club_,red,inj){
+  const me=ST.me,T=me.tal=me.tal||{cards:{},out:{},inj:{},debut:null},s=label(ST.season),add=(k,n)=>{if(n)T[k][s]=(T[k][s]||0)+n};
+  if(inj)add('inj',1);
+  if(!club_)return;
+  add('cards',(m.yc||0)+(red?1:0));add('out',(m.map.s||[]).filter(outBox).length);
+  const name=club(me.cl).name;
+  if(m.g>=3&&!T.debut&&clubSS(me,'ap')===1&&!me.rows.some(y=>!y.youth&&y.ap&&y.club===name))T.debut={s,club:name,o:r.sd?r.h:r.a,g:m.g};
+}
+
 /* My rivals: real players on my road, in my position, about my age and level, at a club of about my club's standing. So no stars until I am one.
    Potential plays no part. Those of last season stay while they still fit. */
 function pickRivals(prev=[]){

@@ -29,3 +29,28 @@ struct ClubRecordsPage: View {
         }
     }
 }
+
+/// The `records` view: the hidden records and feats he has earned, and no others.
+struct RecordsData: Decodable, Sendable {
+    struct Feat: Decodable, Sendable { var key: String; var title: String; var value: Int; var detail: String }
+    var records: [Feat]
+}
+
+struct RecordsPage: View {
+    let data: RecordsData
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            PageTitle(title: "Records", note: "What you have earned")
+            Card(inset: .rows) {
+                ForEach(Array(data.records.enumerated()), id: \.element.key) { index, feat in
+                    VStack(alignment: .leading, spacing: 0) {
+                        Row(label: feat.title, value: "\(feat.value)", strong: true, first: index == 0)
+                        Text(feat.detail).font(.footnote).foregroundStyle(Theme.secondary).padding(.bottom, 8)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+    }
+}

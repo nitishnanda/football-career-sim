@@ -87,7 +87,7 @@ struct CareerData: Decodable, Sendable {
     var rivals: [Rival]
     /// The biggest first.
     var trophies: [Trophy]
-    var chase: [Chase]
+    var feats: Int; var chase: [Chase]
     var keeper: Bool
     var club: Club
     var country: Country

@@ -212,7 +212,7 @@ function mkReport(res,kind,lab,hc,ac,pl){
       if(pl.inj.w>=12)injuryCost(me,pl.inj);
     }
   }
-  if(res.me)buzzMatch(r,res.me,pl.red);
+  if(res.me){buzzMatch(r,res.me,pl.red);tallyMatch(r,res.me,kind==='lg'||kind==='cup'||kind==='eu',pl.red,pl.inj)}
   if(pl.inj&&res.me)buzzInjury(pl.inj.t,pl.inj.w);
   ST.mineLog.push({c:lab,o:sd?hc.name:ac.name,h:sd?0:1,gf,ga,rt:res.me?res.me.rating:null,bd:res.me&&res.me.bd?res.me.bd.bs:null,g:res.me?res.me.g:0,a:res.me?res.me.a:0,m:pl.mode,mn:res.me?res.me.min:0,wk:r.wk,nt:res.nt});
   keepMatch(ST.mineLog[ST.mineLog.length-1],matchKey(r));
