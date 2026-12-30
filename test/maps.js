@@ -1,7 +1,7 @@
 // shot and touch places are recorded as a match is played; a match without them shows nothing
 const assert=require('assert'),{world,play,step}=require('./lib');
 const mine=e=>e.st().me,club=e=>['lg','cup','eu'].reduce((t,k)=>t+mine(e).ss[k].sh,0);
-const run=()=>{const e=world({seed:'maps'});play(e,()=>{const s=e.st(),l=s.last;return s.me.role!=='youth'&&l&&l.st&&l.st.g>0&&/Matchday/.test(l.c)&&club(e)>5});return e};
+const run=()=>{const e=world({seed:'maps1'});play(e,()=>{const s=e.st(),l=s.last;return s.me.role!=='youth'&&l&&l.st&&l.st.g>0&&/Matchday/.test(l.c)&&club(e)>5});return e};
 const e=run(),l=e.st().last,s=l.st,m=s.map;
 assert.strictEqual(m.s.length,s.sh,'one place for every shot');
 assert.strictEqual(m.s.filter(p=>p[3]&1).length,s.g,'goals among them');

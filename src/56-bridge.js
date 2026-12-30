@@ -714,7 +714,6 @@ const GAME=(()=>{
     Argentina:[[2013,54,'Gabriel Batistuta'],[2016,55,'Lionel Messi'],[2017,58,'Lionel Messi'],[2018,65,'Lionel Messi'],[2019,68,'Lionel Messi'],[2020,70,'Lionel Messi'],[2021,76,'Lionel Messi'],[2022,86,'Lionel Messi'],[2023,103,'Lionel Messi'],[2024,109,'Lionel Messi'],[2025,112,'Lionel Messi'],[2026,125,'Lionel Messi']],
     Netherlands:[[2013,40,'Patrick Kluivert'],[2014,47,'Robin van Persie'],[2015,49,'Robin van Persie'],[2016,50,'Robin van Persie'],[2026,55,'Memphis Depay']],
     Belgium:[[2013,30,'Paul Van Himst and Bernard Voorhoof'],[2018,40,'Romelu Lukaku'],[2019,48,'Romelu Lukaku'],[2020,52,'Romelu Lukaku'],[2021,64,'Romelu Lukaku'],[2022,68,'Romelu Lukaku'],[2023,75,'Romelu Lukaku'],[2024,85,'Romelu Lukaku'],[2025,89,'Romelu Lukaku'],[2026,93,'Romelu Lukaku']],
-    // Poland is not a nationality a player can have yet
     Poland:[[2013,48,'Włodzimierz Lubański'],[2018,55,'Robert Lewandowski'],[2019,57,'Robert Lewandowski'],[2020,61,'Robert Lewandowski'],[2021,69,'Robert Lewandowski'],[2022,76,'Robert Lewandowski'],[2023,79,'Robert Lewandowski'],[2024,83,'Robert Lewandowski'],[2025,85,'Robert Lewandowski'],[2026,89,'Robert Lewandowski']]
   };
   const recordAt=(key,season)=>(RECORDS[key]||[]).filter(r=>r[0]<=season).pop()||null;

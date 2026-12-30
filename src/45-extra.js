@@ -1,4 +1,4 @@
-const NSTR={England:84,France:85,Spain:84,Germany:82,Portugal:83,Brazil:83,Argentina:84,Italy:79,Netherlands:80,Belgium:77,Croatia:75,Uruguay:77,Colombia:76,Morocco:77,Senegal:75,Nigeria:72,Ghana:71,USA:74,Mexico:73,Japan:75,'South Korea':73,Denmark:74,Switzerland:73,Norway:72,Turkey:73,Scotland:70};
+const NSTR={England:84,France:85,Spain:84,Germany:82,Portugal:83,Brazil:83,Argentina:84,Italy:79,Netherlands:80,Belgium:77,Croatia:75,Uruguay:77,Colombia:76,Morocco:77,Senegal:75,Nigeria:72,Ghana:71,USA:74,Mexico:73,Japan:75,'South Korea':73,Denmark:74,Switzerland:73,Norway:72,Turkey:73,Poland:74,Scotland:70};
 const INTW=[9,17,26,34];
 const MGRP=['eng','esp','ger','ita','fra'];
 
@@ -218,7 +218,7 @@ function newsFrom(res,hc,ac){
 }
 
 /* national team head coaches (best known as of late 2026; unknown ones read as a caretaker) */
-const NMGR={England:'Thomas Tuchel',Scotland:'Sébastien Pocognoli',Spain:'Luis de la Fuente',France:'Zinedine Zidane',Germany:'Jürgen Klopp',Italy:'Gennaro Gattuso',Portugal:'Caretaker manager',Brazil:'Carlo Ancelotti',Argentina:'Lionel Scaloni',Netherlands:'Ronald Koeman',Belgium:'Rudi Garcia',Croatia:'Zlatko Dalić',Uruguay:'Marcelo Bielsa',Colombia:'Néstor Lorenzo',Morocco:'Walid Regragui',Senegal:'Pape Thiaw',Nigeria:'Eric Chelle',Ghana:'Carlos Queiroz',USA:'Mauricio Pochettino',Mexico:'Javier Aguirre',Japan:'Hajime Moriyasu','South Korea':'Hong Myung-bo',Denmark:'Brian Riemer',Switzerland:'Murat Yakin',Norway:'Ståle Solbakken',Turkey:'Vincenzo Montella'};
+const NMGR={Poland:'Jan Urban',England:'Thomas Tuchel',Scotland:'Sébastien Pocognoli',Spain:'Luis de la Fuente',France:'Zinedine Zidane',Germany:'Jürgen Klopp',Italy:'Gennaro Gattuso',Portugal:'Caretaker manager',Brazil:'Carlo Ancelotti',Argentina:'Lionel Scaloni',Netherlands:'Ronald Koeman',Belgium:'Rudi Garcia',Croatia:'Zlatko Dalić',Uruguay:'Marcelo Bielsa',Colombia:'Néstor Lorenzo',Morocco:'Walid Regragui',Senegal:'Pape Thiaw',Nigeria:'Eric Chelle',Ghana:'Carlos Queiroz',USA:'Mauricio Pochettino',Mexico:'Javier Aguirre',Japan:'Hajime Moriyasu','South Korea':'Hong Myung-bo',Denmark:'Brian Riemer',Switzerland:'Murat Yakin',Norway:'Ståle Solbakken',Turkey:'Vincenzo Montella'};
 const natMgr=n=>NMGR[n]||'The national coach';
 // what a manager may say about a match, by its rating
 const VERD={hi:['Outstanding. Controlled the game and made the difference when it mattered.','A complete performance. Everything good we did went through him.'],mid:['A solid shift. Did the job and stuck to the plan.','Professional and tidy. We would like a little more end product.'],lo:['Not his day. We expect more and he knows it.','Struggled to get into it. We move on and go again.']};
