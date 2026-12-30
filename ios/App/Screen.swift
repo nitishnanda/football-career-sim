@@ -38,8 +38,9 @@ struct Screen<Content: View>: View {
                 .padding(.bottom, 24)
             }
             .background(Theme.background)
-            // the tab bar is glass, and over a white or lime block its labels would fade. Black on black cannot be seen
-            .overlay(alignment: .bottom) { if look == .bold { LinearGradient(colors: [.clear, .black.opacity(0.85)], startPoint: .top, endPoint: .center).frame(height: 96).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true) } }
+            // the tab bar is glass, and over a white or lime block its labels would fade. Black on black cannot be seen.
+            // Only as tall as the room the bar takes, or it dims the block above it
+            .overlay { if look == .bold { TabBarShade() } }
             .navigationTitle(title)
             .toolbarTitleDisplayMode(titleMode)
             .scrollEdgeEffectStyle(.hard, for: .top)
@@ -52,6 +53,19 @@ struct Screen<Content: View>: View {
             }
             .navigationDestination(for: Page.self) { PageView(page: $0) }
         }
+    }
+}
+
+private struct TabBarShade: View {
+    var body: some View {
+        GeometryReader { room in
+            LinearGradient(colors: [.clear, .black.opacity(0.85)], startPoint: .top, endPoint: .center)
+                .frame(height: room.safeAreaInsets.bottom)
+                .frame(maxHeight: .infinity, alignment: .bottom)
+                .ignoresSafeArea()
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
@@ -124,9 +138,10 @@ struct CareerMenu: View {
                 Divider()
             }
             Button("New career", systemImage: "plus") { if engine.season == nil { engine.sheet = .create } else { replacing = true } }
-            Button("Import a career", systemImage: "square.and.arrow.down") { if engine.season == nil { importing = true } else { confirming = true } }
-            Button("Export this career", systemImage: "square.and.arrow.up") { exporting = true }
+            Button("Import career", systemImage: "square.and.arrow.down") { if engine.season == nil { importing = true } else { confirming = true } }
+            Button("Export career", systemImage: "square.and.arrow.up") { exporting = true }
             .disabled(engine.season == nil)
+            Button("Career slots", systemImage: "square.stack") { engine.sheet = .slots }
             Picker("Look", systemImage: "textformat", selection: $look) { ForEach(Look.allCases, id: \.self) { Text($0.rawValue) } }.pickerStyle(.menu)
             Button("About the data", systemImage: "info.circle") { engine.sheet = .about }
         } label: {
@@ -175,13 +190,19 @@ struct KeepingTheCareer: ViewModifier {
             } message: { Text("The new career takes the place of \(engine.season?.player.name ?? "this player")'s, and you cannot get it back unless you export it first. Nothing changes until you have created the new player.") }
             .task(id: exporting) { if exporting { if let text = await engine.exportCareer() { file = CareerFile(text: text); saving = true } else { exporting = false } } }
             .onChange(of: saving) { if !saving { exporting = false } }
-            .fileExporter(isPresented: $saving, document: file, contentTypes: [.plainText], defaultFilename: "football-career") { result in
+            .fileExporter(isPresented: $saving, document: file, contentTypes: [.plainText], defaultFilename: filename) { result in
                 switch result {
                 case .failure(let error): engine.message = error.localizedDescription
                 case .success: if thenCreate { toCreate() }
                 }
                 thenCreate = false
             } onCancellation: { thenCreate = false }
+    }
+
+    /// The player and season, so that one backup does not look like another in Files.
+    private var filename: String {
+        guard let season = engine.season else { return "football-career" }
+        return "\(season.player.name) \(season.seasonLabel) career".replacing("/", with: "-")
     }
 
     private func toCreate() {

@@ -38,6 +38,10 @@ final class Engine: NSObject {
     private(set) var telling = false
     /// Debuts, trophies and awards that have just come, while they are on screen.
     var feats: [SeasonData.Feat] = []
+    /// An awards night that has just happened, while it is on screen.
+    var night: SeasonData.Night?
+    /// The last night already there when the career was opened.
+    @ObservationIgnored private var hadNight: String?
     /// Those the career already had. Nil until it has been looked at, so that opening a career celebrates nothing.
     @ObservationIgnored private var had: Set<String>?
     @ObservationIgnored private var hurt: String?
@@ -52,7 +56,10 @@ final class Engine: NSObject {
     struct Finished: Equatable { var count = 0; var shone = false }
     /// The sheet that is open. A decision opens its own; closing it leaves the decision waiting.
     var sheet: Sheet?
-    enum Sheet: String, Identifiable { case create, decision, club, country, promotion, about; var id: Self { self } }
+    enum Sheet: String, Identifiable { case create, decision, club, country, promotion, about, slots; var id: Self { self } }
+    /// The save slots, as last read, and the one being played.
+    private(set) var slots: [SaveStore.Slot] = []
+    private(set) var slot = 1
     /// Something to tell the player, shown as an alert.
     var message: String?
     /// Whether the block with the next match is on the screen. The bar above the tab bar says the same, so it makes way.
@@ -138,6 +145,7 @@ final class Engine: NSObject {
         for _ in 0..<3 {
             do {
                 try await loadPage()
+                slot = await store.slot
                 let saves = await store.all()
                 var opened = saves.isEmpty
                 for text in saves where !opened { opened = try await call("load", ["text": text]) }
@@ -167,6 +175,37 @@ final class Engine: NSObject {
     private func pageLoaded(_ result: Result<Void, any Error>) {
         pageLoad?.resume(with: result)
         pageLoad = nil
+    }
+
+    // MARK: - Slots
+
+    func loadSlots() async {
+        if let season { await store.name("\(season.player.name) · \(season.player.club) · \(season.seasonLabel)") }
+        slot = await store.slot
+        slots = await store.list()
+    }
+
+    /// Saves this career, then opens the one in another slot. An empty slot waits for a new career.
+    func useSlot(_ n: Int) async {
+        guard status == .ready, !busy, n != slot else { return }
+        await settle()
+        guard message == nil else { return }   // the save failed: stay, or what is not on disk is lost
+        await loadSlots()
+        do { try await store.use(n) } catch { message = "That slot could not be opened."; return }
+        slot = n
+        sheet = nil
+        feats = []
+        moment = nil
+        matchday = nil
+        night = nil
+        note = nil
+        sim = nil
+        await boot()
+    }
+
+    func deleteSlot(_ n: Int) async {
+        do { try await store.delete(n) } catch { message = "That slot could not be deleted." }
+        await loadSlots()
     }
 
     /// Deletes the saves. Only the demo uses it.
@@ -225,6 +264,7 @@ final class Engine: NSObject {
                 try await self.refresh()
                 if state.phase != "play" || state.pending != nil || self.season?.promotion != nil { break }
             }
+            self.announce()
             self.keep(before)
             self.finished = Finished(count: self.finished.count + 1)
         }
@@ -276,6 +316,8 @@ final class Engine: NSObject {
             let new = season.feats.filter { had?.contains($0.id) == false }
             if moments, !new.isEmpty { feats += new }
             had = Set(season.feats.map(\.id))
+            if moments, known, let night = season.night, night.id != hadNight { self.night = night }
+            hadNight = season.night?.id
             // the injury screen: when he gets hurt, when the date he is due back moves, and when he is fit again. Out of season it waits
             if season.phase == "play" {
                 if moments, known {

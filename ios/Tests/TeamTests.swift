@@ -82,7 +82,7 @@ import UIKit
         #expect(read[(start + 2)..<(start + 22)].allSatisfy { $0.contains(/^Number \d+, .+, \d+ points?, played \d+, won \d+/) }, "\(read)")
         let scorers = Array(read.drop { $0 != "Top scorers" }.dropFirst())
         #expect(scorers.prefix(5).allSatisfy { $0.hasPrefix("Number ") })
-        #expect(scorers.dropFirst(5).first == (league.leaders.goals.prefix(5).contains(where: \.me) ? nil : "You, \(own.goals) goal\(own.goals == 1 ? "" : "s")"))
+        #expect(scorers.dropFirst(5).first == (league.leaders.goals.prefix(5).contains(where: \.me) ? "History" : "You, \(own.goals) goal\(own.goals == 1 ? "" : "s")"))
     }
 
     /// Every cup of the country has a card, with its own draw or results.

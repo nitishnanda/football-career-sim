@@ -57,14 +57,16 @@ function upgradeSave(){
     notes.push('the new cup and European formats (this season restarts from matchday 1)');
   }
   // the summer tournament follows the real calendar. A save from before that can hold one its season never had (Euro 2020 was played in 2021),
-  // lack one it did (that Euro, the winter World Cup) or be a round short of the 2026 World Cup. One already under way or over is left as it is
-  if(S.phase==='play'&&S.slots){
-    const T=tourOf(S.season);
-    if(!T)S.slots=S.slots.filter((s,i)=>s.t!=='tour'||i<S.si);
-    else if(!(S.pend&&S.pend.t==='season')&&!S.slots.slice(0,S.si).some(s=>s.t==='tour')){
-      const L=S.slots.filter(s=>s.t!=='tour'),at=T.winter?L.findIndex(s=>s.w>14):L.length;
-      if(at>=S.si){L.splice(at,0,...Array.from({length:tourRounds(T)},(_,r)=>({t:'tour',r,w:T.winter?14:47+r})));S.slots=L}
+  // lack one it did (that Euro, the winter World Cup, a continental cup) or be a round short of the 2026 World Cup. One already under way or over is left as it is
+  if(S.phase==='play'&&S.slots&&!(S.pend&&S.pend.t==='season')){
+    const name=x=>x.n||(tourOf(S.season)||{}).name,begun=new Set(S.slots.slice(0,S.si).filter(x=>x.t==='tour').map(name));
+    const L=S.slots.filter((x,i)=>x.t!=='tour'||i<S.si||begun.has(name(x)));
+    for(const t of toursOf(S.season,S.me.nat)){
+      if(begun.has(t.name))continue;
+      const at=t.w<47?L.findIndex(x=>x.w>t.w):L.length;
+      if(at>=S.si)L.splice(at,0,...Array.from({length:tourRounds(t)},(_,r)=>({t:'tour',r,w:t.w<47?t.w:47+r,n:t.name,y:t.y})));
     }
+    S.slots=L;
   }
   if(toEraScale())notes.push('ratings now follow the season being played');
   if(me.first==null&&(me.rows.some(r=>r.ap)||S.phase==='play'&&me.role!=='youth'))me.first=S.season;   // in the first team before this was kept

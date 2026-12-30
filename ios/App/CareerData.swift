@@ -32,7 +32,7 @@ struct CareerData: Decodable, Sendable {
         var icon: String { Self.icon(key, kind) }
 
         static func icon(_ key: String, _ kind: String) -> String {
-            ["ucl": "star.fill", "wc": "globe", "euro": "flag.fill", "league": "crown.fill", "uel": "star", "uecl": "star.circle", "cup": "trophy.fill", "lcup": "trophy", "scup": "shield.fill",
+            ["ucl": "star.fill", "wc": "globe", "euro": "flag.fill", "copa": "sun.max.fill", "afcon": "globe.europe.africa.fill", "asian": "globe.asia.australia.fill", "gold": "globe.americas.fill", "league": "crown.fill", "uel": "star", "uecl": "star.circle", "cup": "trophy.fill", "lcup": "trophy", "scup": "shield.fill",
              "bdo": "soccerball", "kopa": "sparkles", "gboy": "figure.soccer", "yashin": "hand.raised.fill", "gboot": "shoe.fill"][key] ?? (kind == "award" ? "medal.fill" : "trophy.fill")
         }
     }
@@ -52,6 +52,8 @@ struct CareerData: Decodable, Sendable {
     }
     struct Season: Decodable, Sendable {
         var season: String; var age: Int; var club: String; var clubId: Int?; var apps: Int; var goals: Int; var assists: Int; var cleanSheets: Int?; var avg: Double?; var loan: Bool
+        /// The U18 team and the years before it.
+        var youth: Bool
         /// Nil for the childhood years, which are only summed up.
         var ovr: Int?
         /// Nil when only the season's totals were saved.
@@ -85,7 +87,7 @@ struct CareerData: Decodable, Sendable {
     var rivals: [Rival]
     /// The biggest first.
     var trophies: [Trophy]
-    var chase: [Chase]
+    var feats: Int; var chase: [Chase]
     var keeper: Bool
     var club: Club
     var country: Country

@@ -9,7 +9,8 @@ struct SeasonPage: View {
     let name: String
 
     var body: some View {
-        if let season = career.seasons.first(where: { $0.season == name }) {
+        // two rows when a recall split the season
+        ForEach(Array(career.seasons.filter { $0.season == name }.enumerated()), id: \.offset) { _, season in
             PageTitle(title: name, note: [season.team, "Age \(season.age)", season.ovr.map { "Overall \($0)" }].compactMap(\.self).joined(separator: " · "))
             Card(inset: .rows) {
                 Tiles(facts: season.line.facts(keeper: career.keeper))
@@ -32,7 +33,8 @@ struct SeasonPage: View {
                     }
                 } else { note("Only the totals of this season were saved." + ((career.club.since ?? career.country.since).map { " The breakdown starts from \($0)." } ?? "")) }
             }
-        } else { note("This season is not in your career.") }
+        }
+        if !career.seasons.contains(where: { $0.season == name }) { note("This season is not in your career.") }
     }
 
     private func note(_ text: String) -> some View { Text(text).foregroundStyle(Theme.secondary).padding(.vertical, 12).accessibilityIdentifier("season-note") }
@@ -91,7 +93,7 @@ struct ComparePage: View {
                 if side > 0 { Line() }
                 Pair { Text(side == 0 ? "First season" : "Second season") } trailing: {
                     Picker(side == 0 ? "First season" : "Second season", selection: Binding { at[side] } set: { picked[side] = $0 }) {
-                        ForEach(Array(all.enumerated()), id: \.offset) { Text($1.season).tag($0) }
+                        ForEach(Array(all.enumerated()), id: \.offset) { Text($1.season + ($1.loan ? " (loan)" : "")).tag($0) }
                     }
                     .accessibilityIdentifier("compare-\(side)")
                 }

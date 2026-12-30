@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The season's shots on half a pitch, all of them or one kind. The places are made up from his stats by the game (src/42-maps.js).
+/// The season's shots on half a pitch, all of them or one kind, where the game recorded them as each match was played (src/42-maps.js).
 struct ShotMap: View {
     @Environment(\.flat) private var flat
     @Environment(\.dynamicTypeSize) private var textSize
@@ -9,7 +9,7 @@ struct ShotMap: View {
 
     var body: some View {
         Card(title: "Shot map", inset: .rows) {
-            if shots.shots.isEmpty { Text("No shots yet this season").foregroundStyle(Theme.secondary).frame(minHeight: 48) } else {
+            if shots.shots.isEmpty { Text(shots.missing > 0 ? "Places are recorded from your next match on. Earlier shots are not drawn." : "No shots yet this season").foregroundStyle(Theme.secondary).frame(minHeight: 48) } else {
                 Picker("Shots", selection: $kind.animation(.easeInOut(duration: 0.2))) { ForEach(shots.groups, id: \.key) { Text($0.label).tag($0.key) } }
                     .pickerStyle(.segmented)
                     .controlSize(.large)
@@ -17,7 +17,7 @@ struct ShotMap: View {
                 VStack(alignment: .leading, spacing: 10) {
                     drawing
                     Legend(marks: [("circle.fill", "Goal"), ("xmark", "No goal")] + (shown.contains(where: \.last) ? [("circle", "Last match")] : []))
-                    Text("The places are worked out from your stats in club matches.").font(.footnote).foregroundStyle(Theme.secondary)
+                    Text("Club matches." + (shots.missing > 0 ? " \(shots.missing) earlier shot\(shots.missing == 1 ? " has" : "s have") no recorded place." : "")).font(.footnote).foregroundStyle(Theme.secondary)
                 }
                 .padding(.top, 14)
                 .accessibilityElement(children: .ignore)
@@ -26,7 +26,7 @@ struct ShotMap: View {
                 .accessibilityAddTraits(.isImage)
                 .accessibilityIdentifier("shot-map")
                 if let group = shots.groups.first(where: { $0.key == kind }) {
-                    Tiles(facts: [Fact(label: "Shots", value: "\(group.shots)"), Fact(label: "Goals", value: "\(group.goals)"), Fact(label: "Scored", value: group.rate ?? "–")])
+                    Tiles(facts: [Fact(label: "Shots", value: "\(group.shots)"), Fact(label: "Goals", value: "\(group.goals)"), Fact(label: "xG", value: group.xg), Fact(label: "Scored", value: group.rate ?? "–")])
                 }
             }
         }
@@ -74,7 +74,7 @@ struct TouchMap: View {
             VStack(alignment: .leading, spacing: 10) {
                 drawing
                 Legend(marks: marks, own: touches.shots.isEmpty ? 1..<marks.count : 1..<marks.count - 1)
-                Text("You attack to the right. The places are worked out from your stats in the match.").font(.footnote).foregroundStyle(Theme.secondary)
+                Text("You attack to the right.").font(.footnote).foregroundStyle(Theme.secondary)
             }
             .padding(.vertical, 16)
             .accessibilityElement(children: .ignore)
@@ -98,11 +98,7 @@ struct TouchMap: View {
             let unit = size.width / 100
             func rect(_ x: Double, _ y: Double, _ width: Double, _ height: Double) -> CGRect { CGRect(x: x * unit, y: y * unit, width: width * unit, height: height * unit) }
             func dot(_ spot: MatchData.Touches.Spot, _ radius: Double) -> Path { Path(ellipseIn: CGRect(x: spot.x * unit - radius, y: spot.y * unit - radius, width: radius * 2, height: radius * 2)) }
-            var lines = Path(roundedRect: rect(0.5, 0.5, 99, 63), cornerRadius: 12)
-            lines.move(to: CGPoint(x: 50 * unit, y: 0.5 * unit)); lines.addLine(to: CGPoint(x: 50 * unit, y: 63.5 * unit))
-            lines.addEllipse(in: rect(42, 24, 16, 16))
-            for box in [rect(0.5, 14, 14.5, 36), rect(85, 14, 14.5, 36), rect(0.5, 24, 5.5, 16), rect(94, 24, 5.5, 16)] { lines.addRect(box) }
-            canvas.stroke(lines, with: .color(Theme.divider), lineWidth: 1)
+            canvas.stroke(pitchLines(unit), with: .color(Theme.divider), lineWidth: 1)
             canvas.drawLayer { glow in
                 glow.addFilter(.blur(radius: 2 * unit))
                 for spot in touches.touches { glow.fill(dot(spot, 3.2 * unit), with: .color(.white.opacity(0.14))) }
@@ -119,6 +115,49 @@ struct TouchMap: View {
             for spot in touches.goals { canvas.fill(dot(spot, 7), with: .color(Theme.accent)) }
         }
         .aspectRatio(100 / 64, contentMode: .fit)
+    }
+}
+
+/// A whole pitch, 100 by 64.
+private func pitchLines(_ unit: Double) -> Path {
+    func rect(_ x: Double, _ y: Double, _ width: Double, _ height: Double) -> CGRect { CGRect(x: x * unit, y: y * unit, width: width * unit, height: height * unit) }
+    var lines = Path(roundedRect: rect(0.5, 0.5, 99, 63), cornerRadius: 12)
+    lines.move(to: CGPoint(x: 50 * unit, y: 0.5 * unit)); lines.addLine(to: CGPoint(x: 50 * unit, y: 63.5 * unit))
+    lines.addEllipse(in: rect(42, 24, 16, 16))
+    for box in [rect(0.5, 14, 14.5, 36), rect(85, 14, 14.5, 36), rect(0.5, 24, 5.5, 16), rect(94, 24, 5.5, 16)] { lines.addRect(box) }
+    return lines
+}
+
+/// Where he touched the ball this season: the more often, the brighter. Drawn from left to right, the way he attacks.
+struct HeatMap: View {
+    let shots: SeasonData.Shots
+
+    var body: some View {
+        Card(title: "Heat map", inset: .rows) {
+            VStack(alignment: .leading, spacing: 10) {
+                Canvas { canvas, size in
+                    let unit = size.width / 100, across = shots.across, wide = 100 / Double(across), tall = 64 / Double(max(1, shots.heat.count / across)), most = Double(shots.heat.max() ?? 1)
+                    canvas.drawLayer { inside in
+                        inside.clip(to: Path(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 12))
+                        inside.drawLayer { glow in   // blurred inside the clip, so none of it spills over the edge
+                            glow.addFilter(.blur(radius: 4 * unit))
+                            for (index, count) in shots.heat.enumerated() where count > 0 {
+                                let square = CGRect(x: Double(index % across) * wide * unit, y: Double(index / across) * tall * unit, width: wide * unit, height: tall * unit)
+                                glow.fill(Path(square), with: .color(Theme.accent.opacity(0.75 * Double(count) / most)))
+                            }
+                        }
+                    }
+                    canvas.stroke(pitchLines(unit), with: .color(Theme.divider), lineWidth: 1)
+                }
+                .aspectRatio(100 / 64, contentMode: .fit)
+                Text("Your touches in club matches. You attack to the right.").font(.footnote).foregroundStyle(Theme.secondary)
+            }
+            .padding(.vertical, 16)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Heat map of your touches this season")
+            .accessibilityAddTraits(.isImage)
+            .accessibilityIdentifier("heat-map")
+        }
     }
 }
 

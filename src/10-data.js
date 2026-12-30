@@ -10,6 +10,7 @@ REAL.clubs.forEach(c=>{LGN[DIVI[c.div]].md++});LGN.forEach(l=>l.md=2*(l.md-1));
 // real scoring baselines per division (home / away goals per game), fitted from results
 DVS.forEach((d,i)=>{if(d.mu!=null){LGN[i].gh=Math.exp(d.mu+d.hfa);LGN[i].ga=Math.exp(d.mu)}});
 const POOLS={
+pol:[['Jakub','Kacper','Mateusz','Piotr','Michał','Szymon','Bartosz','Kamil','Dawid','Wojciech','Filip','Paweł'],['Nowak','Kowalski','Wiśniewski','Wójcik','Kamiński','Lewicki','Zieliński','Szymański','Woźniak','Dąbrowski','Mazur','Krawczyk']],
 eng:[['Jack','Harry','Tom','Jude','Phil','Mason','Kyle','Ben','Ollie','Reece','Declan','Luke'],['Walker','Foster','Hughes','Clarke','Palmer','Rice','Bennett','Carter','Mills','Grant','Watkins','Dawson']],
 esp:[['Pablo','Álvaro','Iker','Dani','Sergio','Marc','Unai','Rafa','Diego','Hugo','Lucas','Mateo'],['García','Ruiz','Navarro','Torres','Molina','Ortega','Vidal','Castro','Rey','Soler','Ramos','Gil']],
 por:[['Rui','João','Tiago','Bruno','Gabriel','Matheus','Vitor','Thiago','Rafael','Lucas','Diogo','Caio'],['Silva','Santos','Costa','Pereira','Almeida','Rocha','Lima','Duarte','Ferreira','Moura','Cardoso','Teixeira']],
@@ -18,7 +19,7 @@ ger:[['Jonas','Lukas','Felix','Leon','Niklas','Jan','Finn','Tim','Moritz','Paul'
 ita:[['Marco','Luca','Matteo','Federico','Nicolò','Andrea','Davide','Gianluca','Lorenzo','Simone','Alessio','Riccardo'],['Rossi','Bianchi','Romano','Conti','Greco','Bruno','Ferrari','Marino','Esposito','Gallo','Costa','Fabbri']],
 afr:[['Moussa','Ibrahim','Samuel','Kofi','Amadou','Victor','Youssef','Ismaila','Chidi','Sadio','Hakim','Bilal'],['Diallo','Traoré','Mensah','Okafor','Sow','Ndiaye','Camara','Kamara','Boateng','Hassan','Toure','Bakary']],
 asa:[['Takumi','Kenji','Hiro','Min-jun','Daichi','Sota','Jun','Ryo','Kaito','Haruto','Seung','Yuto'],['Tanaka','Sato','Kim','Park','Suzuki','Ito','Watanabe','Nakamura','Lee','Kobayashi','Choi','Yamada']]};
-const NATS=[['England','eng'],['Scotland','eng'],['Spain','esp'],['France','fra'],['Germany','ger'],['Italy','ita'],['Portugal','por'],['Brazil','por'],['Argentina','esp'],['Netherlands','ger'],['Belgium','ger'],['Croatia','ger'],['Uruguay','esp'],['Colombia','esp'],['Morocco','afr'],['Senegal','afr'],['Nigeria','afr'],['Ghana','afr'],['USA','eng'],['Mexico','esp'],['Japan','asa'],['South Korea','asa'],['Denmark','ger'],['Switzerland','ger'],['Norway','ger'],['Turkey','ger']];
+const NATS=[['England','eng'],['Scotland','eng'],['Spain','esp'],['France','fra'],['Germany','ger'],['Italy','ita'],['Portugal','por'],['Brazil','por'],['Argentina','esp'],['Netherlands','ger'],['Belgium','ger'],['Croatia','ger'],['Uruguay','esp'],['Colombia','esp'],['Morocco','afr'],['Senegal','afr'],['Nigeria','afr'],['Ghana','afr'],['USA','eng'],['Mexico','esp'],['Japan','asa'],['South Korea','asa'],['Denmark','ger'],['Switzerland','ger'],['Norway','ger'],['Turkey','ger'],['Poland','pol']];
 const POSN={GK:'Goalkeeper',CB:'Centre-back',FB:'Full-back',DM:'Defensive midfielder',CM:'Central midfielder',AM:'Attacking midfielder',W:'Winger',ST:'Striker'};
 const OUTK=['pac','sho','pas','dri','def','phy'],GKK=['div','han','kic','ref','pos','phy'];
 const KL={pac:'Pace',sho:'Shooting',pas:'Passing',dri:'Dribbling',def:'Defending',phy:'Physical',div:'Diving',han:'Handling',kic:'Kicking',ref:'Reflexes',pos:'Positioning'};

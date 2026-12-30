@@ -64,7 +64,11 @@ const CG={ST:.078,W:.14,AM:.097,CM:.075,DM:.045,FB:.055,CB:.045,GK:0},CA={ST:.04
 const YTHF=a=>a>=22?1:a>=21?.97:a>=20?.93:a>=19?.89:a>=18?.84:a>=17?.78:.72;
 // output multiplier: the teenage ramp, times output relative to ability at this age (see outRatio: later for IQ-based players)
 const statF=p=>{if(p.age==null||!p.pos)return 1;if(p._sfa!==p.age){p._sfa=p.age;p._sf=YTHF(p.age)*clamp(outRatio(p,p.age),.85,1.15)}return p._sf};
-function gshare(x,ref){const p=x.p;if(p.gs!=null)return p.gs;const mu=PRI.g[x.pos],d=clamp((p.sc||p.ovr)-ref,-12,10),y=statF(p);return mu==null?(x.pos==='GK'?0:SCW[x.pos]/23.4*Math.exp((CG[x.pos]||.04)*(d-6))*y):mu*Math.exp((CG[x.pos]||.04)*(d-6))*(p.gm||1)*y}
+function gshare(x,ref){const p=x.p;if(p.gs!=null)return p.gs;const mu=PRI.g[x.pos],d=clamp((p.sc||p.ovr)-ref,-12,10),y=statF(p);if(mu==null)return x.pos==='GK'?0:SCW[x.pos]/23.4*Math.exp((CG[x.pos]||.04)*(d-6))*y;
+  const s=mu*Math.exp((CG[x.pos]||.04)*(d-6))*(p.gm||1)*y;return p.id==='me'?myShare(s,mu,p.age):s}
+// my own share of the goals, held to what real careers show (node test/careers.js): standing far above his team adds less and less, and it falls away after 31
+const myShare=(s,mu,age)=>(s>mu*KNEE?mu*KNEE+(s-mu*KNEE)*OVER:s)*MINE*(age>31?Math.max(.5,1-OLD*(age-31)):1);
+const KNEE=.9,OVER=.3,MINE=.9,OLD=.06;
 function ashare(x,ref){const p=x.p;if(p.asr!=null)return p.asr;const mu=PRI.a[x.pos],d=clamp((p.ac||p.ovr)-ref,-12,10),y=statF(p);return mu==null?ASW[x.pos]/20*Math.exp((CA[x.pos]||.04)*(d-3))*y:mu*Math.exp((CA[x.pos]||.04)*(d-3))*(p.am||1)*y}
 function allocate(xi,n,g,L){
   const evs=[],cnt=new Map(),st=xi.filter(x=>!x.sub),ref=st.reduce((s,x)=>s+x.p.ovr,0)/st.length;

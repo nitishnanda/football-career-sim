@@ -121,7 +121,7 @@ function setupSeason(){
   }
   readyX();const old=ST.cups,oldEu=ST.eu;initEurope(euroField(big,cupPlaces(old,ST.season-1)));initCups(big,old,oldEu);
   const cupWks=new Set(Object.values(ST.cups).flatMap(c=>c.R.flatMap(r=>r.w)));
-  ST.slots=[];const T=tourOf(ST.season);
+  ST.slots=[];const tours=toursOf(ST.season,ST.me.nat),tour=t=>{for(let r=0;r<tourRounds(t);r++)ST.slots.push({t:'tour',r,w:t.w<47?t.w:47+r,n:t.name,y:t.y})};
   for(let w=1;w<=46;w++){
     if(cupWks.has(w))ST.slots.push({t:'cup',w});
     const lm=EULPW.indexOf(w);if(lm>=0)ST.slots.push({t:'eu',p:'lp',m:lm+1,w});
@@ -129,10 +129,10 @@ function setupSeason(){
     ST.slots.push({t:'lg',w});
     if(w%2===0)ST.slots.push({t:'yth',w});
     if(INTW.includes(w)&&!(ST.season===2019&&w>=31))ST.slots.push({t:'int',w});   // Covid: internationals stopped from March 2020
-    if(w===14&&T&&T.winter)for(let r=0;r<tourRounds(T);r++)ST.slots.push({t:'tour',r,w});
+    tours.filter(t=>t.w===w).forEach(tour);
   }
   ST.po=null;for(let r=0;r<PO_LEGS;r++)ST.slots.push({t:'po',r,w:PO_WEEK+r});
-  if(T&&!T.winter)for(let r=0;r<tourRounds(T);r++)ST.slots.push({t:'tour',r,w:47+r});
+  tours.filter(t=>t.w===47).forEach(tour);
   ST.si=0;ST.last=null;ST.mineLog=[];ST.tour=null;ST.bud=2;
   delete ST.yopp;ST.u18=ST.me.cl>=0?{sq:u18Squad(ST.me.cl),res:{}}:null;
   const me=ST.me;me.ss={lg:z0(),cup:z0(),eu:z0(),yth:z0(),nat:z0(),by:newBy()};me.a0=Object.assign({},me.attr);me.s0=Object.assign({},me.sub||{});me.trk=[{w:0,v:trainVals(me)}];
@@ -194,9 +194,10 @@ function mkReport(res,kind,lab,hc,ac,pl){
   if(res.me){
     const m=res.me;r.st=m;s.ap++;if(pl.mode==='start')s.st++;
     s.g+=m.g;s.a+=m.a;s.mn+=m.min;s.rs+=m.rating;s.rn++;s.sh+=m.sh;s.pc+=m.pc;s.pa+=m.pa;
-    m.xg=Math.round((.08*m.sh+.06*m.sot)*100)/100;m.xa=Math.round(.11*m.kp*100)/100;s.kp+=m.kp;s.xg+=m.xg;s.xa+=m.xa;s.dr=(s.dr||0)+m.dr;s.tk=(s.tk||0)+m.tk;for(const k of['ic','bl','du','duw','dra','past','fd','fc','sv','yc','sot'])s[k]=(s[k]||0)+(m[k]||0);
+    const at=((r.lu||[])[sd]||[]).find(x=>x.me);m.map=matchSpots(at?at.pos:me.pos,me.sd,m,ST.seed+'|spots|'+ST.season+'|'+lab+'|'+r.wk);if(kind==='lg'||kind==='cup'||kind==='eu')keepSpots(m.map);
+    m.xg=Math.round(m.map.s.reduce((t,p)=>t+p[2],0)*100)/100;m.xa=Math.round(.11*m.kp*100)/100;s.kp+=m.kp;s.xg+=m.xg;s.xa+=m.xa;s.dr=(s.dr||0)+m.dr;s.tk=(s.tk||0)+m.tk;for(const k of['ic','bl','du','duw','dra','past','fd','fc','sv','yc','sot'])s[k]=(s[k]||0)+(m[k]||0);
     me.trust=clamp((me.trust||60)+(m.rating-RAVG)*1.6+(pl.mode==='start'?.3:0),5,99);
-    if(me.focus){const x=me.tx[me.focus]=me.tx[me.focus]||{xp:0,t:1};x.xp+=20*m.min/90;if(x.xp>=1000){x.xp-=1000;x.t++;trainBoost(me,me.focus,2.4);refresh(me);addMsg('club','Training tier '+x.t+' unlocked',fLabel(me.focus)+' mastery has improved.')}}
+    if(me.focus){const x=me.tx[me.focus]=me.tx[me.focus]||{xp:0,t:1};x.xp+=20*m.min/90*trainRate();if(x.xp>=1000){x.xp-=1000;x.t++;trainBoost(me,me.focus,2.4);refresh(me);addMsg('club','Training tier '+x.t+' unlocked',fLabel(me.focus)+' mastery has improved.')}}
     if(kind==='nat'){
       me.caps++;me.ig+=m.g;me.ina=(me.ina||0)+m.a;me.natRs=(me.natRs||0)+m.rating;me.natRn=(me.natRn||0)+1;
       if(me.nr==='squad')me.natSquadApps=(me.natSquadApps||0)+1;
@@ -207,10 +208,12 @@ function mkReport(res,kind,lab,hc,ac,pl){
     me.form.push(m.rating);if(me.form.length>10)me.form.shift();
     if(pl.red){me.sus=1;r.red=1}
     if(pl.inj){
-      me.inj=pl.inj.w+1;me.hurt=pl.inj.t;r.inj=pl.inj;addMsg('medical','Injury: '+pl.inj.t,'Expected to be out for about '+pl.inj.w+' week'+(pl.inj.w>1?'s':'')+'.');
+      pl.inj.w=weeksOut(pl.inj.w);me.inj=pl.inj.w+1;me.hurt=pl.inj.t;r.inj=pl.inj;addMsg('medical','Injury: '+pl.inj.t,'Expected to be out for about '+pl.inj.w+' week'+(pl.inj.w>1?'s':'')+'.');
       if(pl.inj.w>=12)injuryCost(me,pl.inj);
     }
   }
+  if(res.me){buzzMatch(r,res.me,pl.red);tallyMatch(r,res.me,kind==='lg'||kind==='cup'||kind==='eu',pl.red,pl.inj)}
+  if(pl.inj&&res.me)buzzInjury(pl.inj.t,pl.inj.w);
   ST.mineLog.push({c:lab,o:sd?hc.name:ac.name,h:sd?0:1,gf,ga,rt:res.me?res.me.rating:null,bd:res.me&&res.me.bd?res.me.bd.bs:null,g:res.me?res.me.g:0,a:res.me?res.me.a:0,m:pl.mode,mn:res.me?res.me.min:0,wk:r.wk,nt:res.nt});
   keepMatch(ST.mineLog[ST.mineLog.length-1],matchKey(r));
   if(res.me)careerAdd(ST.mineLog[ST.mineLog.length-1],mgr(club(me.cl)),!!(r.motm&&r.motm.me));
@@ -249,7 +252,7 @@ function runSlot(){
     rep=playEuSlot(s,inSen,decidePlay,mkReport);
   }else if(s.t==='int'&&me.nr){
     const rk=ST.season+'|int'+s.w,on=intOpp(s.w);
-    rep=natMatch(rk,me.nat,on,me.nat+' · '+intName(INTW.indexOf(s.w),ST.season),false,false).rep;
+    rep=natMatch(rk,me.nat,on,me.nat+' · '+intName(INTW.indexOf(s.w),ST.season,me.nat),false,false).rep;
   }else if(s.t==='tour'&&me.nr){
     rep=tourSlot(s);
   }else if(s.t==='yth'&&ST.u18){
@@ -344,6 +347,7 @@ function giveAwards(newYear){
   const gn=R(ST.seed+'|L|bdo|'+ST.season+(newYear?'|ny':''));for(const r of rows)r.sc=bdoAdj(r.sc,r.me,r.n)*(1+gn.norm(0,.04));
   splitVote(rows);
   ST.won=ST.won||[];
+  const night={id:ST.season+(newYear?'|ny':''),year:list[0].y,bdo:null,list:[],rank:0,young:[]};   // the last awards night, for the app to tell
   for(const A of list){
     const short=rows.filter(r=>(!A.age||r.age<=A.age)&&(!A.gk||r.pos==='GK')&&(!A.once||!ST.won.some(w=>w.k===A.k&&w.n===r.n))).slice(0,A.size);
     if(!short.length)continue;
@@ -351,14 +355,18 @@ function giveAwards(newYear){
     ST.won.push({k:A.k,t:A.name,y:A.y,s:lab,n:w.n,c:club(w.c).name,me:w.me?1:0,r:mine});   // r: where I came on its shortlist, 0 if not on it
     addNews('aw',`${w.n} (${club(w.c).name}) wins the ${A.y} ${A.name}`);
     if(mine===1)out.aw.push(A.name);
-    if(A.k==='bdo'){out.bdo=short;out.rank=mine;out.name=A.name;if(mine>1)out.aw.push(A.name+': #'+mine)}
+    if(A.k==='bdo'){out.bdo=short;out.rank=mine;out.name=A.name;if(mine>1)out.aw.push(A.name+': #'+mine);
+      Object.assign(night,{bdo:A.name,year:A.y,rank:mine,list:short.slice(0,10).map(r=>({n:r.n,c:club(r.c).name,me:r.me?1:0}))})}
+    else night.young.push({t:A.name,n:w.n,c:club(w.c).name,me:w.me?1:0,r:mine,age:A.age||0});
   }
+  ST.night=night;
   return out;
 }
 // the New Year in the middle of a season: the calendar-year awards
 function newYear(){
   const me=ST.me,x=giveAwards(true);
   me.aw.push(...x.aw.map(t=>({t,s:label(ST.season)})));
+  buzzAwards(x.aw);
   if(x.aw.length)addMsg('media','Award: '+x.aw.join(', '),'The votes for '+ST.season+' are in.');
   ST.nyAw=x;ST.dec={me:five(myLine())};for(const p of ST.W.pl)if(p.cl>=0&&p.ap)ST.dec[p.id]=five(p);
   ST.h2=null;ST.nyDone=ST.season;
@@ -405,10 +413,11 @@ function finishSeason(){
   for(const k in ST.cups)if(ST.cups[k].win===me.cl&&(ss.by?ss.by.c[CUPS[k].n]:C.ap))hon.push(CUPS[k].n);   // he played in it
   me.hon.push(...hon.map(t=>({t,s:lab,c:club(me.cl).name})));
   me.aw.push(...aw.map(t=>({t,s:lab})));
+  buzzTrophies(hon);buzzAwards(aw);
   const tot=L.ap+C.ap+E.ap,rn=L.rn+C.rn+E.rn,rsum=L.rs+C.rs+E.rs;
   const avg=rn?rsum/rn:Y.rn?Y.rs/Y.rn:0;
   const row={s:lab,age:me.age,club:club(me.cl).name,loan:me.parent>=0,ap:tot,g:L.g+C.g+E.g,a:L.a+C.a+E.a,avg,ovr:me.ovr,hon:hon.length,rank,y:Y.ap?{ap:Y.ap,g:Y.g,a:Y.a}:null,by:ss.by,v:valueFor(me.ovr,me.age,me.ovr,club(me.cl))};
-  me.rows.push(row);
+  me.rows.push(row);keepClub();
   const H={s:lab,champs:tabs.map(t=>t[0].name),ucl:club(ucl).name,uel:club(uel).name,uecl:uecl==null?null:club(uecl).name,bdo:B.bdo?{n:B.bdo[0].n,c:club(B.bdo[0].c).name,me:!!B.bdo[0].me}:null,boots,top:tabs.map(t=>t.slice(0,3).map(c=>c.name)),
     cups:Object.fromEntries(Object.keys(ST.cups).filter(k=>ST.cups[k].win!=null).map(k=>[CUPS[k].n,club(ST.cups[k].win).name]))};
   ST.hof.push(H);
@@ -420,7 +429,7 @@ function finishSeason(){
   develop(boost);
   const bdo=(B.bdo||[]).slice(0,10).map(r=>({n:r.n,c:club(r.c).name,pos:r.pos,sc:Math.round(r.sc),me:r.me?1:0,fk:r.fk||0}));
   keepSecondHalf();delete ST.champ;
-  ST.pend={t:'season',s:lab,H,bdo,bdoName:B.name,rank,aw:mid.aw.concat(aw),hon,row,rev:0,avg:avg||RAVG,rein:reinventCheck(),opts:makeOffers(avg||RAVG)};
+  lifeSettle();ST.pend={t:'season',s:lab,H,bdo,bdoName:B.name,rank,aw:mid.aw.concat(aw),hon,row,rev:0,avg:avg||RAVG,rein:reinventCheck(),opts:makeOffers(avg||RAVG)};
 }
 
 // every winner of a competition or a prize, newest first: the seasons of this career, then the real ones from before it
@@ -458,19 +467,23 @@ function applyOffer(i){
   if(o.k==='transfer'&&o.sell&&o.sell!=='ok'){ST.note=club(o.c).name+' cannot sign you yet: '+club(me.parent>=0?me.parent:me.cl).name+' have not agreed to sell.';return}
   if(o.k==='retire'){retire();return}
   const from=club(me.cl).name;
-  if(o.k==='loan'){if(me.parent<0)me.parent=me.cl;me.cl=o.c}
+  if(o.k==='loan'){if(o.sell&&o.sell!=='ok'){ST.note='The extension has not been agreed.';return}if(me.parent<0)me.parent=me.cl;me.cl=o.c}
+  else if(o.k==='stay'&&me.parent>=0){me.cl=me.parent;me.parent=-1}   // a new deal with the club that owns him brings him back
   else if(o.k==='return'){me.cl=me.parent;me.parent=-1}
   else if(o.k==='transfer'){me.cl=o.c;me.parent=-1}
-  if(!o.cur)me.ct={w:o.w,y:o.y,exp:ST.season+1+o.y};   // 'keep' and a loan return carry on with the existing deal
+  if(o.k==='loan'&&me.ct){me.ct.exp=Math.max(me.ct.exp,ST.season+3)}   // a loan is no new contract: his club only makes sure he still has one when he is back
+  else if(!o.cur)me.ct={w:o.w,y:o.y,exp:ST.season+1+o.y};   // 'keep' and a loan return carry on with the existing deal
   logArch((o.k==='stay'?'Extended with ':o.k==='keep'?'Stayed on current deal at ':o.k==='loan'?'Loan to ':o.k==='return'?'Returned to ':o.free?'Joined on a free transfer: ':'Joined ')+club(o.c).name+' · €'+o.w+'k/wk');
   if(o.k!=='stay'&&o.k!=='keep')me.tn=-1;
   if(o.k!=='stay'&&o.k!=='keep')me.moves.push({s:label(ST.season+1),k:o.k,from,to:club(o.c).name,fee:o.fee});
   newSeason(o.role);
+  if(o.k!=='keep')buzzMove(o.k,from,club(o.c).name);
 }
 // role: what the contract promises. It holds until the first review
 function newSeason(role){
   ST.me.tn=(ST.me.tn||0)+1;promoRel();ST.season++;rollWorld();setupSeason();
-  setRole(role||calcRole());chooseRivals();ST.note='';ST.pend={t:'train'};
+  // an offer's youth place is judged again, with the season's own clubs
+  setRole(role&&role!=='youth'?role:calcRole());chooseRivals();lifeSeason();ST.note='';ST.pend={t:'train'};
 }
 function retire(){
   const me=ST.me,rs=me.rows.filter(r=>!r.youth),T=k=>rs.reduce((a,r)=>a+r[k],0);

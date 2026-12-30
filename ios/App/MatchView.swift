@@ -22,6 +22,7 @@ struct MatchPage: View {
             if let mine = match.mine { Card(title: "Your match", inset: .rows) { StatGrid(facts: mine.top + mine.rest) } }
             Rating(match: match)
             if let touches = match.touches { TouchMap(touches: touches) }
+            else if match.mine != nil { Card(title: "Touch map") { Text("Places were not recorded for this match.").foregroundStyle(Theme.secondary) } }
         case .teams:
             if match.teams.allSatisfy(\.men.isEmpty) { Card { Text("The line-ups of this match were not kept.").foregroundStyle(Theme.secondary) } }
             else { ForEach(match.teams, id: \.home) { LineUp(team: $0) } }

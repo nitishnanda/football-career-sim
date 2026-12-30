@@ -178,7 +178,7 @@ private struct Offer: View {
                 if let blocked = offer.blocked { Label(blocked, systemImage: "lock.fill").font(.footnote.weight(.semibold)) }
                 if offer.canAccept == true { button(offer.kind == "retire" ? "Retire" : "Accept", "acc", quiet: offer.kind == "retire") { accept(offer) } }
                 let choices = [("Push the bid · 1 decision", "push", offer.canPush, "They may raise the bid, say it is their limit, or walk away and take the offer with them."),
-                               ("Ask to leave · 1 decision", "ask", offer.canAsk, "Your club may agree, or refuse and block the move. Your manager trusts you less either way."),
+                               (offer.kind == "loan" ? "Ask to extend · 1 decision" : "Ask to leave · 1 decision", "ask", offer.canAsk, offer.kind == "loan" ? "Both clubs have to agree. A good season makes it likelier." : "Your club may agree, or refuse and block the move. Your manager trusts you less either way."),
                                ("Counter on wages · 1 decision", "ctr", offer.canCounter, "They may pay more, refuse, or withdraw the offer."),
                                ("Reject · free", "rej", offer.canReject, "The offer is gone.")].filter { $0.2 == true }
                 if !(offer.more ?? []).isEmpty || !choices.isEmpty {

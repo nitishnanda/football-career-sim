@@ -51,6 +51,7 @@ struct FeatView: View {
         switch kind {
         case "trophy": "trophy.fill"
         case "award": "star.circle.fill"
+        case "record": "rosette"
         case "injury": "cross.case.fill"
         case "fit": "checkmark.circle.fill"
         default: "figure.soccer"
