@@ -17,6 +17,8 @@ const top=(country,i)=>E=>E.st().W.clubs.filter(c=>E.LGN[c.lg].country===country
 const rows=E=>E.G.view('season').recent.filter(r=>r.comp.startsWith('U18 '));
 const stay=E=>{const p=E.G.view('pending');E.G.act('acc',{v:(p.options.find(o=>['stay','keep','return'].includes(o.kind))||p.options.find(o=>o.canAccept)).index})};
 
+// these two follow a boy who stays in the U18s, so his club is made far too strong for him to be promoted on merit
+const keepYouth=E=>{E.club(E.st().me.cl).base=99};
 const T={
   'every division has a U18 season in which each pair meets once, home and away in turn'(){
     const E=boy('fix');
@@ -55,7 +57,7 @@ const T={
     assert.ok(sum('apps')>=19*11&&v.squad.every(p=>p.apps<=19));assert.ok(v.squad.filter(p=>p.apps).every(p=>p.avg>4&&p.avg<9));assert.ok(v.squad.some(p=>!p.me&&p.did));
     assert.equal(stat('Won')+stat('Drawn')+stat('Lost'),19);assert.equal(v.fixtures.filter(f=>f.gf!==null).length,19);
     // a year on, the boys who were 16 or 17 are still there, a year older, and the rest have left
-    const old=new Map(v.squad.filter(p=>!p.me).map(p=>[p.name+p.pos,p]));stay(E);G.act('cont');assert.equal(G.view('season').player.role,'Youth team');assert.equal(E.st().me.cl,me.cl);
+    const old=new Map(v.squad.filter(p=>!p.me).map(p=>[p.name+p.pos,p]));keepYouth(E);stay(E);G.act('cont');assert.equal(G.view('season').player.role,'Youth team');assert.equal(E.st().me.cl,me.cl);
     const now=G.view('team').squad.filter(p=>!p.me),still=now.filter(p=>old.has(p.name+p.pos));for(const p of still)assert.equal(p.age,old.get(p.name+p.pos).age+1);
     assert.equal(still.length,[...old.values()].filter(p=>p.age<18).length);assert.ok(now.filter(p=>!old.has(p.name+p.pos)).every(p=>p.age===16&&!p.apps));
   },
@@ -91,7 +93,7 @@ const T={
   'a season that started before the U18 league ends the old way, and the next one has it'(){
     const E=boy('old',top('Germany',1)),{G}=E,S=E.st(),opps=S.W.clubs.filter(c=>E.LGN[c.lg].country==='Germany'&&c.id!==S.me.cl).map(c=>c.id);
     S.u18=undefined;S.slots=S.slots.filter(s=>s.t!=='yth'||s.w<=38);S.yopp={};S.slots.filter(s=>s.t==='yth').forEach((s,i)=>S.yopp[s.w]=opps[i]);
-    const F=engine();assert.equal(F.G.load(G.save()),true);let n=0;
+    const F=engine();assert.equal(F.G.load(G.save()),true);keepYouth(F);let n=0;
     for(const v of['season','team','league'])F.G.view(v);assert.equal(F.G.view('team').youth,false);
     while(!F.G.view('pending')){const next=F.G.view('season').next;F.G.act('next');const l=F.G.view('season').last;if(next&&/ U18$/.test(next.opp)&&l.away===next.opp){n++;assert.equal(F.club(F.st().hist[0].aid),undefined)}F.G.view('league')}
     assert.ok(n>=14&&n<=19,n+' matches');stay(F);F.G.act('cont');assert.ok(F.st().u18&&!F.st().yopp);assert.equal(F.G.view('team').youth,F.st().me.role==='youth');assert.equal(F.G.view('team').fixtures.length,17);
