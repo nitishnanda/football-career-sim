@@ -45,10 +45,11 @@ struct SeasonData: Decodable, Sendable {
     /// An unread message that matters.
     struct Mail: Decodable, Sendable { var id: Int; var title: String; var from: String }
     /// His club shots on half a pitch, 100 by 62 with the goal at the top. The first group is all of them, and the others do not overlap.
+    /// `missing` shots were taken before places were recorded. `heat` counts his touches in squares of the whole pitch, `across` to a row.
     struct Shots: Decodable, Sendable {
-        struct Group: Decodable, Sendable { var key: String; var label: String; var shots: Int; var goals: Int; var rate: String? }
-        struct Shot: Decodable, Sendable { var x: Double; var y: Double; var kind: String; var goal: Bool; var last: Bool }
-        var groups: [Group]; var shots: [Shot]
+        struct Group: Decodable, Sendable { var key: String; var label: String; var shots: Int; var goals: Int; var xg: String; var rate: String? }
+        struct Shot: Decodable, Sendable { var x: Double; var y: Double; var xg: Double; var kind: String; var goal: Bool; var last: Bool }
+        var groups: [Group]; var shots: [Shot]; var missing: Int; var heat: [Int]; var across: Int
     }
     /// GAME.view('progress'): the attributes that moved.
     struct Progress: Decodable, Sendable {

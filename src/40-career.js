@@ -194,7 +194,8 @@ function mkReport(res,kind,lab,hc,ac,pl){
   if(res.me){
     const m=res.me;r.st=m;s.ap++;if(pl.mode==='start')s.st++;
     s.g+=m.g;s.a+=m.a;s.mn+=m.min;s.rs+=m.rating;s.rn++;s.sh+=m.sh;s.pc+=m.pc;s.pa+=m.pa;
-    m.xg=Math.round((.08*m.sh+.06*m.sot)*100)/100;m.xa=Math.round(.11*m.kp*100)/100;s.kp+=m.kp;s.xg+=m.xg;s.xa+=m.xa;s.dr=(s.dr||0)+m.dr;s.tk=(s.tk||0)+m.tk;for(const k of['ic','bl','du','duw','dra','past','fd','fc','sv','yc','sot'])s[k]=(s[k]||0)+(m[k]||0);
+    const at=((r.lu||[])[sd]||[]).find(x=>x.me);m.map=matchSpots(at?at.pos:me.pos,me.sd,m,ST.seed+'|spots|'+ST.season+'|'+lab+'|'+r.wk);if(kind==='lg'||kind==='cup'||kind==='eu')keepSpots(m.map);
+    m.xg=Math.round(m.map.s.reduce((t,p)=>t+p[2],0)*100)/100;m.xa=Math.round(.11*m.kp*100)/100;s.kp+=m.kp;s.xg+=m.xg;s.xa+=m.xa;s.dr=(s.dr||0)+m.dr;s.tk=(s.tk||0)+m.tk;for(const k of['ic','bl','du','duw','dra','past','fd','fc','sv','yc','sot'])s[k]=(s[k]||0)+(m[k]||0);
     me.trust=clamp((me.trust||60)+(m.rating-RAVG)*1.6+(pl.mode==='start'?.3:0),5,99);
     if(me.focus){const x=me.tx[me.focus]=me.tx[me.focus]||{xp:0,t:1};x.xp+=20*m.min/90;if(x.xp>=1000){x.xp-=1000;x.t++;trainBoost(me,me.focus,2.4);refresh(me);addMsg('club','Training tier '+x.t+' unlocked',fLabel(me.focus)+' mastery has improved.')}}
     if(kind==='nat'){

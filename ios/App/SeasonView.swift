@@ -32,7 +32,10 @@ struct SeasonView: View {
                     if let compare = season.compare { SeasonTable(compare: compare) }
                     if let league = season.league, !season.table.isEmpty { LeagueTable(name: league, places: season.nearMe) }
                     if playing { Training(season: season) }
-                    if let shots = season.shots { ShotMap(shots: shots) }
+                    if let shots = season.shots {
+                        ShotMap(shots: shots)
+                        if shots.heat.contains(where: { $0 > 0 }) { HeatMap(shots: shots) }
+                    }
                     if !season.recent.isEmpty { RecentMatches(matches: season.recent) }
                     if season.phase != "youth" { News(headlines: season.news) }
                 }

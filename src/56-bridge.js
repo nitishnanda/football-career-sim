@@ -250,8 +250,8 @@ const GAME=(()=>{
   // the season's club shots, in groups that do not overlap: with the foot from inside the box, from outside it, and headers. Null for a goalkeeper and before the first team
   function shots(){
     const me=ST.me;if(ST.phase!=='play'||me.pos==='GK'||me.role==='youth'||!me.ss)return null;
-    const L=shotPts().map(p=>({x:r2(p.x),y:p.y,kind:p.h?'head':p.b?'box':'out',goal:!!p.g,last:p.l}));
-    return{shots:L,groups:[['all','All'],['box','Box'],['out','Outside'],['head','Headers']].map(([key,label])=>{const a=key==='all'?L:L.filter(p=>p.kind===key),goals=a.filter(p=>p.goal).length;return{key,label,shots:a.length,goals,rate:a.length?(goals/a.length*100).toFixed(1)+'%':null}})};
+    const m=seasonSpots(),lm=ST.last&&ST.last.st&&logKind(ST.last)==='c'?ST.last.st:null,from=m.L.length-(lm?lm.sh:0),L=m.L.map((p,i)=>({x:p[0],y:p[1],xg:p[2],kind:p[3]&2?'head':p[1]<=17&&p[0]>=22&&p[0]<=78?'box':'out',goal:!!(p[3]&1),last:i>=from}));
+    return{shots:L,missing:Math.max(0,clubSS(me,'sh')-L.length),heat:m.heat.slice(),across:HEATX,groups:[['all','All'],['box','Box'],['out','Outside'],['head','Headers']].map(([key,label])=>{const a=key==='all'?L:L.filter(p=>p.kind===key),goals=a.filter(p=>p.goal).length;return{key,label,shots:a.length,goals,xg:a.reduce((t,p)=>t+p.xg,0).toFixed(2),rate:a.length?(goals/a.length*100).toFixed(1)+'%':null}})};
   }
   const gain=()=>ST.phase==='play'&&ST.me.o0?ST.me.ovr-ST.me.o0:null;
   // his season next to that of the player he competes with, in the numbers that matter in his position: his total, then both per 90 minutes. best is who has more per 90: 0 for him, 1 for the other.
@@ -326,10 +326,12 @@ const GAME=(()=>{
     const w=BKW[pos]||BKW.CM,rows=bkCats(pos).map(([label,i])=>{const v=bd.bs[i]||0;return{label,score:v,shown:sgn(v),sum:sgn(v)+' × '+Math.round(w[i]*100)+'% × '+(v>=0?4:3),points:sgn(bkPts(pos,i,v))}}),tot=bkSum(pos,bd.bs);
     return{rows,extra:tot>9.05?sgn(bkBonus(tot)):null,kept:s.rating<=3||s.rating>=10,rating:s.rating};
   }
-  // where he was on the pitch, 100 by 64 and attacking to the right
+  // where he was on the pitch, 100 by 64 and attacking to the right. Null for a match from before places were recorded
   function touchesOut(l){
-    const m=touchPts(l),at=L=>L.map(p=>Object.assign({x:r2(p.x),y:r2(p.y)},p.min?{minute:p.min}:{}));
-    return{side:m.sd,touches:at(m.touches),goals:at(m.goals),assists:at(m.assists),shots:at(m.shots),facts:m.pos==='GK'?[]:[['Touches in the final third',m.att3],['Entries into the box',m.box],['Balls won high up',m.press]].map(([label,v])=>({label,value:String(v)}))};
+    const m=l.st.map;if(!m)return null;
+    const mins=(f,i)=>{const e=l.evs.filter(e=>e[f])[i];return e?{minute:(e.mt||e.m)+"'"}:{}},at=p=>({x:r2(p.x),y:r2(p.y)}),xy=([x,y])=>({x,y}),line=((l.lu||[])[l.sd]||[]).find(x=>x.me),pos=line?line.pos:ST.me.pos;
+    const touches=m.t.map(xy),goals=m.s.filter(p=>p[3]&1).map((p,i)=>Object.assign(at(onPitch(p)),mins('me',i))),shots=m.s.filter(p=>!(p[3]&1)).map(p=>at(onPitch(p))),all=touches.concat(goals,shots);
+    return{side:m.sd,touches,goals,assists:m.a.map((p,i)=>Object.assign(xy(p),mins('am',i))),shots,facts:pos==='GK'?[]:[['Touches in the final third',all.filter(p=>p.x>200/3).length],['Touches in the box',all.filter(p=>p.x>=85&&p.y>=14&&p.y<=50).length]].map(([label,v])=>({label,value:String(v)}))};
   }
   // his numbers in a match, the ones that matter in his position: a few to show large, then the rest. Only what the match engine counted, so one an old save lacks is left out
   function mineOut(pos,l,iv){

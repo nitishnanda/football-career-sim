@@ -14,7 +14,7 @@ const engine=()=>new Function(js+'\nreturn GAME')(),unpack=t=>new Function(js+'\
 // field types: n number, s string, b boolean, ? may be null, [] list of
 const FIX={opp:'s',oppId:'n?',home:'b',neutral:'b',comp:'s',date:'s'};
 const SCORE={result:'s',home:'s',homeId:'n?',away:'s',awayId:'n?',comp:'s',hg:'n',ag:'n',rating:'n?',goals:'n',assists:'n',minutes:'n',title:'s',status:'s',scorers:[{home:'b',text:'s'}],you:'s',goalsAt:'s?',assistsAt:'s?',report:'s'};
-const SPOT={x:'n',y:'n'},SHOTS={groups:[{key:'s',label:'s',shots:'n',goals:'n',rate:'s?'}],shots:[Object.assign({kind:'s',goal:'b',last:'b'},SPOT)]};
+const SPOT={x:'n',y:'n'},SHOTS={groups:[{key:'s',label:'s',shots:'n',goals:'n',xg:'s',rate:'s?'}],shots:[Object.assign({kind:'s',xg:'n',goal:'b',last:'b'},SPOT)],missing:'n',heat:['n'],across:'n'};
 const MAIL={id:'n',kind:'s',from:'s',title:'s',text:'s',when:'s',unread:'b'};
 const LINE={name:'s',apps:'n',goals:'n',assists:'n',cleanSheets:'n?',minutes:'n?',avg:'n?',won:'n?',drawn:'n?',lost:'n?'};
 const SHAPE={
@@ -534,7 +534,7 @@ const tests={
         const mine=m.events.filter(e=>e.kind==='goal'&&e.me);assert.deepEqual(t.goals.map(x=>x.minute),mine.filter(e=>!e.assisted).map(e=>e.minute),at);assert.deepEqual(t.assists.map(x=>x.minute),mine.filter(e=>e.assisted).map(e=>e.minute),at);goals+=t.goals.length;
         for(const x of t.touches.concat(t.goals,t.assists,t.shots))assert.ok(x.x>=0&&x.x<=100&&x.y>=0&&x.y<=64,at+' '+JSON.stringify(x));
         assert.ok(t.touches.length>=8&&t.touches.length<=100);assert.equal(t.side,side||null);
-        assert.deepEqual(t.facts.map(x=>x.label),pos==='GK'?[]:['Touches in the final third','Entries into the box','Balls won high up']);
+        assert.deepEqual(t.facts.map(x=>x.label),pos==='GK'?[]:['Touches in the final third','Touches in the box']);
         mid.push(t.touches.reduce((a,x)=>a+x.y,0)/t.touches.length);assert.deepEqual(G.view('match').touches,t,'the map changes when it is opened again');
       }
       assert.ok(seen>=20,pos+' '+seen+' played');if(pos==='W')assert.ok(goals);
@@ -551,7 +551,7 @@ const tests={
       if(G.view('season').phase!=='play')break;
       G.act('next');const s=G.view('season'),m=s.shots,l=st().last;if(st().me.role==='youth'){assert.equal(m,null,'U18 shots are not kept');saw.add('youth');continue}
       const all=m.groups[0],rest=m.groups.slice(1);assert.deepEqual(m.groups.map(g=>g.key),['all','box','out','head']);
-      assert.deepEqual([all.shots,all.goals],[m.shots.length,m.shots.filter(x=>x.goal).length]);assert.equal(all.shots,Math.min(260,Math.max(sum('sh'),sum('g'))));assert.equal(all.goals,Math.min(all.shots,sum('g')));
+      assert.deepEqual([all.shots,all.goals],[m.shots.length,m.shots.filter(x=>x.goal).length]);assert.equal(all.shots,sum('sh'));assert.equal(all.goals,sum('g'));assert.equal(m.missing,0);
       for(const g of rest){const L=m.shots.filter(x=>x.kind===g.key);assert.deepEqual([g.shots,g.goals],[L.length,L.filter(x=>x.goal).length]);assert.equal(g.rate,g.shots?(g.goals/g.shots*100).toFixed(1)+'%':null)}
       assert.equal(rest.reduce((a,g)=>a+g.shots,0),all.shots);
       for(const x of m.shots){assert.ok(x.x>=0&&x.x<=100&&x.y>=0&&x.y<=62);const box=x.y<=17&&x.x>=22&&x.x<=78;assert.equal(box,x.kind!=='out')}
