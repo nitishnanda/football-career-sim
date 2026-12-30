@@ -406,7 +406,7 @@ final class UITests: XCTestCase {
         let legacy = any(app, "legacy")
         XCTAssertTrue(legacy.waitForExistence(timeout: 10))
         XCTAssertNotNil(legacy.label.range(of: "^Test Kid, .+\\. Legacy score \\d+$", options: .regularExpression), legacy.label)
-        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "legacy-fact").allElementsBoundByIndex.map { String($0.label.prefix { $0 != "," }) }, ["Seasons", "Caps", "Peak overall", "Trophies"])
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "legacy-fact").allElementsBoundByIndex.map { String($0.label.prefix { $0 != "," }) }, ["Seasons", "Caps", "Peak overall", "Trophies", "Money saved"])
         try shoot(app, name, title: "legacy")
         let new = app.buttons["New career"].firstMatch
         reach(app, new)
