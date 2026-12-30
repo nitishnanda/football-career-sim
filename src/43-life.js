@@ -12,16 +12,22 @@ const LIFE0=()=>({bank:0,since:null,style:'comfortable',physio:false,coach:false
 const life=()=>ST.me.life||LIFE0(),lifeSet=()=>ST.me.life||(ST.me.life=LIFE0());
 const staffCost=k=>Math.round(eraM(STAFF[k].cost,ST.season));
 const dealNow=()=>{const d=life().deal;return d&&d.until>ST.season?d:null};
+// what moves a brand besides ability: his age, his club, and whether people have heard of him
+const bdos=me=>(me.aw||[]).filter(a=>/Ballon d'Or$/.test(a.t)).length;
+function pull(o){
+  const me=ST.me,c=club(me.cl),age=me.age<21?.4:me.age<24?.7:me.age<=31?1:.75;
+  return o*age*clamp(1+(c.base-78)*.03,.6,1.3)*(LGN[c.lg].tier===1?1:.4)*(1+Math.min(me.caps||0,60)/200+Math.min(bdos(me),3)*.25);
+}
+// the most a deal can be next to his yearly wage, before the lifestyle multiplier: a youngster's boot deal is a small part of it, only the very best earn as much again
+const wageShare=(me,o)=>o>=90||bdos(me)?1.2:me.age<21?.15:me.age<24?.3:.6;
 // the sponsors who want him: the same all season, going by where he started it
 function offersFor(){
-  const me=ST.me;if(ST.phase!=='play'||me.cl<0||me.age<18||dealNow())return[];
+  const me=ST.me;if(ST.phase!=='play'||me.cl<0||me.age<18||!me.ct||dealNow())return[];
   const o=me.o0||me.ovr,i=PULL.findIndex(p=>p[0]>=o);if(!i)return[];
   const[a,x]=PULL[i<0?PULL.length-2:i-1],[b,y]=PULL[i<0?PULL.length-1:i];
-  const base=Math.min(x+(y-x)*clamp((o-a)/(b-a),0,1),me.ct?me.ct.w*52:0)*   // no brand pays a player far more than his club does
-    (LGN[club(me.cl).lg].tier===1?1:.4)*(life().style==='lavish'?1.25:1);
-  const pay=m=>Math.round(eraM(Math.min(20000,base*m),ST.season));
-  if(pay(1)<1)return[];
-  return[{name:'Global sportswear brand',fee:pay(1.3),years:3,trust:-3},{name:'Local partner',fee:pay(1),years:2,trust:1}];
+  const top=Math.min(pull(eraM(Math.min(20000,x+(y-x)*clamp((o-a)/(b-a),0,1)),ST.season)),me.ct.w*52*wageShare(me,o))*(life().style==='lavish'?1.25:1);
+  const small=Math.round(top/1.3);if(small<1)return[];
+  return[{name:'Global sportswear brand',fee:Math.round(top),years:3,trust:-3},{name:'Local partner',fee:small,years:2,trust:1}];
 }
 function signDeal(i){const o=offersFor()[i];if(o)lifeSet().deal={name:o.name,fee:o.fee,trust:o.trust,until:ST.season+o.years}}
 function setStyle(k){if(STYLES[k])lifeSet().style=k}

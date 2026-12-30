@@ -4,15 +4,20 @@ const e=world({seed:'life',tier:1}),me=()=>e.st().me,view=()=>e.GAME.view('life'
 assert.deepEqual([view().offers.length,view().bank],[0,'€0'],'a child has neither');
 play(e,()=>me().role!=='youth'&&me().age>=18&&view().offers.length>0);
 const fee=()=>e.run('offersFor().map(o=>o.fee)');
-// by level, and by year
-const [ovr,o0,season,wg]=[me().ovr,me().o0,e.st().season,me().ct.w];
-me().ct.w=1;me().o0=me().ovr=92;assert.ok(fee()[1]<=52,'never far above the wage');me().ct.w=600;
-const at=(o,y)=>{me().o0=me().ovr=o;e.st().season=y;const f=fee();return f.length?f[0]:0};
-assert.ok(at(60,2026)===0,'nobody pays a reserve');
-assert.ok(at(75,2026)<at(85,2026)&&at(85,2026)<at(92,2026));
-assert.ok(at(85,2013)<at(85,2026),'less money in 2013');
-assert.ok(at(92,2026)<=20000,'thousands a year: no deal past €20M');
-[me().o0,me().ovr,e.st().season,me().ct.w]=[o0,ovr,season,wg];
+// by level, age, fame and year, and never out of proportion to the wage
+const m=me(),was={ovr:m.ovr,o0:m.o0,age:m.age,caps:m.caps,w:m.ct.w,aw:m.aw,season:e.st().season};
+const best=(o={})=>{Object.assign(m,{age:26,caps:0,aw:[]},{o0:o.ovr||80,ovr:o.ovr||80},o.me);m.ct.w=o.w||600;e.st().season=o.year||2026;const f=fee();return f.length?f[0]:0};
+assert.strictEqual(best({ovr:60}),0,'nobody pays a reserve');
+assert.ok(best({ovr:75})<best({ovr:85})&&best({ovr:85})<best({ovr:92}));
+assert.ok(best({ovr:85,year:2013})<best({ovr:85}),'less money in 2013');
+assert.ok(best({me:{age:19}})<best(),'a teenager is worth less to a brand');
+assert.ok(best({me:{caps:60}})>best(),'so is a man nobody has seen play for his country');
+for(const style of['comfortable','lavish']){m.life={...m.life,bank:0,since:null,style,physio:false,coach:false,deal:null,last:null};
+  const young=best({w:3.3,me:{age:19,caps:5}});assert.ok(young>0&&young<=3.3*52*.2,style+' teenager: '+young);
+  assert.ok(best({w:100})<=100*52*.75,style+' prime');
+  assert.ok(best({ovr:93,w:100,me:{aw:[{t:"Ballon d'Or"}]}})<=100*52*1.5,style+' the best in the world')}
+assert.ok(best({ovr:94})<=20000*1.25);
+delete m.life;Object.assign(m,{ovr:was.ovr,o0:was.o0,age:was.age,caps:was.caps,aw:was.aw});m.ct.w=was.w;e.st().season=was.season;
 // a deal is signed once and the others go
 const offers=view().offers;assert.equal(offers.length,2);act('deal',offers[0].index);
 assert.ok(view().deal);assert.equal(view().offers.length,0);const signed=me().life.deal.fee;act('deal',1);assert.equal(me().life.deal.fee,signed);
