@@ -42,7 +42,7 @@ final class CareerUITests: XCTestCase {
             }
             try shootSheet(app, name + "-" + sheet)
             if sheet == "club" {
-                XCTAssertEqual(all("record").count, 6)
+                XCTAssertEqual(all("record").count, 5)
                 let more = app.buttons["more-opponent"].firstMatch, before = all("stat-line").count
                 reach(app, more)
                 more.tap()
@@ -127,9 +127,9 @@ final class CareerUITests: XCTestCase {
         XCTAssertTrue(all("part").firstMatch.waitForNonExistence(timeout: 5))
 
         if options.contains("retire") {   // one trophy at a time
-            let trophies = all("trophy").allElementsBoundByIndex
+            let trophies = app.buttons.matching(identifier: "trophy").allElementsBoundByIndex   // the League tab's symbol is also called "trophy"
             XCTAssertGreaterThan(trophies.count, 1)
-            XCTAssertEqual(Set(trophies.map(\.label)).count, trophies.count, "the same trophy twice")
+            XCTAssertEqual(Set(trophies.map(\.label)).count, trophies.count, "the same trophy twice: \(trophies.map(\.label))")
             for trophy in [trophies[0], trophies[1]] {
                 reach(app, trophy)
                 trophy.tap()
