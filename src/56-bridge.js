@@ -742,6 +742,53 @@ const GAME=(()=>{
     Belgium:[[2013,30,'Paul Van Himst and Bernard Voorhoof'],[2018,40,'Romelu Lukaku'],[2019,48,'Romelu Lukaku'],[2020,52,'Romelu Lukaku'],[2021,64,'Romelu Lukaku'],[2022,68,'Romelu Lukaku'],[2023,75,'Romelu Lukaku'],[2024,85,'Romelu Lukaku'],[2025,89,'Romelu Lukaku'],[2026,93,'Romelu Lukaku']],
     Poland:[[2013,48,'Włodzimierz Lubański'],[2018,55,'Robert Lewandowski'],[2019,57,'Robert Lewandowski'],[2020,61,'Robert Lewandowski'],[2021,69,'Robert Lewandowski'],[2022,76,'Robert Lewandowski'],[2023,79,'Robert Lewandowski'],[2024,83,'Robert Lewandowski'],[2025,85,'Robert Lewandowski'],[2026,89,'Robert Lewandowski']]
   };
+  // Real club records at the start of a season: [from season, figure, holder], an age as [years, days]. null: not confirmed from then on.
+  // From each club's records page on Wikipedia (read December 2026), all competitions; only what the page itself establishes
+  const CLUB_RECORDS={
+    'Arsenal':{goals:[[2013,228,'Thierry Henry']],apps:[[2013,722,'David O’Leary']],season:[[2013,44,'Ted Drake']],young:[[2026,[16,73],'Max Dowman']],old:[[2013,[39,352],'Jock Rutherford']]},
+    'Chelsea':{goals:[[2014,211,'Frank Lampard']],apps:[[2013,795,'Ron Harris']],season:[[2013,43,'Jimmy Greaves']],young:[[2013,[16,138],'Ian Hamilton']],old:[[2024,[39,198],'Thiago Silva']]},
+    'Liverpool':{goals:[[2013,346,'Ian Rush']],apps:[[2013,857,'Ian Callaghan']],season:[[2013,47,'Ian Rush']],young:[[2025,[16,361],'Rio Ngumoha']],old:[[2013,[38,55],'Billy Liddell']]},
+    'Manchester City':{goals:[[2021,260,'Sergio Agüero']],apps:[[2013,680,'Alan Oakes']],season:[[2023,52,'Erling Haaland']],young:[[2013,[17,8],'Rony Lopes']]},
+    'Manchester United':{goals:[[2013,249,'Bobby Charlton'],[2017,null],[2018,253,'Wayne Rooney']],apps:[[2014,963,'Ryan Giggs']],assists:[[2014,270,'Ryan Giggs']],season:[[2013,46,'Denis Law']]},
+    'Tottenham':{goals:[[2024,280,'Harry Kane']],season:[[2013,49,'Clive Allen']],young:[[2021,[16,163],'Alfie Devine']]},
+    'Real Madrid':{goals:[[2013,323,'Raúl'],[2016,364,'Cristiano Ronaldo'],[2017,406,'Cristiano Ronaldo'],[2018,450,'Cristiano Ronaldo']],apps:[[2013,741,'Raúl']],season:[[2013,60,'Cristiano Ronaldo'],[2015,61,'Cristiano Ronaldo']],young:[[2013,[17,114],'Alberto Rivera']],old:[[2025,[39,167],'Luka Modrić']]},
+    'Barcelona':{goals:[[2013,313,'Lionel Messi'],[2014,354,'Lionel Messi'],[2015,412,'Lionel Messi'],[2016,453,'Lionel Messi'],[2017,507,'Lionel Messi'],[2018,552,'Lionel Messi'],[2019,603,'Lionel Messi'],[2020,634,'Lionel Messi'],[2021,672,'Lionel Messi']],
+      apps:[[2015,767,'Xavi'],[2021,778,'Lionel Messi']],assists:[[2021,292,'Lionel Messi']],season:[[2013,73,'Lionel Messi']]},
+    'Bayern München':{goals:[[2013,565,'Gerd Müller']],apps:[[2013,709,'Sepp Maier'],[2025,756,'Thomas Müller']],season:[[2013,66,'Gerd Müller']]},
+    'AC Milan':{apps:[[2013,902,'Paolo Maldini']]},
+    'Inter':{goals:[[2013,284,'Giuseppe Meazza']],apps:[[2014,858,'Javier Zanetti']]}
+  };
+  // the records of each club I have played for: the real one where it is known and still stands, else the best in this save
+  function clubRecords(){
+    const me=ST.me,now=label(ST.season),rows=me.rows.filter(r=>!r.youth&&r.ap),cur=me.cl>=0&&me.role!=='youth'?club(me.cl).name:null;
+    const names=[...new Set([...rows.map(r=>r.club),...(cur?[cur]:[])])].reverse(),past=ST.season>2026?', as in 2026':'';
+    const real=(n,k)=>{const r=((CLUB_RECORDS[n]||{})[k]||[]).filter(x=>x[0]<=ST.season).pop();return r&&r[1]!=null?r:null};
+    return{clubs:names.map(n=>{
+      const K=(me.crec||{})[n],C=K?JSON.parse(JSON.stringify(K)):{p:{}},mine=rows.filter(r=>r.club===n).map(r=>({n:me.name,age:r.age,ap:r.ap,g:r.g,a:r.a,s:r.s}));
+      if(n===cur&&C.last!==now){
+        addClub(C,squadOf(me.cl),now);
+        if(my('ap'))mine.push({n:me.name,age:me.age,ap:my('ap'),g:my('g'),a:my('a'),s:now});
+      }
+      for(const m of mine)addClub(C,[m],m.s);
+      const who=x=>x===me.name?'You':x,own=i=>mine.reduce((t,m)=>t+[m.ap,m.g,m.a][i],0),row=(label,value,text)=>({label,value,text});
+      const count=(label,key,best,you)=>{
+        const r=real(n,key);
+        if(r&&!(best&&best[0]>r[1]))return row(label,String(r[1]),r[2]+' · real record'+past+(you?' · you: '+you:''));
+        return best&&best[0]?row(label,String(best[0]),who(best[1])+(r?' · past '+r[2]+'’s '+r[1]+', in your save':' · best in your save')):row(label,'–','None yet');
+      };
+      const leader=i=>Object.entries(C.p).map(([name,x])=>[x[i],name]).sort((a,b)=>b[0]-a[0])[0];
+      // only whole years are kept in a save, so a real age is only beaten by a clear year
+      const age=(label,key,best,beats)=>{
+        const r=real(n,key);
+        if(r&&!(best&&beats(best[0],r[1][0])))return row(label,r[1][0]+'y '+r[1][1]+'d',r[2]+' · real record'+past);
+        return best?row(label,String(best[0]),who(best[1])+' · '+best[2]+(r?' · past '+r[2]+', in your save':' · in your save')):row(label,'–','None yet');
+      };
+      return{name:n,note:K?'Team-mates counted from '+K.from:null,rows:[
+        count('Goals','goals',leader(1),own(1)),count('Appearances','apps',leader(0),own(0)),count('Assists','assists',leader(2),own(2)),
+        count('Most goals in a season','season',C.top,Math.max(0,...mine.map(m=>m.g))),
+        age('Youngest scorer','young',C.young,(a,b)=>a<b),age('Oldest scorer','old',C.old,(a,b)=>a>b)]};
+    })};
+  }
   const recordAt=(key,season)=>(RECORDS[key]||[]).filter(r=>r[0]<=season).pop()||null;
   const MARKS={apps:[1,50,100,200,300,400,500,600,700,800],goals:[1,10,25,50,100,150,200,250,300,400,500,600],assists:[1,10,25,50,100,150,200,300],caps:[1,10,25,50,75,100,150,200],sheets:[1,10,25,50,100,150,200,300]};
   function chase(tot){
@@ -959,7 +1006,7 @@ const GAME=(()=>{
       staff:pro?Object.entries(STAFF).map(([key,s])=>({key,label:s.label,text:s.text+' '+euros(staffCost(key))+' a season.',on:!!l[key]})):[],
       last:p?kv([['Season',label(p.season)],['Wages',euros(p.wages)],['Sponsors',euros(p.sponsor)],['Tax',euros(p.tax)],['Living',euros(p.living)],['Staff',euros(p.staff)],['Saved',(p.net<0?'−':'')+euros(Math.abs(p.net))]]):[]};
   }
-  const VIEWS={cabinet,life:lifeOut,boards,progress,matches,about,season,match,inbox,message,team,league,career,stats,search,browse,place,player,club:clubView,pending,choices,winners:winnersView};
+  const VIEWS={clubRecords,cabinet,life:lifeOut,boards,progress,matches,about,season,match,inbox,message,team,league,career,stats,search,browse,place,player,club:clubView,pending,choices,winners:winnersView};
   function view(name,params){
     if(!Object.prototype.hasOwnProperty.call(VIEWS,name))throw new Error('Unknown view: '+name);
     return ST?renamed(VIEWS[name](params||{}),ST.season):name==='choices'||name==='about'?VIEWS[name](params||{}):null;

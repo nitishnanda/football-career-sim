@@ -159,6 +159,7 @@ function recall(){
   if(!R(ST.seed+'|P|recall|'+ST.season).chance(recallP()))return false;
   const ss=me.ss,S=k=>clubSS(me,k),from=club(me.cl).name,to=club(me.parent).name;
   if(S('ap'))me.rows.push({s:label(ST.season),age:me.age,club:from,loan:true,ap:S('ap'),g:S('g'),a:S('a'),avg:S('rn')?S('rs')/S('rn'):0,ovr:me.ovr,hon:0,rc:1,rank:0,y:null,by:ss.by,v:valueFor(me.ovr,me.age,me.ovr,club(me.cl))});
+  keepClub();
   me.ss={lg:z0(),cup:z0(),eu:z0(),yth:ss.yth,nat:ss.nat,by:newBy()};
   me.cl=me.parent;me.parent=-1;me.tn=0;
   me.moves.push({s:label(ST.season),k:'return',from,to,fee:0});logArch('Recalled to '+to);

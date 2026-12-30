@@ -25,6 +25,7 @@ enum Page: Hashable {
     case life
     /// Every trophy and award, won or still to win.
     case cabinet
+    case clubRecords
     /// Everybody in his team. first is the first team while he is in the U18s.
     case squad(first: Bool)
     /// A competition or a prize: its current round if it is a cup, and its winners by season.
@@ -67,6 +68,8 @@ struct PageView: View {
                     Loaded(name: "boards") { BoardsPage(data: $0) }
                 case .cabinet:
                     Loaded(name: "cabinet") { CabinetPage(cabinet: $0) }
+                case .clubRecords:
+                    Loaded(name: "clubRecords") { ClubRecordsPage(data: $0) }
                 case .life:
                     Loaded(name: "life") { LifePage(data: $0) }
                 case .contract:
@@ -100,7 +103,7 @@ struct PageView: View {
         }
     }
 
-    private var title: String { switch page { case .player(_, let name), .club(_, let name), .place(_, let name): name; case .match: "Match report"; case .inbox: "Inbox"; case .message: "Message"; case .season(let name): name; case .peaks: "When you peak"; case .contract: "Contract and transfers"; case .compare: "Compare seasons"; case .boards: "All-time lists"; case .life: "Money and life"; case .cabinet: "Trophy cabinet"; case .squad: "Full squad"; case .history(let name): name; case .awards: "Awards"; case .matches: "Matches"; case .versus(let name): name } }
+    private var title: String { switch page { case .player(_, let name), .club(_, let name), .place(_, let name): name; case .match: "Match report"; case .inbox: "Inbox"; case .message: "Message"; case .season(let name): name; case .peaks: "When you peak"; case .contract: "Contract and transfers"; case .compare: "Compare seasons"; case .boards: "All-time lists"; case .life: "Money and life"; case .cabinet: "Trophy cabinet"; case .clubRecords: "Club records"; case .squad: "Full squad"; case .history(let name): name; case .awards: "Awards"; case .matches: "Matches"; case .versus(let name): name } }
 }
 
 // MARK: - The pages. Every text comes ready-made from GAME.view('player'), 'club' and 'place'

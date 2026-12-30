@@ -417,7 +417,7 @@ function finishSeason(){
   const tot=L.ap+C.ap+E.ap,rn=L.rn+C.rn+E.rn,rsum=L.rs+C.rs+E.rs;
   const avg=rn?rsum/rn:Y.rn?Y.rs/Y.rn:0;
   const row={s:lab,age:me.age,club:club(me.cl).name,loan:me.parent>=0,ap:tot,g:L.g+C.g+E.g,a:L.a+C.a+E.a,avg,ovr:me.ovr,hon:hon.length,rank,y:Y.ap?{ap:Y.ap,g:Y.g,a:Y.a}:null,by:ss.by,v:valueFor(me.ovr,me.age,me.ovr,club(me.cl))};
-  me.rows.push(row);
+  me.rows.push(row);keepClub();
   const H={s:lab,champs:tabs.map(t=>t[0].name),ucl:club(ucl).name,uel:club(uel).name,uecl:uecl==null?null:club(uecl).name,bdo:B.bdo?{n:B.bdo[0].n,c:club(B.bdo[0].c).name,me:!!B.bdo[0].me}:null,boots,top:tabs.map(t=>t.slice(0,3).map(c=>c.name)),
     cups:Object.fromEntries(Object.keys(ST.cups).filter(k=>ST.cups[k].win!=null).map(k=>[CUPS[k].n,club(ST.cups[k].win).name]))};
   ST.hof.push(H);

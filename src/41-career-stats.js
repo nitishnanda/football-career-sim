@@ -13,6 +13,25 @@ const logComp=l=>{const[c,part]=l.c.split(' · '),k=logKind(l);if(k==='n')return
 const matchKey=r=>[r.c,r.wk,r.h,r.a,r.hg,r.ag].join('|');
 function keepMatch(l,key){(ST.me.log=ST.me.log||[]).push([ST.season,l.c,l.o,l.gf,l.ga,l.h,l.rt,l.g,l.a,l.mn,key,l.nt?1:0])}
 
+/* Club records within my save: the best of the men I have played with, at each club I have played for. My own figures are in me.rows.
+   C = {from, last, p:{name:[apps,goals,assists]}, top:[goals in a season,name,season], young:[age,name,season], old:[age,name,season]} */
+function addClub(C,men,s){
+  for(const m of men){
+    if(!m.ap)continue;sumLine(C.p,m.n,[m.ap,m.g,m.a]);
+    if(!m.g)continue;
+    if(!C.top||m.g>C.top[0])C.top=[m.g,m.n,s];
+    if(!C.young||m.age<C.young[0])C.young=[m.age,m.n,s];
+    if(!C.old||m.age>C.old[0])C.old=[m.age,m.n,s];
+  }
+  return C;
+}
+// shortcut: a team-mate who joined in January brings the goals he scored elsewhere that season, the game keeps one total a season
+const squadOf=id=>ST.W.pl.filter(p=>p&&p.cl===id);
+function keepClub(){
+  const me=ST.me,n=club(me.cl).name,s=label(ST.season),K=me.crec=me.crec||{},C=K[n]=K[n]||{from:s,p:{}};
+  addClub(C,squadOf(me.cl),s).last=s;
+}
+
 /* My rivals: real players on my road, in my position, about my age and level, at a club of about my club's standing. So no stars until I am one.
    Potential plays no part. Those of last season stay while they still fit. */
 function pickRivals(prev=[]){

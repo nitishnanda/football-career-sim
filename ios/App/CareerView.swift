@@ -52,6 +52,7 @@ struct CareerContent: View {
         AllTime(career: career)
         LinkRow(page: .cabinet, title: "Trophy cabinet", first: false)
         LinkRow(page: .life, title: "Money and life", first: false)
+        LinkRow(page: .clubRecords, title: "Club records", first: false)
         LinkRow(page: .boards, title: "All-time lists", first: false)
         LinkRow(page: .contract, title: "Contract and transfers", first: false)
         LinkRow(page: .matches, title: "Matches and head-to-head", first: false)
