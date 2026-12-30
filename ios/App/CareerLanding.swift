@@ -138,6 +138,8 @@ struct CareerLanding: View {
                 else { asking = true }
             }
             .accessibilityIdentifier("new")
+            action("Career Slots", symbol: "square.stack", primary: false) { engine.sheet = .slots }
+                .accessibilityIdentifier("slots")
         }
         .disabled(engine.busy)
         .padding(.horizontal, 18)

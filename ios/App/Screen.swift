@@ -141,6 +141,7 @@ struct CareerMenu: View {
             Button("Import career", systemImage: "square.and.arrow.down") { if engine.season == nil { importing = true } else { confirming = true } }
             Button("Export career", systemImage: "square.and.arrow.up") { exporting = true }
             .disabled(engine.season == nil)
+            Button("Career slots", systemImage: "square.stack") { engine.sheet = .slots }
             Picker("Look", systemImage: "textformat", selection: $look) { ForEach(Look.allCases, id: \.self) { Text($0.rawValue) } }.pickerStyle(.menu)
             Button("About the data", systemImage: "info.circle") { engine.sheet = .about }
         } label: {

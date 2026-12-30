@@ -61,9 +61,10 @@ struct RootView: View {
         .tint(Theme.accent)
         .preferredColorScheme(.dark)
         .fullScreenCover(isPresented: Binding { !covered && engine.matchday == nil && !engine.telling && engine.feats.isEmpty && engine.night == nil && engine.sheet == .promotion } set: { _ in }) { if let promotion = engine.season?.promotion { FirstTeamView(promotion: promotion) } }
-        .sheet(item: Binding { engine.sheet == .promotion || engine.matchday != nil || engine.telling || !engine.feats.isEmpty || engine.night != nil || (covered && engine.sheet != .create) ? nil : engine.sheet } set: { engine.sheet = $0 }) { sheet in
-            Group { switch sheet { case .create: CreateSheet { landing = false }.modifier(FadeIn(on: landing)); case .decision: DecisionSheet(); case .club: StatsSheet(title: "Club career", of: "club"); case .country: StatsSheet(title: "My country", of: "country"); case .about: AboutSheet(); case .promotion: EmptyView() } }.tint(Theme.accent).preferredColorScheme(.dark)
+        .sheet(item: Binding { engine.sheet == .promotion || engine.matchday != nil || engine.telling || !engine.feats.isEmpty || engine.night != nil || (covered && engine.sheet != .create && engine.sheet != .slots) ? nil : engine.sheet } set: { engine.sheet = $0 }) { sheet in
+            Group { switch sheet { case .create: CreateSheet { landing = false }.modifier(FadeIn(on: landing)); case .decision: DecisionSheet(); case .club: StatsSheet(title: "Club career", of: "club"); case .country: StatsSheet(title: "My country", of: "country"); case .about: AboutSheet(); case .slots: SlotsSheet(); case .promotion: EmptyView() } }.tint(Theme.accent).preferredColorScheme(.dark)
         }
+        .onChange(of: engine.slot) { landing = true }   // another slot is another career: back to the front door
         .modifier(Messages(active: engine.sheet == nil || (covered && engine.sheet != .create)))
         .task(id: engine.season?.ahead) { await Badges.shared.load(ahead: engine.season?.ahead ?? []) }
         .sensoryFeedback(trigger: engine.finished) { $1.shone ? .success : .impact(weight: .light) }
