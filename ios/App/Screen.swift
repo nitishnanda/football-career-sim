@@ -138,8 +138,8 @@ struct CareerMenu: View {
                 Divider()
             }
             Button("New career", systemImage: "plus") { if engine.season == nil { engine.sheet = .create } else { replacing = true } }
-            Button("Import a career", systemImage: "square.and.arrow.down") { if engine.season == nil { importing = true } else { confirming = true } }
-            Button("Export this career", systemImage: "square.and.arrow.up") { exporting = true }
+            Button("Import career", systemImage: "square.and.arrow.down") { if engine.season == nil { importing = true } else { confirming = true } }
+            Button("Export career", systemImage: "square.and.arrow.up") { exporting = true }
             .disabled(engine.season == nil)
             Picker("Look", systemImage: "textformat", selection: $look) { ForEach(Look.allCases, id: \.self) { Text($0.rawValue) } }.pickerStyle(.menu)
             Button("About the data", systemImage: "info.circle") { engine.sheet = .about }
@@ -189,13 +189,19 @@ struct KeepingTheCareer: ViewModifier {
             } message: { Text("The new career takes the place of \(engine.season?.player.name ?? "this player")'s, and you cannot get it back unless you export it first. Nothing changes until you have created the new player.") }
             .task(id: exporting) { if exporting { if let text = await engine.exportCareer() { file = CareerFile(text: text); saving = true } else { exporting = false } } }
             .onChange(of: saving) { if !saving { exporting = false } }
-            .fileExporter(isPresented: $saving, document: file, contentTypes: [.plainText], defaultFilename: "football-career") { result in
+            .fileExporter(isPresented: $saving, document: file, contentTypes: [.plainText], defaultFilename: filename) { result in
                 switch result {
                 case .failure(let error): engine.message = error.localizedDescription
                 case .success: if thenCreate { toCreate() }
                 }
                 thenCreate = false
             } onCancellation: { thenCreate = false }
+    }
+
+    /// The player and season, so that one backup does not look like another in Files.
+    private var filename: String {
+        guard let season = engine.season else { return "football-career" }
+        return "\(season.player.name) \(season.seasonLabel) career".replacing("/", with: "-")
     }
 
     private func toCreate() {
