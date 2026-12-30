@@ -899,7 +899,28 @@ const GAME=(()=>{
     return{from:me.logFrom||null,seasons:S,against:[...C.values()].sort((a,b)=>b.played-a.played||a.opp.localeCompare(b.opp))};
   }
 
-  const VIEWS={progress,matches,about,season,match,inbox,message,team,league,career,stats,search,browse,place,player,club:clubView,pending,choices,winners:winnersView};
+  /* ---------- all-time leaderboards ---------- */
+  // data/boards.json: each list as Wikipedia had it on 1 August of that year, never worked out. A season with no list of its own shows none;
+  // after the last year, that year's figures stand, and say so
+  const BOARD_YEARS=2026,BOARD_KINDS=[['goals','Goals',2],['assists','Assists',3],['apps','Appearances',0]];
+  function boards(){
+    if(!ST)return null;
+    const me=ST.me,y=Math.min(ST.season,BOARD_YEARS),lists=me.rows.map(r=>r.by).filter(Boolean),out=[];
+    if(live()&&me.ss&&me.ss.by)lists.push(me.ss.by);
+    for(const[comp,kinds]of Object.entries(REAL.boards||{}))for(const[kind,title,col]of BOARD_KINDS){
+      const real=(kinds[kind]||{})[y];if(!real)continue;
+      const mine=lists.reduce((t,b)=>t+(b.c[comp]?b.c[comp][col]:0),0);
+      const rows=real.map(([name,total])=>({name,total,me:false}));
+      // level with someone, he stands below: they got there first
+      let at=rows.findIndex(r=>mine>r.total);if(at<0)at=rows.length;
+      if(mine>0)rows.splice(at,0,{name:me.name,total:mine,me:true});
+      out.push({id:comp+' '+kind,comp,title,asOf:ST.season>BOARD_YEARS?'As they stood in '+BOARD_YEARS:'As they stood on 1 August '+y,
+        rows:rows.map((r,i)=>Object.assign(r,{rank:!r.me||at<real.length?i+1:null})),
+        gap:mine>0&&at===rows.length-1&&at===real.length?plural(real[real.length-1].total-mine+1,title==='Appearances'?'appearance':title.toLowerCase().replace(/s$/,''))+' to get into the top '+real.length:null});
+    }
+    return{boards:out};
+  }
+  const VIEWS={boards,progress,matches,about,season,match,inbox,message,team,league,career,stats,search,browse,place,player,club:clubView,pending,choices,winners:winnersView};
   function view(name,params){
     if(!Object.prototype.hasOwnProperty.call(VIEWS,name))throw new Error('Unknown view: '+name);
     return ST?renamed(VIEWS[name](params||{}),ST.season):name==='choices'||name==='about'?VIEWS[name](params||{}):null;

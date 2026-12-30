@@ -50,6 +50,7 @@ struct CareerContent: View {
         Trophies(trophies: career.trophies)
         Attributes(attributes: career.attributes)
         AllTime(career: career)
+        LinkRow(page: .boards, title: "All-time lists", first: false)
         LinkRow(page: .contract, title: "Contract and transfers", first: false)
         LinkRow(page: .matches, title: "Matches and head-to-head", first: false)
         if career.seasons.count > 1 { LinkRow(page: .compare, title: "Compare seasons", first: false) }
