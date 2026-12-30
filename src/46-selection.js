@@ -39,7 +39,9 @@ const calcRole=(cl=ST.me.cl,fresh)=>{
   const b=effBrk(me,cl);
   // a season of senior games is a squad player's season, whatever his age says
   const played=Math.max(me.ss&&me.ss.lg?clubSS(me,'ap'):0,((me.rows||[]).filter(r=>!r.youth).pop()||{}).ap||0);
-  if(me.age<b.d)return played>=10?'bench':'youth';
+  // the U18s end at 18, and nobody who is already good enough for this club's squad stays there, whenever his debut was due
+  const grown=me.age>=19||me.age>=16&&me.ovr>=club(cl).base-8;
+  if(me.age<b.d)return played>=10||grown?'bench':'youth';
   if(me.age<b.r)return'bench';
   if(me.age<b.s)return'rotation';
   return roleFromPs(selData(cl,fresh).ps);

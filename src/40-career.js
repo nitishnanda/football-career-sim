@@ -482,7 +482,8 @@ function applyOffer(i){
 // role: what the contract promises. It holds until the first review
 function newSeason(role){
   ST.me.tn=(ST.me.tn||0)+1;promoRel();ST.season++;rollWorld();setupSeason();
-  setRole(role||calcRole());chooseRivals();lifeSeason();ST.note='';ST.pend={t:'train'};
+  // an offer's youth place is judged again, with the season's own clubs
+  setRole(role&&role!=='youth'?role:calcRole());chooseRivals();lifeSeason();ST.note='';ST.pend={t:'train'};
 }
 function retire(){
   const me=ST.me,rs=me.rows.filter(r=>!r.youth),T=k=>rs.reduce((a,r)=>a+r[k],0);
