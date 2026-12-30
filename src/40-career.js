@@ -344,6 +344,7 @@ function giveAwards(newYear){
   const gn=R(ST.seed+'|L|bdo|'+ST.season+(newYear?'|ny':''));for(const r of rows)r.sc=bdoAdj(r.sc,r.me,r.n)*(1+gn.norm(0,.04));
   splitVote(rows);
   ST.won=ST.won||[];
+  const night={id:ST.season+(newYear?'|ny':''),year:list[0].y,bdo:null,list:[],rank:0,young:[]};   // the last awards night, for the app to tell
   for(const A of list){
     const short=rows.filter(r=>(!A.age||r.age<=A.age)&&(!A.gk||r.pos==='GK')&&(!A.once||!ST.won.some(w=>w.k===A.k&&w.n===r.n))).slice(0,A.size);
     if(!short.length)continue;
@@ -351,8 +352,11 @@ function giveAwards(newYear){
     ST.won.push({k:A.k,t:A.name,y:A.y,s:lab,n:w.n,c:club(w.c).name,me:w.me?1:0,r:mine});   // r: where I came on its shortlist, 0 if not on it
     addNews('aw',`${w.n} (${club(w.c).name}) wins the ${A.y} ${A.name}`);
     if(mine===1)out.aw.push(A.name);
-    if(A.k==='bdo'){out.bdo=short;out.rank=mine;out.name=A.name;if(mine>1)out.aw.push(A.name+': #'+mine)}
+    if(A.k==='bdo'){out.bdo=short;out.rank=mine;out.name=A.name;if(mine>1)out.aw.push(A.name+': #'+mine);
+      Object.assign(night,{bdo:A.name,year:A.y,rank:mine,list:short.slice(0,10).map(r=>({n:r.n,c:club(r.c).name,me:r.me?1:0}))})}
+    else night.young.push({t:A.name,n:w.n,c:club(w.c).name,me:w.me?1:0,r:mine,age:A.age||0});
   }
+  ST.night=night;
   return out;
 }
 // the New Year in the middle of a season: the calendar-year awards

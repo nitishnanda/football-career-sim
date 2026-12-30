@@ -29,7 +29,7 @@ struct FootballCareerApp: App {
 }
 
 /// Launch options for screenshots and tests: -demo (a ready-made career that leaves the real one alone), -tab <name>, -query <text>
-/// -keeper (with -demo: a goalkeeper instead of a striker), -until <decision> (with -demo: stop at the first academy, training, offers, retire, reinvention, promotion or check-in, or u18 for the middle of his first season in the U18s, question for the first time someone asks him something), -career none or saved (with -demo:
+/// -keeper (with -demo: a goalkeeper instead of a striker), -until <decision> (with -demo: stop at the first academy, training, offers, retire, reinvention, promotion or check-in, or u18 for the middle of his first season in the U18s, awards for the first Ballon d'Or night of his first-team career, question for the first time someone asks him something), -career none or saved (with -demo:
 /// start with nothing, or with what the last demo left), -year <start> (with -demo: the season the career starts in) -bench (with -demo: time some seasons, print the result and quit) and -moments (with -demo: show the full-screen moments).
 enum Launch {
     private static let args = ProcessInfo.processInfo.arguments
@@ -65,11 +65,13 @@ extension Engine {
                 if now.promotion != nil { if until == "promotion" { return await catchUp() }; try await send("promo") }
                 if until == "check-in", now.check != nil, now.player.role != "Youth team" { return await catchUp() }
                 if until == "u18", now.check != nil { return await catchUp() }
+                if until == "awards", let night = now.night, night.ballonDor != nil { await catchUp(); self.night = night; return }
                 if until == "question", now.ask != nil { return await catchUp() }
                 if let until, now.pending != nil, let choice: PendingData = try await view("pending"), choice.matches(until) { return await catchUp() }
                 if now.pending != nil { try await answer() }
                 else if now.phase == "youth" { try await send("yr") }
                 else if ["promotion", "check-in", "u18", "question"].contains(until) { try await send("blk") }
+                else if until == "awards", now.player.role != "Youth team" { try await send("blk") }
                 else if now.player.role == "Youth team" || until != nil { try await send("ssn") }
                 else { try await send("blk"); if until == nil { break } }
             }

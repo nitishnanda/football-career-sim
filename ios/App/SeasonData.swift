@@ -28,6 +28,13 @@ struct SeasonData: Decodable, Sendable {
     }
     /// Something worth a screen of its own: a debut, a trophy or an award. kind is "debut", "trophy" or "award".
     struct Feat: Decodable, Equatable, Sendable { var id: String; var kind: String; var title: String; var detail: String }
+    /// An awards night: the Ballon d'Or list, best first, when there was one that year, and the other prizes given with it.
+    struct Night: Decodable, Equatable, Sendable {
+        struct Place: Decodable, Equatable, Sendable { var rank: Int; var name: String; var club: String; var clubId: Int?; var me: Bool }
+        /// mine says where I came when I did not win it. young is for the ones with an age limit.
+        struct Prize: Decodable, Equatable, Sendable { var name: String; var winner: String; var club: String; var clubId: Int?; var me: Bool; var mine: String?; var young: Bool }
+        var id: String; var year: Int; var ballonDor: String?; var list: [Place]; var mine: String?; var prizes: [Prize]
+    }
     struct Stats: Decodable, Equatable, Sendable { var apps: Int; var goals: Int; var assists: Int; var avg: Double? }
     /// His season next to that of the player he competes with: his total, then both per 90 minutes. best is 0 when he has more, 1 when the other does, nil when they are level or there is nothing to compare.
     struct Compare: Decodable, Sendable {
@@ -87,6 +94,8 @@ struct SeasonData: Decodable, Sendable {
     var table: [Place]
     var next: Fixture?
     var feats: [Feat]
+    /// The last awards night there was.
+    var night: Night?
     /// While he is out: what it is, how long, how many matches and the date he should be back. kind is "injury".
     var injury: Feat?
     /// Why he is not playing for his country in the break that comes.

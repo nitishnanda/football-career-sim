@@ -281,6 +281,13 @@ const GAME=(()=>{
     const T=trophies(),cups=T.filter(t=>t.kind==='trophy').reduce((n,t)=>n+t.count,0);
     return{tier:s.tier,score:s.sc,stats:kv([['Games',s.ap],['Goals',s.g],['Assists',s.a]]),facts:kv([['Seasons',s.seasons],['Caps',me.caps],['Peak overall',s.peak],['Trophies',cups]]),trophies:T};
   }
+  // the awards as they were last given: the Ballon d'Or list and the prizes of the same night. Null before the first one
+  function nightOut(){
+    const n=ST.night;if(!n)return null;
+    const mine=r=>r?'You finished '+ordE(r)+'.':null,man=(x,rank)=>({rank,name:x.n,club:x.c,clubId:logo(x.c),me:!!x.me});
+    return{id:n.id,year:n.year,ballonDor:n.bdo,list:n.list.map((x,i)=>man(x,i+1)),mine:!n.bdo?null:mine(n.rank)||'You were not on the shortlist.',
+      prizes:n.young.map(a=>({name:a.t,winner:a.n,club:a.c,clubId:logo(a.c),me:!!a.me,mine:a.me?null:mine(a.r),young:!!a.age}))};
+  }
   function season(){
     const me=ST.me,c=mine(),H=ST.hist||[],y=in18(),T=!c?[]:y?u18Table(c.lg).map(x=>({id:x.id,name:club(x.id).name,t:x.t})):table(c.lg);
     return{phase:ST.phase,pending:pend(),when:when(),seasonLabel:label(ST.season),league:c?y?u18Name(c.lg):LGN[c.lg].n:null,
@@ -291,7 +298,7 @@ const GAME=(()=>{
       focus:me.focus?{key:me.focus,label:fLabel(me.focus)}:null,focuses:focuses(),
       recent:(ST.mineLog||[]).slice(-14).reverse().map((l,i)=>Object.assign(logRow(l),{goals:l.g||0,assists:l.a||0,note:short(l.c)+(HOW[l.m]?' · '+(l.m==='dnp'&&logKind(l)==='y'?'not in the squad':HOW[l.m]):''),report:H[i]&&H[i].c===l.c&&H[i].wk===l.wk?matchKey(H[i]):null})),   // both lists get every match; one from an old save can lack a report
       table:T.map((x,i)=>({pos:i+1,club:x.name,clubId:logo(x.name),p:played(x.t),gd:x.t.gf-x.t.ga,pts:x.t.p,me:x.id===me.cl})),
-      next:nextUp(),injury:injury(),feats:feats(),callUp:leftOut(),ahead:[...new Set(upcoming(12).map(f=>f.oppId).filter(Boolean))],unread:urgent().length,mail:urgent().slice(0,3).map(m=>({id:m.id,title:m.title,from:FROM[m.t]||'Club'})),news:(ST.news||[]).map(x=>({kind:x.k,text:x.t,when:week(x.s)}))};
+      next:nextUp(),injury:injury(),feats:feats(),night:nightOut(),callUp:leftOut(),ahead:[...new Set(upcoming(12).map(f=>f.oppId).filter(Boolean))],unread:urgent().length,mail:urgent().slice(0,3).map(m=>({id:m.id,title:m.title,from:FROM[m.t]||'Club'})),news:(ST.news||[]).map(x=>({kind:x.k,text:x.t,when:week(x.s)}))};
   }
 
   /* ---------- inbox ---------- */

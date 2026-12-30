@@ -38,6 +38,10 @@ final class Engine: NSObject {
     private(set) var telling = false
     /// Debuts, trophies and awards that have just come, while they are on screen.
     var feats: [SeasonData.Feat] = []
+    /// An awards night that has just happened, while it is on screen.
+    var night: SeasonData.Night?
+    /// The last night already there when the career was opened.
+    @ObservationIgnored private var hadNight: String?
     /// Those the career already had. Nil until it has been looked at, so that opening a career celebrates nothing.
     @ObservationIgnored private var had: Set<String>?
     @ObservationIgnored private var hurt: String?
@@ -225,6 +229,7 @@ final class Engine: NSObject {
                 try await self.refresh()
                 if state.phase != "play" || state.pending != nil || self.season?.promotion != nil { break }
             }
+            self.announce()
             self.keep(before)
             self.finished = Finished(count: self.finished.count + 1)
         }
@@ -276,6 +281,8 @@ final class Engine: NSObject {
             let new = season.feats.filter { had?.contains($0.id) == false }
             if moments, !new.isEmpty { feats += new }
             had = Set(season.feats.map(\.id))
+            if moments, known, let night = season.night, night.id != hadNight { self.night = night }
+            hadNight = season.night?.id
             // the injury screen: when he gets hurt, when the date he is due back moves, and when he is fit again. Out of season it waits
             if season.phase == "play" {
                 if moments, known {
