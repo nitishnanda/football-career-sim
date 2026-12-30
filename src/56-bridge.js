@@ -132,6 +132,7 @@ const GAME=(()=>{
     cons:()=>{if(pend()==='offers'&&ST.bud>=1){consult();note=ST.inbox[0].body}},
     rein:v=>{const r=pend()==='offers'&&v!=null&&ST.pend.rein;if(r&&r.opts[+v]){reinvent(+v);note=ST.inbox.find(m=>m.title.startsWith('Reinvention: ')).body+' Your offers have changed to match.'}},
     reinx:()=>{if(pend()==='offers'&&ST.pend.rein){reinventDecline();note='You are sticking with your game as it is.'}},
+    deal:v=>{if(ST&&v!=null)signDeal(+v)},style:v=>{if(ST)setStyle(v)},staff:v=>{if(ST)toggleStaff(v)},
     read:v=>{if(ST)for(const m of ST.inbox)if(v==='all'||m.id===+v)m.seen=1}   // the mark the website makes when a message is opened
   };
   function act(name,data){
@@ -285,7 +286,7 @@ const GAME=(()=>{
     const T=trophies(),cups=T.filter(t=>t.kind==='trophy').reduce((n,t)=>n+t.count,0);
     // the next name up, at the scores retire() hands them out by
     const up=[[8,'Solid professional'],[20,'Club legend'],[40,'World-class'],[75,'All-time great'],[130,'The GOAT']].find(t=>s.sc<t[0]);
-    return{next:up?plural(Math.max(1,up[0]-s.sc),'point')+' short of '+up[1]+'.':null,tier:s.tier,score:s.sc,stats:kv([['Games',s.ap],['Goals',s.g],['Assists',s.a]]),facts:kv([['Seasons',s.seasons],['Caps',me.caps],['Peak overall',s.peak],['Trophies',cups]]),trophies:T};
+    return{next:up?plural(Math.max(1,up[0]-s.sc),'point')+' short of '+up[1]+'.':null,tier:s.tier,score:s.sc,stats:kv([['Games',s.ap],['Goals',s.g],['Assists',s.a]]),facts:kv([['Seasons',s.seasons],['Caps',me.caps],['Peak overall',s.peak],['Trophies',cups]].concat(me.life&&me.life.since!=null?[['Money saved',euros(me.life.bank)]]:[])),trophies:T};
   }
   // the awards as they were last given: the Ballon d'Or list and the prizes of the same night. Null before the first one
   function nightOut(){
@@ -922,7 +923,18 @@ const GAME=(()=>{
     }
     return{boards:out};
   }
-  const VIEWS={boards,progress,matches,about,season,match,inbox,message,team,league,career,stats,search,browse,place,player,club:clubView,pending,choices,winners:winnersView};
+  /* ---------- money and life ---------- */
+  const euros=k=>k>=1000?'€'+(k/1000).toFixed(k<10000?1:0)+'M':'€'+Math.round(k)+'k';
+  function lifeOut(){
+    const me=ST.me,l=life(),d=dealNow(),p=l.last,pro=ST.phase==='play'&&me.age>=18;
+    return{bank:l.bank?euros(l.bank):'€0',since:l.since==null?null:'Counted from '+label(l.since)+'.',wage:me.ct?'€'+me.ct.w+'k a week':null,
+      deal:d?{name:d.name,text:euros(d.fee)+' a season, until '+d.until}:null,
+      offers:offersFor().map((o,index)=>({index,name:o.name,text:euros(o.fee)+' a season for '+o.years+' years. '+(o.trust<0?'Filming days: your manager trusts you a little less.':'Home-town work: your manager likes it.')})),
+      styles:pro?Object.entries(STYLES).map(([key,s])=>({key,label:s.label,text:s.text,on:l.style===key})):[],
+      staff:pro?Object.entries(STAFF).map(([key,s])=>({key,label:s.label,text:s.text+' '+euros(staffCost(key))+' a season.',on:!!l[key]})):[],
+      last:p?kv([['Season',label(p.season)],['Wages',euros(p.wages)],['Sponsors',euros(p.sponsor)],['Tax',euros(p.tax)],['Living',euros(p.living)],['Staff',euros(p.staff)],['Saved',(p.net<0?'−':'')+euros(Math.abs(p.net))]]):[]};
+  }
+  const VIEWS={life:lifeOut,boards,progress,matches,about,season,match,inbox,message,team,league,career,stats,search,browse,place,player,club:clubView,pending,choices,winners:winnersView};
   function view(name,params){
     if(!Object.prototype.hasOwnProperty.call(VIEWS,name))throw new Error('Unknown view: '+name);
     return ST?renamed(VIEWS[name](params||{}),ST.season):name==='choices'||name==='about'?VIEWS[name](params||{}):null;

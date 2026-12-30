@@ -197,7 +197,7 @@ function mkReport(res,kind,lab,hc,ac,pl){
     const at=((r.lu||[])[sd]||[]).find(x=>x.me);m.map=matchSpots(at?at.pos:me.pos,me.sd,m,ST.seed+'|spots|'+ST.season+'|'+lab+'|'+r.wk);if(kind==='lg'||kind==='cup'||kind==='eu')keepSpots(m.map);
     m.xg=Math.round(m.map.s.reduce((t,p)=>t+p[2],0)*100)/100;m.xa=Math.round(.11*m.kp*100)/100;s.kp+=m.kp;s.xg+=m.xg;s.xa+=m.xa;s.dr=(s.dr||0)+m.dr;s.tk=(s.tk||0)+m.tk;for(const k of['ic','bl','du','duw','dra','past','fd','fc','sv','yc','sot'])s[k]=(s[k]||0)+(m[k]||0);
     me.trust=clamp((me.trust||60)+(m.rating-RAVG)*1.6+(pl.mode==='start'?.3:0),5,99);
-    if(me.focus){const x=me.tx[me.focus]=me.tx[me.focus]||{xp:0,t:1};x.xp+=20*m.min/90;if(x.xp>=1000){x.xp-=1000;x.t++;trainBoost(me,me.focus,2.4);refresh(me);addMsg('club','Training tier '+x.t+' unlocked',fLabel(me.focus)+' mastery has improved.')}}
+    if(me.focus){const x=me.tx[me.focus]=me.tx[me.focus]||{xp:0,t:1};x.xp+=20*m.min/90*trainRate();if(x.xp>=1000){x.xp-=1000;x.t++;trainBoost(me,me.focus,2.4);refresh(me);addMsg('club','Training tier '+x.t+' unlocked',fLabel(me.focus)+' mastery has improved.')}}
     if(kind==='nat'){
       me.caps++;me.ig+=m.g;me.ina=(me.ina||0)+m.a;me.natRs=(me.natRs||0)+m.rating;me.natRn=(me.natRn||0)+1;
       if(me.nr==='squad')me.natSquadApps=(me.natSquadApps||0)+1;
@@ -208,7 +208,7 @@ function mkReport(res,kind,lab,hc,ac,pl){
     me.form.push(m.rating);if(me.form.length>10)me.form.shift();
     if(pl.red){me.sus=1;r.red=1}
     if(pl.inj){
-      me.inj=pl.inj.w+1;me.hurt=pl.inj.t;r.inj=pl.inj;addMsg('medical','Injury: '+pl.inj.t,'Expected to be out for about '+pl.inj.w+' week'+(pl.inj.w>1?'s':'')+'.');
+      pl.inj.w=weeksOut(pl.inj.w);me.inj=pl.inj.w+1;me.hurt=pl.inj.t;r.inj=pl.inj;addMsg('medical','Injury: '+pl.inj.t,'Expected to be out for about '+pl.inj.w+' week'+(pl.inj.w>1?'s':'')+'.');
       if(pl.inj.w>=12)injuryCost(me,pl.inj);
     }
   }
@@ -425,7 +425,7 @@ function finishSeason(){
   develop(boost);
   const bdo=(B.bdo||[]).slice(0,10).map(r=>({n:r.n,c:club(r.c).name,pos:r.pos,sc:Math.round(r.sc),me:r.me?1:0,fk:r.fk||0}));
   keepSecondHalf();delete ST.champ;
-  ST.pend={t:'season',s:lab,H,bdo,bdoName:B.name,rank,aw:mid.aw.concat(aw),hon,row,rev:0,avg:avg||RAVG,rein:reinventCheck(),opts:makeOffers(avg||RAVG)};
+  lifeSettle();ST.pend={t:'season',s:lab,H,bdo,bdoName:B.name,rank,aw:mid.aw.concat(aw),hon,row,rev:0,avg:avg||RAVG,rein:reinventCheck(),opts:makeOffers(avg||RAVG)};
 }
 
 // every winner of a competition or a prize, newest first: the seasons of this career, then the real ones from before it
@@ -477,7 +477,7 @@ function applyOffer(i){
 // role: what the contract promises. It holds until the first review
 function newSeason(role){
   ST.me.tn=(ST.me.tn||0)+1;promoRel();ST.season++;rollWorld();setupSeason();
-  setRole(role||calcRole());chooseRivals();ST.note='';ST.pend={t:'train'};
+  setRole(role||calcRole());chooseRivals();lifeSeason();ST.note='';ST.pend={t:'train'};
 }
 function retire(){
   const me=ST.me,rs=me.rows.filter(r=>!r.youth),T=k=>rs.reduce((a,r)=>a+r[k],0);
