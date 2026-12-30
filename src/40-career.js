@@ -462,10 +462,12 @@ function applyOffer(i){
   if(o.k==='transfer'&&o.sell&&o.sell!=='ok'){ST.note=club(o.c).name+' cannot sign you yet: '+club(me.parent>=0?me.parent:me.cl).name+' have not agreed to sell.';return}
   if(o.k==='retire'){retire();return}
   const from=club(me.cl).name;
-  if(o.k==='loan'){if(me.parent<0)me.parent=me.cl;me.cl=o.c}
+  if(o.k==='loan'){if(o.sell&&o.sell!=='ok'){ST.note='The extension has not been agreed.';return}if(me.parent<0)me.parent=me.cl;me.cl=o.c}
+  else if(o.k==='stay'&&me.parent>=0){me.cl=me.parent;me.parent=-1}   // a new deal with the club that owns him brings him back
   else if(o.k==='return'){me.cl=me.parent;me.parent=-1}
   else if(o.k==='transfer'){me.cl=o.c;me.parent=-1}
-  if(!o.cur)me.ct={w:o.w,y:o.y,exp:ST.season+1+o.y};   // 'keep' and a loan return carry on with the existing deal
+  if(o.k==='loan'&&me.ct){me.ct.exp=Math.max(me.ct.exp,ST.season+3)}   // a loan is no new contract: his club only makes sure he still has one when he is back
+  else if(!o.cur)me.ct={w:o.w,y:o.y,exp:ST.season+1+o.y};   // 'keep' and a loan return carry on with the existing deal
   logArch((o.k==='stay'?'Extended with ':o.k==='keep'?'Stayed on current deal at ':o.k==='loan'?'Loan to ':o.k==='return'?'Returned to ':o.free?'Joined on a free transfer: ':'Joined ')+club(o.c).name+' · €'+o.w+'k/wk');
   if(o.k!=='stay'&&o.k!=='keep')me.tn=-1;
   if(o.k!=='stay'&&o.k!=='keep')me.moves.push({s:label(ST.season+1),k:o.k,from,to:club(o.c).name,fee:o.fee});

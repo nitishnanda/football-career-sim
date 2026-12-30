@@ -112,9 +112,12 @@ function makeOffers(avg){
     });
   }
   if(!free&&me.age>=16&&me.age<=29&&(rs==='bench'||rs==='youth'||(me.age<21&&rs==='rotation'))){
-    const RK=['youth','bench','rotation','starter'],at=RK.indexOf(calcRole(home,true)),lc=W.clubs.filter(c=>c.id!==home&&c.base<=cur.base-3&&c.base>=cur.base-15&&roleD(c)==='starter'&&RK.indexOf(calcRole(c.id,true))>at);   // a loan is for playing, so only to a club where he is further up than at home
-    g.shuffle(lc).slice(0,2).forEach(c=>opts.push({k:'loan',c:c.id,role:'starter',y:1,w:offerW(c,'starter'),fee:0,sell:'ok'}));
+    const RK=['youth','bench','rotation','starter'],at=RK.indexOf(calcRole(home,true)),lc=W.clubs.filter(c=>c.id!==home&&c.id!==me.cl&&c.base<=cur.base-3&&c.base>=cur.base-15&&roleD(c)==='starter'&&RK.indexOf(calcRole(c.id,true))>at);   // a loan is for playing, so only to a club where he is further up than at home
+    // up to four to choose from, two stronger and two weaker: the step up against the surer minutes. His wage and contract stay with the club that owns him
+    lc.sort((a,b)=>b.base-a.base);const h=Math.ceil(lc.length/2),pick=g.shuffle(lc.slice(0,h)).slice(0,2).concat(g.shuffle(lc.slice(h)).slice(0,2));
+    pick.forEach(c=>opts.push({k:'loan',c:c.id,role:'starter',y:1,w:me.ct?me.ct.w:offerW(c,'starter'),fee:0,sell:'ok'}));
   }
+  if(!free&&me.parent>=0&&me.cl!==me.parent&&me.age<=23)opts.push({k:'loan',ext:1,c:me.cl,role:'starter',y:1,w:me.ct?me.ct.w:offerW(club(me.cl),'starter'),fee:0,sell:'ask'});
   if(free&&!opts.some(o=>o.k!=='retire')){   // nobody came in: smaller clubs offer a way back
     const lc=W.clubs.filter(c=>c.id!==home&&c.base<=cur.base&&roleD(c)).sort((a,b)=>b.base-a.base).slice(0,6);
     g.shuffle(lc).slice(0,2).forEach(c=>{const r=roleD(c);opts.push({k:'transfer',free:1,c:c.id,role:r,y:g.int(1,3),w:offerW(c,r),fee:0,sell:'ok'})});
@@ -140,8 +143,34 @@ function pushBid(i){
   if(g.r()<.18+o.bi*.12){o.rej=1;logArch(club(o.c).name+' walked away from the deal');return}
   o.bi++;o.fee=o.bids[o.bi];o.sell=sellStatus(sellP(o));logArch(club(o.c).name+' raised their bid to '+fmtM(o.fee));
 }
+// the chance his parent club says yes to calling him back, or the chance of another loan season
+const recallP=()=>{const me=ST.me,f=me.form.slice(-8),fm=f.length?f.reduce((a,x)=>a+x,0)/f.length:RAVG;return clamp({starter:.85,rotation:.6,bench:.25,youth:.05}[calcRole(me.parent,true)]+(fm-RAVG)*.15,.05,.95)};
+const extendP=()=>{const me=ST.me,r=me.rows[me.rows.length-1]||{};return clamp(.45+((r.avg||RAVG)-RAVG)*.5+((r.ap||0)-20)*.01,.1,.9)};
+// how much he would likely play there, from the same chances the matches use
+function loanOutlook(cid){
+  const me=ST.me,was=[me.cl,me.role];me.cl=cid;me.role=calcRole(cid,true);const{ps,pb}=playProbs('lg');[me.cl,me.role]=was;
+  const n=2*(ST.W.clubs.filter(c=>c.lg===club(cid).lg).length-1);
+  return{starts:Math.round(ps*n),games:n,mins:Math.round((ps*82+(1-ps)*pb*22)*n/50)*50};
+}
+// called back mid-season: the loan spell gets its own line in the career, and the season starts again at his own club
+function recall(){
+  const me=ST.me;if(me.parent<0||ST.recall===ST.season)return false;
+  ST.recall=ST.season;
+  if(!R(ST.seed+'|P|recall|'+ST.season).chance(recallP()))return false;
+  const ss=me.ss,S=k=>clubSS(me,k),from=club(me.cl).name,to=club(me.parent).name;
+  if(S('ap'))me.rows.push({s:label(ST.season),age:me.age,club:from,loan:true,ap:S('ap'),g:S('g'),a:S('a'),avg:S('rn')?S('rs')/S('rn'):0,ovr:me.ovr,hon:0,rc:1,rank:0,y:null,by:ss.by,v:valueFor(me.ovr,me.age,me.ovr,club(me.cl))});
+  me.ss={lg:z0(),cup:z0(),eu:z0(),yth:ss.yth,nat:ss.nat,by:newBy()};
+  me.cl=me.parent;me.parent=-1;me.tn=0;
+  me.moves.push({s:label(ST.season),k:'return',from,to,fee:0});logArch('Recalled to '+to);
+  setRole(calcRole());return true;
+}
 function askLeave(i){
-  const o=ST.pend.opts[i];if(!o||o.k!=='transfer'||ST.bud<1||o.asked||o.sell==='ok')return;
+  const o=ST.pend.opts[i];
+  if(o&&o.ext){
+    if(ST.bud<1||o.asked)return;ST.bud--;o.asked=1;
+    o.sell=R(ST.seed+'|P|extend|'+ST.season).chance(extendP())?'ok':'block';
+    logArch(o.sell==='ok'?'Loan extension agreed with '+club(o.c).name:'Loan extension turned down');return;
+  }if(!o||o.k!=='transfer'||ST.bud<1||o.asked||o.sell==='ok')return;
   ST.bud--;o.asked=1;const g=R(ST.seed+'|P|ask|'+ST.season+'|'+i),p=clamp(sellP(o)+.22,.1,.9),me=ST.me;
   if(g.r()<p){o.sell='ok';me.trust=Math.max(0,(me.trust||60)-8);logArch('Transfer request accepted for '+club(o.c).name)}
   else{o.sell='block';me.trust=Math.max(0,(me.trust||60)-4);logArch('Transfer request refused: '+club(me.parent>=0?me.parent:me.cl).name+' will not sell')}

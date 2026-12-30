@@ -47,7 +47,7 @@ const GAME=(()=>{
     const o=may(v,'canPush');if(!o)return;pushBid(+v);
     note=cname(o)+(o.rej?' walked away from the deal.':' raised their bid to '+fmtM(o.fee)+'. '+home()+(o.sell==='ok'?' have agreed to sell you.':o.sell==='ask'?' are still reluctant to sell.':' still say you are not for sale.'));
   }
-  function ask(v){const o=may(v,'canAsk');if(o){askLeave(+v);note=o.sell==='ok'?home()+' accepted your transfer request. You can join '+cname(o)+' now.':home()+' refused your transfer request. They will not sell you to '+cname(o)+'.'}}
+  function ask(v){const o=may(v,'canAsk');if(o){askLeave(+v);note=o.ext?(o.sell==='ok'?'Both clubs agree: you can stay at '+cname(o)+' for another season.':'The clubs would not extend your loan.'):o.sell==='ok'?home()+' accepted your transfer request. You can join '+cname(o)+' now.':home()+' refused your transfer request. They will not sell you to '+cname(o)+'.'}}
   function carryOn(){
     if(pend()==='training')closePend();
   }
@@ -87,8 +87,12 @@ const GAME=(()=>{
     const k=can.includes('contract')?'contract':g.pick(can);
     ST.ask={s:ST.season,n,k,open:1,done:done.concat(k)};
   }
-  const asking=()=>ST.ask&&ST.ask.open&&ST.ask.s===ST.season&&ST.phase==='play'&&!ST.pend&&ASKS[ST.ask.k].can(ST.me)?ASKS[ST.ask.k]:null;
-  function say(v){const a=asking(),o=a&&v!=null&&a.opts[+v];if(o){note=o[2](ST.me);ST.ask.open=0}}
+  // on loan he can ask to come back, once a season, after a couple of months there. It waits for him to choose
+  const RECALL={title:'Your loan',text:()=>'You are on loan at '+clubName()+'. You can ask '+home()+' to call you back, once a season.',
+    opts:[['Ask to be recalled','They agree more readily if they have a place for you and you are playing well.',()=>{const from=clubName();return recall()?from+' let you go: you are back at '+clubName()+'. '+roleNote2():home()+' want you to stay at '+from+' for the season.'}]]};
+  const roleNote2=()=>'You return as a '+ROLEN[ST.me.role].toLowerCase()+'.';
+  const asking=()=>!ST||ST.phase!=='play'||ST.pend?null:ST.ask&&ST.ask.open&&ST.ask.s===ST.season&&ASKS[ST.ask.k].can(ST.me)?ASKS[ST.ask.k]:ST.me.parent>=0&&ST.recall!==ST.season&&ST.si>=8?RECALL:null;
+  function say(v){const a=asking(),o=a&&v!=null&&a.opts[+v];if(o){note=o[2](ST.me);if(a!==RECALL)ST.ask.open=0}}
   const seen=()=>{if(ST.check)ST.check=null};
   const roleNote=old=>ST.me.role==='youth'?'You are back in the U18s at '+clubName()+' for now. Play well there to return to the first team.':'Your squad role changed from '+ROLEN[old]+' to '+ROLEN[ST.me.role]+'.';
   /* Sim 3 and Sim 10: the same single matches as "next", one after another, until something needs him */
@@ -606,7 +610,7 @@ const GAME=(()=>{
   }
   function seasons(T){
     const me=ST.me,won=s=>T.flatMap(t=>t.won.filter(w=>w.seasons.includes(s)).map(w=>({key:t.key,name:t.name,kind:t.kind,league:w.league})));
-    const row=(r,u18,p)=>({trophies:won(r.s),stats:ST.phase==='play'&&!r.youth&&me.ss&&r.s===label(ST.season)?detail(u18):null,season:r.s,age:r.age,club:r.club+(u18?' U18':''),clubId:logo(r.club.replace(/ Academy$/,'')),apps:p.ap,goals:p.g,assists:p.a,cleanSheets:keeper()&&r.by?total(r.by[u18?'y':'c'])[4]:null,avg:r.avg?r2(r.avg):null,ovr:r.youth?null:r.ovr,youth:!!(r.youth||u18),loan:!!r.loan,groups:r.by?groupsOf(r.by,u18):null});
+    const row=(r,u18,p)=>({trophies:r.rc?[]:won(r.s),stats:ST.phase==='play'&&!r.youth&&me.ss&&r.s===label(ST.season)?detail(u18):null,season:r.s,age:r.age,club:r.club+(u18?' U18':''),clubId:logo(r.club.replace(/ Academy$/,'')),apps:p.ap,goals:p.g,assists:p.a,cleanSheets:keeper()&&r.by?total(r.by[u18?'y':'c'])[4]:null,avg:r.avg?r2(r.avg):null,ovr:r.youth?null:r.ovr,youth:!!(r.youth||u18),loan:!!r.loan,groups:r.by?groupsOf(r.by,u18):null});
     const L=me.rows.map(r=>{const u18=!r.youth&&!r.ap&&!!r.y;return row(r,u18,u18?r.y:r)});
     if(live())L.push(row({s:label(ST.season),age:me.age,club:clubName(),loan:me.parent>=0,avg:avg(my('rs'),my('rn')),ovr:me.ovr,by:me.ss.by},me.role==='youth',{ap:my('ap'),g:my('g'),a:my('a')}));
     else if(ST.phase!=='youth'&&L.length)L[L.length-1].ovr=me.ovr;   // the newest point is his overall today: the summer has already changed it, and the Season screen shows that too
@@ -809,23 +813,25 @@ const GAME=(()=>{
   function offerOut(o,index){
     const me=ST.me,base={index,kind:o.k};
     if(o.k==='retire')return Object.assign(base,{title:'Retire from football',text:'Hang up your boots at '+me.age+'.',club:null,clubId:null,league:null,role:null,wage:null,years:null,fee:null,more:[],canAccept:true,canReject:false,canCounter:false,canPush:false,canAsk:false});
-    const c=club(o.c),move=o.k==='transfer',talk=ST.bud>=1,ok=!move||!o.sell||o.sell==='ok',from=club(me.parent>=0?me.parent:me.cl).name;
-    const title=(o.k==='loan'?'Loan to ':move?(o.free?'Free transfer to ':'Transfer to '):o.k==='return'?'Return to ':o.k==='keep'?'Stay on your deal at ':'New contract at ')+c.name;
+    const c=club(o.c),move=o.k==='transfer',talk=ST.bud>=1,ok=!o.sell||o.sell==='ok'||!move&&!o.ext,from=club(me.parent>=0?me.parent:me.cl).name;
+    const title=(o.ext?'Another loan season at ':o.k==='loan'?'Loan to ':move?(o.free?'Free transfer to ':'Transfer to '):o.k==='return'?'Return to ':o.k==='keep'?'Stay on your deal at ':'New contract at ')+c.name;
     let text=ROLEN[o.role]+' · €'+o.w+'k a week · '+plural(o.y,'year')+(o.cur?' left':'')+'.';
     const head=text.length;
     if(move&&o.free)text+=' Your contract has run out, so there is no fee.';
     else if(move)text+=' Bid: '+fmtM(o.fee)+'. '+(ok?from+' have agreed to sell you':o.sell==='ask'?from+' are reluctant to sell':from+' say you are not for sale')+': '+sellWhy(o,worth(me))+'.';
     else if(o.k==='keep'&&o.y===1)text+=' Next summer you can leave for free.';
+    if(o.k==='loan'||o.k==='return'){const L=loanOutlook(o.c);text+=' Likely: about '+L.starts+' league starts of '+L.games+', '+L.mins+' minutes.'}
+    if(o.ext&&!ok)text+=o.asked?' The extension was turned down.':' '+from+' and '+c.name+' must both agree.';
     // a free agent can run out of offers, and the career could not go on: the last one he can take cannot be turned down or put at risk
-    const spare=ST.pend.opts.some(x=>x!==o&&!x.rej&&(x.k!=='transfer'||!x.sell||x.sell==='ok'));
+    const spare=ST.pend.opts.some(x=>x!==o&&!x.rej&&(!x.sell||x.sell==='ok'||x.k!=='transfer'&&!x.ext));
     // the part of the text that the card's columns do not already say, and why Accept is not there
-    const stance=text.slice(head).replace(/^ Bid: [^ ]+\./,'').trim()||null,blocked=ok?null:'Not yet: '+from+' must agree to sell. Push the bid or ask to leave'+(talk?'.':', once you have a decision left.');
+    const stance=text.slice(head).replace(/^ Bid: [^ ]+\./,'').trim()||null,blocked=ok?null:o.ext?'Not agreed. Ask to extend'+(talk?'.':' once you have a decision left.'):'Not yet: '+from+' must agree to sell. Push the bid or ask to leave'+(talk?'.':', once you have a decision left.');
     return Object.assign(base,{title,text,stance,blocked,club:c.name,clubId:logo(c.name),league:LGN[c.lg].n,role:ROLEN[o.role],wage:o.w,years:o.y,fee:o.fee?fmtM(o.fee):null,more:offerMore(o),
-      canAccept:ok,canReject:(move||o.k==='loan')&&spare,canCounter:talk&&!o.cnt&&!o.cur&&(!move||spare),canPush:!!(talk&&move&&spare&&o.bids&&!o.maxed&&o.bi<o.bids.length-1),canAsk:talk&&move&&!ok&&!o.asked});
+      canAccept:ok,canReject:(move||o.k==='loan')&&spare,canCounter:talk&&!o.cnt&&!o.cur&&(!move||spare),canPush:!!(talk&&move&&spare&&o.bids&&!o.maxed&&o.bi<o.bids.length-1),canAsk:talk&&(move||!!o.ext)&&!ok&&!o.asked});
   }
   // the season that has just ended, set against the one before, and what the rest of football did in it
   function recap(p){
-    const me=ST.me,r=p.row,at=me.rows.map(x=>x.s).lastIndexOf(p.s),before=me.rows.slice(0,Math.max(0,at)).filter(x=>!x.youth),prev=before[before.length-1],y=parseInt(p.s,10);
+    const me=ST.me,r=p.row,at=me.rows.map(x=>x.s).lastIndexOf(p.s),all=me.rows.slice(0,Math.max(0,at)).filter(x=>!x.youth),before=all.filter(x=>x.s!==p.s),prev=before[before.length-1],y=parseInt(p.s,10);
     const u18=!r.ap&&r.y,g=u18?r.y:r,line=(x,k)=>x&&x.by&&x.by.c?Object.values(x.by.c).reduce((a,l)=>a+l[k],0):null;
     const tile=(label,now,was,rating=null)=>{const d=was==null||now==null?null:Math.round((now-was)*100)/100;return{label,value:now==null?'–':rating!=null?now.toFixed(2):String(now),change:d==null?null:d===0?'Same':(d>0?'+':'−')+(rating!=null?Math.abs(d).toFixed(2):Math.abs(d)),up:!d?null:d>0,rating}};
     const tiles=u18?[tile('Apps',g.ap),tile('Goals',g.g),tile('Assists',g.a),tile('Average rating',r.avg||null,null,r.avg||null)]
@@ -835,7 +841,7 @@ const GAME=(()=>{
     if(pos)standing.push({label:LGN[club(me.cl).lg].n,value:ordE(pos)});
     standing.push({label:'Overall',value:prev&&prev.ovr&&prev.ovr!==r.ovr?prev.ovr+' → '+r.ovr:String(r.ovr)});
     if(r.v!=null)standing.push({label:'Market value',value:prev&&prev.v!=null?fmtM(prev.v,y-1)+' → '+fmtM(r.v,y):fmtM(r.v,y)});
-    const milestones=[],passed=(k,marks,one,many)=>{const was=before.reduce((a,x)=>a+x[k],0),now=was+(u18?0:r[k]);for(const m of marks)if(was<m&&now>=m)milestones.push(m===1?one:m+' '+many)};
+    const milestones=[],passed=(k,marks,one,many)=>{const was=all.reduce((a,x)=>a+x[k],0),now=was+(u18?0:r[k]);for(const m of marks)if(was<m&&now>=m)milestones.push(m===1?one:m+' '+many)};
     passed('ap',[1,50,100,200,300,400,500,600],'First senior game','senior games');passed('g',[1,50,100,200,300,400,500],'First senior goal','senior goals');passed('a',[50,100,200,300],null,'senior assists');
     const young=(ST.won||[]).filter(w=>(w.k==='gboy'||w.k==='kopa')&&w.s===p.s).map(w=>({name:w.t,winner:w.n,club:w.c,clubId:logo(w.c),mine:w.r==null?null:w.r?'You: finished '+ordE(w.r):'You: not shortlisted'}));
     const mg=u18||!me.ss?0:me.ss.lg.g,my=me.cl>=0?club(me.cl).lg:-1;
