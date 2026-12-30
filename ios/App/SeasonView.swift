@@ -37,6 +37,7 @@ struct SeasonView: View {
                         if shots.heat.contains(where: { $0 > 0 }) { HeatMap(shots: shots) }
                     }
                     if !season.recent.isEmpty { RecentMatches(matches: season.recent) }
+                    if !season.buzz.isEmpty { Reactions(items: season.buzz) }
                     if season.phase != "youth" { News(headlines: season.news) }
                 }
             }
@@ -558,6 +559,36 @@ private struct RecentMatch: View {
     private var spoken: String {
         let how = ["W": "Won", "L": "Lost"][match.result] ?? "Drew"
         return "\(how) \(match.gf) to \(match.ga) against \(match.opp). \(match.note.replacing(" · ", with: ", "))\(tally.spoken). " + (match.rating.map { "Your rating \($0.rating)" } ?? "No rating")
+    }
+}
+
+/// The headlines about the player and what people posted under them.
+private struct Reactions: View {
+    @Environment(\.dynamicTypeSize) private var textSize
+    let items: [SeasonData.Buzz]
+
+    var body: some View {
+        ShortList(title: "About you", items: items, limit: 2, all: "Show the last \(items.count)") { item, first in
+            if !first { Line() }
+            VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.text.replacing("–", with: "\u{2060}–\u{2060}")).fontWeight(.bold)
+                    Text(item.when.stacked(textSize)).font(.footnote).foregroundStyle(Theme.secondary)
+                }
+                ForEach(item.posts.indices, id: \.self) { i in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.posts[i].from).font(.footnote).foregroundStyle(Theme.secondary)
+                        Text(item.posts[i].text).font(.callout)
+                    }
+                    .padding(.leading, 12)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 12)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(([item.text + ". " + item.when.replacing(" · ", with: ", ") + "."] + item.posts.map { "\($0.from): \($0.text)" }).joined(separator: " "))
+            .accessibilityIdentifier("reaction")
+        }
     }
 }
 

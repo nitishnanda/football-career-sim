@@ -29,8 +29,8 @@ function offersFor(){
   const small=Math.round(top/1.3);if(small<1)return[];
   return[{name:'Global sportswear brand',fee:Math.round(top),years:3,trust:-3},{name:'Local partner',fee:small,years:2,trust:1}];
 }
-function signDeal(i){const o=offersFor()[i];if(o)lifeSet().deal={name:o.name,fee:o.fee,trust:o.trust,until:ST.season+o.years}}
-function setStyle(k){if(STYLES[k])lifeSet().style=k}
+function signDeal(i){const o=offersFor()[i];if(o){lifeSet().deal={name:o.name,fee:o.fee,trust:o.trust,until:ST.season+o.years};buzzChoice('deal',o.name)}}
+function setStyle(k){if(!STYLES[k])return;if(k==='lavish'&&life().style!==k)buzzChoice('lavish');lifeSet().style=k}
 function toggleStaff(k){
   if(!STAFF[k])return;const l=lifeSet(),me=ST.me,d=dealNow();
   l[k]=!l[k]&&l.bank+((me.ct?me.ct.w*52:0)+(d?d.fee:0))*(1-TAX)>=staffCost(k);   // on only if the money for a season is there

@@ -212,6 +212,8 @@ function mkReport(res,kind,lab,hc,ac,pl){
       if(pl.inj.w>=12)injuryCost(me,pl.inj);
     }
   }
+  if(res.me)buzzMatch(r,res.me,pl.red);
+  if(pl.inj&&res.me)buzzInjury(pl.inj.t,pl.inj.w);
   ST.mineLog.push({c:lab,o:sd?hc.name:ac.name,h:sd?0:1,gf,ga,rt:res.me?res.me.rating:null,bd:res.me&&res.me.bd?res.me.bd.bs:null,g:res.me?res.me.g:0,a:res.me?res.me.a:0,m:pl.mode,mn:res.me?res.me.min:0,wk:r.wk,nt:res.nt});
   keepMatch(ST.mineLog[ST.mineLog.length-1],matchKey(r));
   if(res.me)careerAdd(ST.mineLog[ST.mineLog.length-1],mgr(club(me.cl)),!!(r.motm&&r.motm.me));
@@ -364,6 +366,7 @@ function giveAwards(newYear){
 function newYear(){
   const me=ST.me,x=giveAwards(true);
   me.aw.push(...x.aw.map(t=>({t,s:label(ST.season)})));
+  buzzAwards(x.aw);
   if(x.aw.length)addMsg('media','Award: '+x.aw.join(', '),'The votes for '+ST.season+' are in.');
   ST.nyAw=x;ST.dec={me:five(myLine())};for(const p of ST.W.pl)if(p.cl>=0&&p.ap)ST.dec[p.id]=five(p);
   ST.h2=null;ST.nyDone=ST.season;
@@ -410,6 +413,7 @@ function finishSeason(){
   for(const k in ST.cups)if(ST.cups[k].win===me.cl&&(ss.by?ss.by.c[CUPS[k].n]:C.ap))hon.push(CUPS[k].n);   // he played in it
   me.hon.push(...hon.map(t=>({t,s:lab,c:club(me.cl).name})));
   me.aw.push(...aw.map(t=>({t,s:lab})));
+  buzzTrophies(hon);buzzAwards(aw);
   const tot=L.ap+C.ap+E.ap,rn=L.rn+C.rn+E.rn,rsum=L.rs+C.rs+E.rs;
   const avg=rn?rsum/rn:Y.rn?Y.rs/Y.rn:0;
   const row={s:lab,age:me.age,club:club(me.cl).name,loan:me.parent>=0,ap:tot,g:L.g+C.g+E.g,a:L.a+C.a+E.a,avg,ovr:me.ovr,hon:hon.length,rank,y:Y.ap?{ap:Y.ap,g:Y.g,a:Y.a}:null,by:ss.by,v:valueFor(me.ovr,me.age,me.ovr,club(me.cl))};
@@ -473,6 +477,7 @@ function applyOffer(i){
   if(o.k!=='stay'&&o.k!=='keep')me.tn=-1;
   if(o.k!=='stay'&&o.k!=='keep')me.moves.push({s:label(ST.season+1),k:o.k,from,to:club(o.c).name,fee:o.fee});
   newSeason(o.role);
+  if(o.k!=='keep')buzzMove(o.k,from,club(o.c).name);
 }
 // role: what the contract promises. It holds until the first review
 function newSeason(role){

@@ -172,8 +172,8 @@ function askLeave(i){
     logArch(o.sell==='ok'?'Loan extension agreed with '+club(o.c).name:'Loan extension turned down');return;
   }if(!o||o.k!=='transfer'||ST.bud<1||o.asked||o.sell==='ok')return;
   ST.bud--;o.asked=1;const g=R(ST.seed+'|P|ask|'+ST.season+'|'+i),p=clamp(sellP(o)+.22,.1,.9),me=ST.me;
-  if(g.r()<p){o.sell='ok';me.trust=Math.max(0,(me.trust||60)-8);logArch('Transfer request accepted for '+club(o.c).name)}
-  else{o.sell='block';me.trust=Math.max(0,(me.trust||60)-4);logArch('Transfer request refused: '+club(me.parent>=0?me.parent:me.cl).name+' will not sell')}
+  if(g.r()<p){o.sell='ok';me.trust=Math.max(0,(me.trust||60)-8);logArch('Transfer request accepted for '+club(o.c).name);buzzChoice('asked',club(me.parent>=0?me.parent:me.cl).name)}
+  else{o.sell='block';me.trust=Math.max(0,(me.trust||60)-4);buzzChoice('asked');logArch('Transfer request refused: '+club(me.parent>=0?me.parent:me.cl).name+' will not sell')}
 }
 
 // Every player holds a contract wage (p.wg, EUR k/wk). Players named in Capology's lists (PL, BL, LL, SA) start on their real

@@ -137,8 +137,13 @@ const GAME=(()=>{
   };
   function act(name,data){
     if(!Object.prototype.hasOwnProperty.call(ACTS,name))throw new Error('Unknown action: '+name);
-    note=null;summary=null;ACTS[name](data?data.v:undefined);return state();
+    const had=ST&&passed();
+    note=null;summary=null;ACTS[name](data?data.v:undefined);
+    // a record that was not his before this press. A season's record can fall again in another season
+    if(had)for(const k of passed())if(!had.includes(k)&&!(ST.broke||[]).includes(k)){(ST.broke=ST.broke||[]).push(k);buzzRecord(k.split(' · ')[0])}
+    return state();
   }
+  const passed=()=>chase({apps:0}).filter(c=>c.broken).map(c=>c.title+(/season/.test(c.title)?' · '+label(ST.season):''));
 
   /* ---------- creating a player ---------- */
   // everything start() takes, with ready-to-show text. The keys go back into start() as they are
@@ -305,7 +310,8 @@ const GAME=(()=>{
       focus:me.focus?{key:me.focus,label:fLabel(me.focus)}:null,focuses:focuses(),
       recent:(ST.mineLog||[]).slice(-14).reverse().map((l,i)=>Object.assign(logRow(l),{goals:l.g||0,assists:l.a||0,note:short(l.c)+(HOW[l.m]?' · '+(l.m==='dnp'&&logKind(l)==='y'?'not in the squad':HOW[l.m]):''),report:H[i]&&H[i].c===l.c&&H[i].wk===l.wk?matchKey(H[i]):null})),   // both lists get every match; one from an old save can lack a report
       table:T.map((x,i)=>({pos:i+1,club:x.name,clubId:logo(x.name),p:played(x.t),gd:x.t.gf-x.t.ga,pts:x.t.p,me:x.id===me.cl})),
-      next:nextUp(),injury:injury(),feats:feats(),night:nightOut(),callUp:leftOut(),ahead:[...new Set(upcoming(12).map(f=>f.oppId).filter(Boolean))],unread:urgent().length,mail:urgent().slice(0,3).map(m=>({id:m.id,title:m.title,from:FROM[m.t]||'Club'})),news:(ST.news||[]).map(x=>({kind:x.k,text:x.t,when:week(x.s)}))};
+      next:nextUp(),injury:injury(),feats:feats(),night:nightOut(),callUp:leftOut(),ahead:[...new Set(upcoming(12).map(f=>f.oppId).filter(Boolean))],unread:urgent().length,mail:urgent().slice(0,3).map(m=>({id:m.id,title:m.title,from:FROM[m.t]||'Club'})),news:(ST.news||[]).map(x=>({kind:x.k,text:x.t,when:week(x.s)})),
+      buzz:(ST.buzz||[]).slice(0,10).map(x=>({text:x.t,when:week(x.s),posts:x.p.map(([from,text])=>({from,text}))}))};
   }
 
   /* ---------- inbox ---------- */

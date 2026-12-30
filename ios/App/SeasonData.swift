@@ -62,6 +62,10 @@ struct SeasonData: Decodable, Sendable {
     struct Match: Decodable, Sendable { var opp: String; var gf: Int; var ga: Int; var result: String; var rating: Double?; var goals: Int; var assists: Int; var note: String; var report: String? }
     struct Place: Decodable, Sendable { var pos: Int; var club: String; var p: Int; var gd: Int; var pts: Int; var me: Bool }
 
+    struct Buzz: Decodable, Sendable {
+        struct Post: Decodable, Sendable { var from: String; var text: String }
+        var text: String; var when: String; var posts: [Post]
+    }
     struct Headline: Decodable, Sendable {
         var kind: String; var text: String; var when: String
         /// The same subjects as on the website: a hat-trick, a big win, the player himself, an injury, a transfer, a new manager, a cup.
@@ -108,6 +112,8 @@ struct SeasonData: Decodable, Sendable {
     /// The newest of them.
     var mail: [Mail]
     var news: [Headline]
+    /// What people say about the player, newest first.
+    var buzz: [Buzz]
 
     /// Three places to show: his club between the one above and the one below, or the first or last three.
     var nearMe: [Place] { Self.near(table) }
