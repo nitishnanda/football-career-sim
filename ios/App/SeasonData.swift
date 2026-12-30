@@ -14,7 +14,7 @@ struct SeasonData: Decodable, Sendable {
         var club: String; var clubId: Int?; var age: Int; var role: String; var ahead: [Rival]; var first: Fixture?; var u18: Youth
     }
     /// What the whole career was worth, once he has retired.
-    struct Legacy: Decodable, Sendable { var tier: String; var score: Int; var stats: [Fact]; var facts: [Fact]; var trophies: [CareerData.Trophy] }
+    struct Legacy: Decodable, Sendable { var tier: String; var score: Int; var stats: [Fact]; var facts: [Fact]; var trophies: [CareerData.Trophy]; var next: String? }
     struct Scorer: Decodable, Sendable { var home: Bool; var text: String }
     struct Last: Decodable, Sendable {
         /// W, D or L for his side. A shoot-out is won or lost.

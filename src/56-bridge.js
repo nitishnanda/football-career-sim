@@ -283,7 +283,9 @@ const GAME=(()=>{
   function legacy(){
     const me=ST.me,s=ST.sum;if(ST.phase!=='retired'||!s)return null;
     const T=trophies(),cups=T.filter(t=>t.kind==='trophy').reduce((n,t)=>n+t.count,0);
-    return{tier:s.tier,score:s.sc,stats:kv([['Games',s.ap],['Goals',s.g],['Assists',s.a]]),facts:kv([['Seasons',s.seasons],['Caps',me.caps],['Peak overall',s.peak],['Trophies',cups]]),trophies:T};
+    // the next name up, at the scores retire() hands them out by
+    const up=[[8,'Solid professional'],[20,'Club legend'],[40,'World-class'],[75,'All-time great'],[130,'The GOAT']].find(t=>s.sc<t[0]);
+    return{next:up?plural(Math.max(1,up[0]-s.sc),'point')+' short of '+up[1]+'.':null,tier:s.tier,score:s.sc,stats:kv([['Games',s.ap],['Goals',s.g],['Assists',s.a]]),facts:kv([['Seasons',s.seasons],['Caps',me.caps],['Peak overall',s.peak],['Trophies',cups]]),trophies:T};
   }
   // the awards as they were last given: the Ballon d'Or list and the prizes of the same night. Null before the first one
   function nightOut(){

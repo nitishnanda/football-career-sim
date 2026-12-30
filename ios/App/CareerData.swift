@@ -52,6 +52,8 @@ struct CareerData: Decodable, Sendable {
     }
     struct Season: Decodable, Sendable {
         var season: String; var age: Int; var club: String; var clubId: Int?; var apps: Int; var goals: Int; var assists: Int; var cleanSheets: Int?; var avg: Double?; var loan: Bool
+        /// The U18 team and the years before it.
+        var youth: Bool
         /// Nil for the childhood years, which are only summed up.
         var ovr: Int?
         /// Nil when only the season's totals were saved.
