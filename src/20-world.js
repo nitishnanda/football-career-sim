@@ -188,16 +188,26 @@ function eraRating(r,y){
 function valRating(v,age,pos,y=ST.season){
   const r=rawRating(v,age,pos);return ST.hs&&REAL.hist&&REAL.hist[y]?eraRating(r,y):r;
 }
-// the all-time greats in their great years: never rated below this, whatever their price that summer. Nobody else is lifted
-const GREATS={'Lionel Messi':[2013,2019,94],'Cristiano Ronaldo':[2013,2018,93]};
-const greatOvr=(n,y=ST.season)=>{const g=GREATS[n];return g&&y>=g[0]&&y<=g[1]?g[2]:0};
+/* The all-time greats in their great years: never rated below this, whatever their price that summer. Nobody else is lifted.
+   [birth year, [first season, last season, rating]...]. The year of birth keeps out a namesake, such as the younger Luis Suárez.
+   Only peaks inside the seasons the data has (2013 on), and 2026 for those still at theirs */
+const GREATS={'Lionel Messi':[1987,[2013,2019,94]],'Cristiano Ronaldo':[1985,[2013,2018,93]],
+  'Manuel Neuer':[1986,[2013,2015,93]],'Luis Suárez':[1987,[2013,2016,93]],'Neymar':[1992,[2015,2017,93]],
+  'Luka Modrić':[1985,[2017,2018,93]],'Mohamed Salah':[1992,[2017,2018,93],[2024,2024,93]],'Virgil van Dijk':[1991,[2018,2019,93]],
+  'Kevin De Bruyne':[1991,[2019,2022,93]],'Robert Lewandowski':[1988,[2019,2019,93],[2020,2020,94],[2021,2021,93]],
+  'Karim Benzema':[1987,[2021,2022,93]],'Kylian Mbappé':[1998,[2021,2021,93],[2022,2023,94],[2024,2026,93]],
+  'Erling Haaland':[2000,[2022,2022,93],[2023,2023,94],[2024,2026,93]],'Harry Kane':[1993,[2023,2025,93]],'Rodri':[1996,[2023,2023,93]]};
+function greatOvr(n,age,y=ST.season){
+  const g=GREATS[n];if(!g||Math.abs(y-age-g[0])>1)return 0;
+  const r=g.slice(1).find(([a,b])=>y>=a&&y<=b);return r?r[2]:0;
+}
 /* A career from the past saved before ratings followed their season (no ST.hs): everybody, me included, moves to that scale by the same rule, so who is above whom stays.
    What is already history (my season rows) is left as it was. */
 function toEraScale(){
   const S=ST,me=S.me;if(S.hs||S.yr0+8>LAST_HIST||!REAL.hist)return false;
   const y=Math.min(S.season,LAST_HIST),to=v=>clamp(Math.round(eraRating(v,y)),25,97);
   for(const p of S.W.pl){
-    if(!p)continue;const o=Math.max(to(p.ovr),greatOvr(p.n)),d=o-p.ovr;
+    if(!p)continue;const o=Math.max(to(p.ovr),greatOvr(p.n,p.age)),d=o-p.ovr;
     p.pa+=d/fOf(p,p.age);p.ovr=o;if(p.pk!=null)p.pk=Math.max(o,p.pk+d);if(p.o0!=null)p.o0+=d;p.ovf=null;
   }
   for(const c of S.W.clubs.concat(S.X?S.X.clubs.filter(Boolean):[])){for(const k of['base','b0','bs'])if(c[k]!=null)c[k]=eraRating(c[k],y);c._bp=null;c._av=null}
@@ -229,7 +239,7 @@ function addReal(g,c,list){
       if(x.v>0)ovr=clamp(valRating(x.v,x.age,pos),c.base-14,c.base+14);
       // recent real performance (average match rating against his position, shrunk by minutes) moves the rating
       if(x.pf!=null)ovr=clamp(ovr+clamp(x.pf,-3,3)*2.2,c.base-16,c.base+16);
-      ovr=Math.max(Math.round(clamp(ovr,38,95)),ST.hs?greatOvr(x.n):0);
+      ovr=Math.max(Math.round(clamp(ovr,38,95)),ST.hs||ST.season===DEFAULT_SEASON?greatOvr(x.n,x.age):0);
       // potential: young players only keep the nominal growth if their real performances back it up
       let pa,gm;
       if(x.age<24){const rel=x.evm/(x.evm+600);gm=clamp(.8+.3*(x.pf||0)*rel-(x.evm<300?.1:0),.3,1.2);pa=Math.min(96,ovr/fAge(x.age,pos,null,[pkShiftOf(x.n),tkShiftOf(x.n),iqShiftOf(x.n)]))}
