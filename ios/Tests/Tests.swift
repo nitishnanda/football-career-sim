@@ -137,8 +137,9 @@ struct SaveStoreTests {
         for item in read { print("VOICEOVER retired \(largestText ? "largest" : "usual"): \(item)") }
         #expect(!read.contains(""), "something has no name")
         let numbers = largestText ? legacy.stats.map { "\($0.label), \($0.value)" } : [legacy.stats.map { "\($0.label) \($0.value)" }.joined(separator: ", ")]
-        let first = ["Test Kid, \(legacy.tier). Legacy score \(legacy.score)"] + numbers + legacy.facts.map { "\($0.label), \($0.value)" } + ["Trophies"]
+        let first = ["Test Kid, \(legacy.tier). Legacy score \(legacy.score)"] + [legacy.next].compactMap(\.self) + numbers + legacy.facts.map { "\($0.label), \($0.value)" }
         #expect(Array(read.drop { $0 != first[0] }.prefix(first.count)) == first)
+        #expect(read.contains("Trophies"))   // below the chart and the clubs, which arrive a moment later
         #expect(!read.contains("This season") && !read.contains { $0.hasPrefix("Play next match") })
     }
 
@@ -207,8 +208,10 @@ struct SaveStoreTests {
             + ["Your last \\d+ ratings"] + Array(repeating: ".+, (your rating [\\d.]+|no rating)", count: ratings.count)
             + ["This season", "\\d+ games?, \\d+ minutes(, average rating [\\d.]+)?"] + Array(repeating: ".+, \\d+ in total, [\\d.]+ per 90 minutes(\\. .+, [\\d.]+ per 90 minutes)?(\\. .+ (is|are) better)?", count: compare.rows.count)
             + ["Premier League"] + Array(repeating: place, count: 3) + ["Training", "Fitness, .+", "Training focus"] + training + ["Shot map", "All", "Box", "Outside", "Headers", "Drawing of your shots"]
-            + (largestText ? ["Shots, \\d+", "Goals, \\d+", "Scored, [\\d.]+%"] : ["Shots \\d+, Goals \\d+, Scored [\\d.]+%"]) + ["Recent matches"]
+            + (largestText ? ["Shots, \\d+", "Goals, \\d+", "xG, [\\d.]+", "Scored, [\\d.]+%"] : ["Shots \\d+, Goals \\d+, xG [\\d.]+, Scored [\\d.]+%"])
+            + ["Heat map", "Heat map of your touches this season", "Recent matches"]
             + Array(repeating: match, count: 4) + ["Show the last \\d+"]
+            + (season.buzz.isEmpty ? [] : ["About you"] + Array(repeating: "\\S.+\\. 20\\d\\d/\\d\\d(, Week \\d+)?\\. .+: .+", count: min(season.buzz.count, 2)) + (season.buzz.count > 2 ? ["Show the last \\d+"] : []))
             + ["Around the leagues"] + Array(repeating: "\\S.+\\. 20\\d\\d/\\d\\d(, Week \\d+)?", count: 5) + ["Show the last \\d+"]
         let start = try #require(read.firstIndex { $0.contains("Matchday") && $0.hasPrefix("20") }, "\(read)")
         let found = Array(read[start...].prefix(expected.count))
@@ -498,7 +501,7 @@ struct SaveStoreTests {
         #expect(engine.sheet == nil)
         let legacy = try #require(engine.season?.legacy)
         #expect(legacy.stats.map(\.label) == ["Games", "Goals", "Assists"])
-        #expect(legacy.facts.map(\.label) == ["Seasons", "Caps", "Peak overall", "Trophies"])
+        #expect(legacy.facts.map(\.label) == ["Seasons", "Caps", "Peak overall", "Trophies", "Money saved"])
         #expect(legacy.trophies.contains { $0.kind == "trophy" })
     }
 
